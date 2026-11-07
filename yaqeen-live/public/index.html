@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>يقين لايف | Yaqeen Live Studio — غرفة البث القرآني المباشر 24/7</title>
+  <link rel="icon" type="image/png" href="./logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-container">
+
+    <!-- ==================== TOP STUDIO HEADER ==================== -->
+    <header class="studio-header">
+      <div class="brand">
+        <div class="brand-icon" style="padding:0;overflow:hidden;"><img src="./logo.png" alt="يقين القرآن" style="width:100%;height:100%;object-fit:cover;border-radius:12px;"></div>
+        <div>
+          <h1 class="brand-title">يقين القرآن <span>Yaqeen Live Studio</span></h1>
+          <p class="brand-sub">غرفة التحكم والبث القرآني المباشر المستمر 24/7 (YouTube • Kick • TikTok)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="liveBadge" class="live-pill idle">
+          <span class="live-dot"></span>
+          <span id="liveStatusText">متوقف (جاهز للبث)</span>
+        </div>
+
+        <div class="mecca-pill">
+          <span>🕋 توقيت مكة:</span>
+          <strong id="topMeccaClock">00:00:00</strong>
+        </div>
+
+        <button type="button" id="uiThemeToggleBtn" class="btn-header-link" title="تبديل المظهر الفاتح / الداكن">
+          <span id="uiThemeIcon">🌙</span>
+          <span id="uiThemeLabel">المظهر الداكن</span>
+        </button>
+
+        <a href="./display.html" target="_blank" class="btn-header-link gold">
+          <span>📺</span> شاشة العرض (TikTok / OBS) ↗
+        </a>
+        <a href="https://studio.youtube.com/channel/live" target="_blank" class="btn-header-link red">
+          <span>▶️</span> استوديو يوتيوب لايف ↗
+        </a>
+        <a href="https://kick.com/yaqeenalquran" target="_blank" class="btn-header-link green">
+          <span>🟩</span> قناة Kick المباشرة ↗
+        </a>
+        <a href="https://yaqeenalquran.online" target="_blank" class="btn-header-link">
+          <span>🌐</span> منصة يقين ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- ==================== QUICK TELEMETRY METRICS ==================== -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-icon">⏱️</div>
+        <div>
+          <span class="metric-label">مدة البث المتواصل</span>
+          <h3 id="metricUptime" class="metric-val">00:00:00</h3>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon">⚡</div>
+        <div>
+          <span class="metric-label">سرعة الرفع (Bitrate)</span>
+          <h3 id="metricBitrate" class="metric-val">0 kb/s</h3>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon">🎬</div>
+        <div>
+          <span class="metric-label">معدل الإطارات (FPS)</span>
+          <h3 id="metricFps" class="metric-val">0 FPS</h3>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon">📡</div>
+        <div>
+          <span class="metric-label">المنصات المتصلة</span>
+          <h3 id="metricPlatforms" class="metric-val">0 منصات</h3>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDIO LIVE PREVIEW & MONITOR PANEL ==================== -->
+    <section class="glass-panel preview-monitor-panel">
+      <div class="preview-header-wrap">
+        <div class="preview-title-group">
+          <h2>📺 شاشة المعاينة والهوية التلفزيونية الحية (1:1 مطابقة للبث الحقيقي)</h2>
+          <span id="previewBadge" class="preview-badge idle">⚪ المعاينة الصوتية متوقفة</span>
+        </div>
+
+        <div class="preview-controls-bar">
+          <button type="button" id="toggleTestBtn" class="btn-test-preview">
+            <span id="testBtnIcon">🧪</span>
+            <span id="testBtnText">بدء اختبار البث بالصوت والصورة (معاينة حية)</span>
+          </button>
+          <a href="./display.html" target="_blank" class="btn-external gold-btn" title="رابط شاشة العرض الكاملة لمصدر الرابط في تيك توك لايف ستوديو أو OBS">
+            <span>🔗</span> فتح شاشة العرض (TikTok / OBS) ↗
+          </a>
+          <button type="button" id="copyDisplayLinkBtn" class="btn-external" title="نسخ رابط شاشة العرض للصقه في تيك توك ستوديو أو OBS">
+            <span>📋</span> نسخ رابط شاشة العرض
+          </button>
+        </div>
+      </div>
+
+      <!-- 16:9 / 9:16 Broadcast Monitor Screen -->
+      <div class="monitor-wrapper">
+        <div id="monitorScreen" class="monitor-screen aspect-16-9">
+          <!-- Background Video or Image -->
+          <video id="previewVideo" class="preview-media" loop muted playsinline disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback noplaybackrate" preload="auto"></video>
+          <img id="previewImage" class="preview-media hidden" alt="خلفية البث">
+          <div class="preview-dark-overlay"></div>
+
+          <!-- 1. Top-Right: Official Channel Brand Badge + Up Next Pill -->
+          <div id="monitorBrandHeader" class="monitor-brand-stack">
+            <div class="monitor-brand-badge" id="monitorBrandBadge">
+              <div class="m-brand-icon" style="padding:0;overflow:hidden;"><img src="./logo.png" alt="يقين القرآن" style="width:100%;height:100%;object-fit:cover;border-radius:50%;"></div>
+              <div class="m-brand-text">
+                <span class="m-brand-title">يقين القرآن</span>
+                <span class="m-brand-domain" id="monitorBrandDomain">yaqeenalquran.online</span>
+              </div>
+              <div class="m-live-pill">
+                <span class="m-live-dot"></span>
+                <span>مباشر</span>
+              </div>
+            </div>
+            <div id="monitorUpNextPill" class="monitor-upnext-pill">
+              <span class="upnext-tag">التالي</span>
+              <span id="monitorUpNextText" class="upnext-val">سورة يس (الشيخ محمد صديق المنشاوي)</span>
+            </div>
+          </div>
+
+          <!-- 2. Top-Left: Mecca Clock + Audio Visualizer + Resolution HUD -->
+          <div class="monitor-topleft-stack">
+            <div class="monitor-clock-pill">
+              <span>توقيت مكة:</span>
+              <strong id="monitorMeccaClock">00:00:00</strong>
+            </div>
+            <div class="monitor-hud-pill">
+              <div id="audioVisualizer" class="audio-visualizer-bar">
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+              </div>
+              <span id="hudResolution">1280x720 • 25 FPS</span>
+            </div>
+          </div>
+
+          <!-- 3. Center-Bottom: Islamic Identity Banner (8 Themes + Crescent + Progress Bar) -->
+          <div id="previewBannerOverlay" class="preview-banner-overlay style-royal_mushaf">
+            <div class="banner-inner-frame"></div>
+            <div id="previewBannerCrescent" class="banner-crescent">🌙</div>
+            <div class="preview-banner-content">
+              <div id="previewBannerTitle" class="preview-banner-title">سورة الرحمن</div>
+              <div class="banner-ornament-divider">
+                <span class="ornament-line"></span>
+                <span class="ornament-motif">◈</span>
+                <span class="ornament-line"></span>
+              </div>
+              <div id="previewBannerSub" class="preview-banner-sub">بصوت القارئ الشيخ حسن صالح</div>
+              <div class="banner-progress-track">
+                <div id="monitorProgressBar" class="banner-progress-fill" style="width: 30%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Bottom: Continuous Infinite Hadith & Dhikr Ticker Bar -->
+          <div id="monitorTickerBar" class="tv-ticker-bar preview-ticker">
+            <div class="ticker-badge">
+              <span class="badge-pulse"></span>
+              <span>🕒</span>
+              <span class="badge-text">توقيت مصر: <strong id="studioEgyptClock">00:00:00</strong></span>
+            </div>
+            <div class="ticker-content">
+              <div class="ticker-track" id="studioTickerTrack">
+                <div class="ticker-chunk" id="studioTickerChunk1"></div>
+                <div class="ticker-chunk" id="studioTickerChunk2" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <audio id="previewAudioSync" preload="auto"></audio>
+      </div>
+
+      <!-- Monitor Quick Toolbar (Directly Under Screen: Audio Volume + Layer Toggles + Dimensions + Quality) -->
+      <div class="monitor-quick-bar">
+        <div class="mq-group">
+          <button type="button" id="previewMuteBtn" class="mq-btn" title="كتم / تشغيل صوت المعاينة">🔊</button>
+          <input type="range" id="previewVolume" min="0" max="1" step="0.05" value="0.85" class="mq-slider" title="مستوى صوت المعاينة">
+          <span id="previewAudioTime" class="mq-time">00:00 / 00:00</span>
+        </div>
+
+        <div class="mq-group">
+          <label class="mq-check"><input type="checkbox" id="captionEnable" checked> <span>إظهار البنر</span></label>
+          <label class="mq-check"><input type="checkbox" id="tickerEnable" checked> <span>شريط الأحاديث المستمر</span></label>
+          <label class="mq-check"><input type="checkbox" id="brandEnable" checked> <span>شعار القناة والساعة</span></label>
+        </div>
+
+        <div class="mq-group">
+          <div class="radio-cards-inline">
+            <label class="radio-card active" data-layout="16:9">
+              <input type="radio" name="layout" value="16:9" checked>
+              <span>🖥️ 16:9 عريض (يوتيوب و Kick)</span>
+            </label>
+            <label class="radio-card" data-layout="9:16">
+              <input type="radio" name="layout" value="9:16">
+              <span>📱 9:16 طولي (تيك توك)</span>
+            </label>
+          </div>
+
+          <select id="qualitySelect" class="custom-select sm-select">
+            <option value="720" selected>720p HD (2500k مستقر جداً)</option>
+            <option value="1080">1080p FHD (4500k دقة فائقة)</option>
+          </select>
+
+          <button type="button" id="quickApplyIdentityBtn" class="btn-apply-live">
+            ⚡ تطبيق التعديلات على البث فوراً
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 1: CONNECTED CONTENT, BACKGROUNDS, THEMES & TV SCHEDULE ==================== -->
+    <section class="glass-panel panel-wide">
+      <div class="panel-header">
+        <div>
+          <h2>📖 1. إعدادات التلاوة والخلفيات وتصميم الهوية وجدول القناة (مرتبطة ببعضها تلقائياً)</h2>
+          <p class="panel-sub-hint">أي تغيير في القارئ أو السورة أو الخلفية أو تصميم البرواز ينعكس فوراً على شاشة المعاينة وعلى الفقرة النشطة في جدول القناة وعنوان يوتيوب.</p>
+        </div>
+      </div>
+
+      <div class="panel-split-cols">
+
+        <!-- RIGHT COLUMN: Reciter + Surah + Backgrounds Gallery + Banner Theme -->
+        <div class="col-picker">
+
+          <!-- A. Reciter & Surah & Audio Preview Together -->
+          <div class="connected-box">
+            <div class="box-title-row">
+              <strong>🎙️ اختيار القارئ والسورة الكريمة</strong>
+              <span class="badge-green">18 قارئ بصوتهم الحقيقي</span>
+            </div>
+
+            <div class="two-col-inputs">
+              <div class="form-group">
+                <label>القارئ المرتل:</label>
+                <select id="reciterSelect" class="custom-select"></select>
+              </div>
+
+              <div class="form-group">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label>السورة الكريمة:</label>
+                  <input type="text" id="surahSearchInput" class="inline-search" placeholder="🔍 ابحث عن سورة...">
+                </div>
+                <select id="surahSelect" class="custom-select"></select>
+              </div>
+            </div>
+
+            <div class="audio-bar-row">
+              <span class="audio-bar-label">🎧 استماع سريع للتلاوة المختارة:</span>
+              <audio id="audioPreview" controls class="audio-player"></audio>
+            </div>
+          </div>
+
+          <!-- B. Backgrounds Dropdown + Visual Thumbnail Gallery Together -->
+          <div class="connected-box">
+            <div class="box-title-row">
+              <strong>🖼️ خلفية البث (30 خلفية 16:9 بدون حواف سوداء — فيديوهات وصور)</strong>
+              <span class="badge-gold">تتحدث فوراً في الشاشة والجدول</span>
+            </div>
+
+            <div class="form-group">
+              <label>اختيار سريع من القائمة أو اضغط على أي صورة مصغرة بالأسفل:</label>
+              <select id="bgPresetSelect" class="custom-select"></select>
+            </div>
+
+            <!-- Category Filter Tabs -->
+            <div class="bg-category-tabs" id="bgCategoryTabs">
+              <button type="button" class="bg-tab active" data-cat="all">الكل (30)</button>
+              <button type="button" class="bg-tab" data-cat="videos">🎬 فيديوهات متحركة</button>
+              <button type="button" class="bg-tab" data-cat="mosques">🕋 المساجد والحرمين</button>
+              <button type="button" class="bg-tab" data-cat="night">🌌 الليل والنجوم</button>
+              <button type="button" class="bg-tab" data-cat="nature">🌲 طبيعة وأنهار</button>
+              <button type="button" class="bg-tab" data-cat="sunset">🌅 غروب وشفق</button>
+              <button type="button" class="bg-tab" data-cat="custom">🔗 رابط مخصص</button>
+            </div>
+
+            <!-- Custom BG URL Box -->
+            <div id="customBgBox" class="custom-url-row hidden">
+              <input type="text" id="customBgInput" class="custom-input" placeholder="الصق رابط فيديو MP4 أو صورة JPG مباشر...">
+              <button type="button" id="applyCustomBgBtn" class="btn-secondary-sm">تطبيق الرابط</button>
+            </div>
+
+            <!-- Visual Thumbnail Grid -->
+            <div id="bgGalleryGrid" class="bg-gallery-grid"></div>
+          </div>
+
+          <!-- C. Broadcast Identity Theme (42+ Visual Themes) + Caption Text Together -->
+          <div class="connected-box">
+            <div class="box-title-row">
+              <strong>👑 مكتبة تصميمات وهويات البث التلفزيوني (<span id="themesCountBadge">42+</span> تصميم احترافي)</strong>
+              <label class="mq-check">
+                <input type="checkbox" id="autoSyncCaptionCheck" checked>
+                <span>تحديث اسم السورة والقارئ تلقائياً</span>
+              </label>
+            </div>
+
+            <div class="two-col-inputs">
+              <div class="form-group">
+                <label>اختيار سريع من القائمة المقسمة:</label>
+                <select id="captionStyleSelect" class="custom-select"></select>
+              </div>
+              <div class="form-group">
+                <label>🔍 بحث سريع في التصميمات:</label>
+                <input type="text" id="themeSearchInput" class="custom-input" placeholder="ابحث: يقين، ملكي، كعبة، أندلسي، ليل، زمرد...">
+              </div>
+            </div>
+
+            <!-- Theme Category Filter Tabs -->
+            <div class="bg-category-tabs" id="themeCategoryTabs">
+              <button type="button" class="bg-tab active" data-tcat="all">الكل</button>
+              <button type="button" class="bg-tab" data-tcat="yaqeen">🔥 هوية يقين</button>
+              <button type="button" class="bg-tab" data-tcat="royal">👑 المصاحف الملكية</button>
+              <button type="button" class="bg-tab" data-tcat="mosques">🕌 الحرمين والمساجد</button>
+              <button type="button" class="bg-tab" data-tcat="night">🌙 الليالي والسكينة</button>
+              <button type="button" class="bg-tab" data-tcat="nature">🌿 الطبيعة والفجر</button>
+              <button type="button" class="bg-tab" data-tcat="broadcast">📺 القنوات الفضائية</button>
+              <button type="button" class="bg-tab" data-tcat="gems">💎 الجواهر والزخارف</button>
+            </div>
+
+            <!-- Visual Theme Cards Grid -->
+            <div id="identityThemesGrid" class="themes-cards-grid" style="max-height:270px;overflow-y:auto;padding:4px;"></div>
+
+            <div class="two-col-inputs">
+              <div class="form-group">
+                <label>العنوان الرئيسي على الشاشة (اسم السورة):</label>
+                <input type="text" id="captionTitleInput" class="custom-input" placeholder="مثال: سورة الرحمن">
+              </div>
+              <div class="form-group">
+                <label>النص الفرعي على الشاشة (اسم القارئ):</label>
+                <input type="text" id="captionSubInput" class="custom-input" placeholder="مثال: بصوت القارئ الشيخ حسن صالح">
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- LEFT COLUMN: Stream Mode & Interactive 24/7 TV Schedule -->
+        <div class="col-mode-schedule">
+
+          <div class="connected-box full-height-box">
+            <div class="box-title-row">
+              <strong>📺 نمط البث وجدول برامج القناة التلفزيونية (24/7 TV Lineup)</strong>
+              <span id="tvItemCountBadge" class="badge-emerald">6 فقرات</span>
+            </div>
+
+            <div class="form-group">
+              <label>نمط تشغيل البث (Streaming Mode):</label>
+              <select id="modeSelect" class="custom-select">
+                <option value="tv_channel" selected>📺 قناة تلفزيونية مستمرة 24/7 (جدول فقرات متتالية مع تعدد الخلفيات والقراء)</option>
+                <option value="loop">🔁 تكرار السورة المختارة حالياً دون توقف (24/7 Loop)</option>
+                <option value="sequence">📖 ختمة كاملة متتابعة للقارئ المختار (114 سورة بالترتيب)</option>
+                <option value="single">⏹️ سورة واحدة فقط (ينتهي البث بنهايتها)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>🎞️ تدوير الخلفية تلقائياً:</label>
+              <select id="bgRotateSelect" class="custom-select">
+                <option value="off" selected>⏸️ بدون تدوير (خلفية ثابتة)</option>
+                <option value="hourly">🕐 كل ساعة</option>
+                <option value="surah">📖 مع كل سورة (يعيد اتصال البث لثوانٍ)</option>
+              </select>
+            </div>
+
+            <!-- Sync Active TV Item Toggle + Direct Add Button -->
+            <div class="tv-sync-banner">
+              <label class="mq-check">
+                <input type="checkbox" id="syncActiveTvItemCheck" checked>
+                <span>🔗 <strong>الربط التلقائي الذكي:</strong> أي تغيير في القارئ أو السورة أو الخلفية على اليمين يُحدّث الفقرة المختارة حالياً في الجدول فوراً!</span>
+              </label>
+            </div>
+
+            <div class="tv-add-actions">
+              <button type="button" id="addTvItemDirectBtn" class="btn-add-tv-main">
+                <span>➕</span> إضافة (القارئ + السورة + الخلفية الحالية) كفقرة جديدة بالجدول
+              </button>
+              <button type="button" id="addTvItemBtn" class="btn-add-tv-sec" title="إضافة سريعة">➕ إضافة</button>
+            </div>
+
+            <!-- 1-Click Channel Schedule Presets -->
+            <div class="form-group">
+              <label>⚡ قوالب البرامج الجاهزة بضغطة واحدة (مع توزيع خلفيات متنوعة تلقائياً):</label>
+              <div class="presets-buttons-grid">
+                <button type="button" id="addTopRecitersBtn" class="btn-preset-chip">⭐ نخبة كبار القراء (10 سور)</button>
+                <button type="button" id="addPeaceSurahsBtn" class="btn-preset-chip">🕊️ سور السكينة والشفاء</button>
+                <button type="button" id="addFullMushafBtn" class="btn-preset-chip">📖 المصحف كاملاً (114 سورة)</button>
+                <button type="button" id="presetMorningBtn" class="btn-preset-chip">🌅 تلاوات الفجر والصباح</button>
+                <button type="button" id="presetSunsetBtn" class="btn-preset-chip">🌇 تلاوات الغروب والسكينة</button>
+                <button type="button" id="presetNightBtn" class="btn-preset-chip">🌙 تلاوات قيام الليل</button>
+              </div>
+            </div>
+
+            <!-- Interactive TV Schedule List -->
+            <div id="tvChannelSection" class="tv-schedule-container">
+              <div class="tv-list-header">
+                <span>اضغط على أي فقرة لمعاينتها أو تعديل قارئها وخلفيتها فوراً:</span>
+                <button type="button" id="clearTvScheduleBtn" class="btn-text-danger">🗑️ مسح الجدول</button>
+              </div>
+
+              <div id="tvProgramList" class="tv-program-list"></div>
+
+              <p class="hint-text">✨ تعمل القناة 24/7: ينتقل المحرك السحابي تلقائياً من فقرة لأخرى ويُحدّث اسم السورة والقارئ وشريط التقدم على البث المباشر دون أي انقطاع.</p>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== PANELS 2 & 3: STREAM PLATFORMS/KEYS + MASTER CONTROL/CONSOLE ==================== -->
+    <main class="workspace-grid">
+
+      <!-- PANEL 2: Stream Targets, Saved Keys & Platform Quick Links -->
+      <section class="glass-panel">
+        <div class="panel-header">
+          <h2>📡 2. منصات ومفاتيح البث (RTMP) والروابط المباشرة</h2>
+          <button type="button" id="saveKeysBtn" class="btn-secondary-sm">💾 حفظ المفاتيح</button>
+        </div>
+
+        <div class="platforms-list">
+
+          <!-- YouTube Live -->
+          <div class="platform-block yt-block">
+            <div class="platform-header">
+              <div class="platform-title">
+                <span class="p-icon red">▶️</span>
+                <div>
+                  <strong>YouTube Live</strong>
+                  <span class="p-sub">بث مشفر RTMPS مستقر 24/7</span>
+                </div>
+              </div>
+              <div class="platform-header-right">
+                <a href="https://studio.youtube.com/channel/live" target="_blank" class="btn-platform-link red">غرفة تحكم يوتيوب ↗</a>
+                <a href="https://www.youtube.com/@yaqeenalquran1" target="_blank" class="btn-platform-link">القناة ↗</a>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="ytEnable" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="platform-inputs">
+              <div class="input-with-label">
+                <span>رابط خادم يوتيوب (Stream URL):</span>
+                <input type="text" id="ytUrl" class="custom-input" value="rtmps://a.rtmps.youtube.com/live2" placeholder="rtmps://a.rtmps.youtube.com/live2">
+              </div>
+              <div class="input-with-label">
+                <span>مفتاح البث (YouTube Stream Key):</span>
+                <div class="key-wrapper">
+                  <input type="password" id="ytKey" class="custom-input" value="pqby-wwgw-580q-71p4-4fsy" placeholder="ألصق مفتاح بث يوتيوب هنا">
+                  <button type="button" class="btn-toggle-key" onclick="toggleKeyVisibility('ytKey')" title="إظهار / إخفاء المفتاح">👁️</button>
+                  <button type="button" class="btn-toggle-key" onclick="copyInputValue('ytKey', this)" title="نسخ المفتاح">📋</button>
+                </div>
+              </div>
+              <span class="hint-text warn-text">⚠️ تأكد من تفعيل (البدء التلقائي / Enable Auto-start) داخل استوديو يوتيوب ليعمل البث فور الاتصال.</span>
+            </div>
+          </div>
+
+          <!-- Kick.com -->
+          <div class="platform-block kick-block">
+            <div class="platform-header">
+              <div class="platform-title">
+                <span class="p-icon green">🟩</span>
+                <div>
+                  <strong>Kick.com</strong>
+                  <span class="p-sub">kick.com/yaqeenalquran</span>
+                </div>
+              </div>
+              <div class="platform-header-right">
+                <a href="https://kick.com/yaqeenalquran" target="_blank" class="btn-platform-link green">فتح قناة Kick ↗</a>
+                <a href="https://kick.com/dashboard/stream" target="_blank" class="btn-platform-link">لوحة البث ↗</a>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="kickEnable" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="platform-inputs">
+              <div class="input-with-label">
+                <span>رابط خادم كيك (Kick RTMPS Server URL):</span>
+                <input type="text" id="kickUrl" class="custom-input" value="rtmps://fa723fc1b171.global-contribute.live-video.net/app" placeholder="rtmps://.../app">
+              </div>
+              <div class="input-with-label">
+                <span>مفتاح البث (Kick Stream Key):</span>
+                <div class="key-wrapper">
+                  <input type="password" id="kickKey" class="custom-input" value="sk_us-west-2_TWSRR9NxRuk1_CjaubpnSEKkiZ5LvYJ2nVDDDyCVUrS" placeholder="ألصق مفتاح بث كيك هنا">
+                  <button type="button" class="btn-toggle-key" onclick="toggleKeyVisibility('kickKey')" title="إظهار / إخفاء المفتاح">👁️</button>
+                  <button type="button" class="btn-toggle-key" onclick="copyInputValue('kickKey', this)" title="نسخ المفتاح">📋</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TikTok LIVE -->
+          <div class="platform-block tiktok-block">
+            <div class="platform-header">
+              <div class="platform-title">
+                <span class="p-icon cyan">🎵</span>
+                <div>
+                  <strong>TikTok LIVE / Studio</strong>
+                  <span class="p-sub">بث مباشر أو عبر رابط شاشة العرض النقية</span>
+                </div>
+              </div>
+              <div class="platform-header-right">
+                <a href="./display.html" target="_blank" class="btn-platform-link cyan">🔗 شاشة العرض لتيك توك ↗</a>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="ttEnable">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="platform-inputs">
+              <div class="input-with-label">
+                <span>رابط خادم تيك توك (TikTok Server URL):</span>
+                <input type="text" id="ttUrl" class="custom-input" placeholder="مثال: rtmp://push-rtmp-l11-va01.tiktokcdn.com/game">
+              </div>
+              <div class="input-with-label">
+                <span>مفتاح البث (TikTok Stream Key):</span>
+                <div class="key-wrapper">
+                  <input type="password" id="ttKey" class="custom-input" placeholder="ألصق مفتاح بث تيك توك هنا">
+                  <button type="button" class="btn-toggle-key" onclick="toggleKeyVisibility('ttKey')" title="إظهار / إخفاء المفتاح">👁️</button>
+                  <button type="button" class="btn-toggle-key" onclick="copyInputValue('ttKey', this)" title="نسخ المفتاح">📋</button>
+                </div>
+              </div>
+              <span class="hint-text">💡 للبث عبر برنامج <strong>TikTok LIVE Studio</strong> بدون مفتاح: اختر إضافة مصدر <strong>"الرابط / Link"</strong> والصق رابط <strong>شاشة العرض النقية (display.html)</strong>.</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- PANEL 3: Master Control & Live Server Console -->
+      <section class="glass-panel logs-panel">
+        <div class="panel-header">
+          <h2>🎛️ 3. التحكم المركزي وسجل المحرك السحابي</h2>
+        </div>
+
+        <div class="master-actions">
+          <button id="startBtn" class="btn-master-start">
+            <span class="pulse-icon">🔴</span>
+            <span>بدء البث المباشر الآن (Start 24/7 Live)</span>
+          </button>
+
+          <button id="stopBtn" class="btn-master-stop hidden">
+            <span>⏹️ إيقاف البث الحي فوراً</span>
+          </button>
+
+          <button type="button" id="updateLiveBtn" class="btn-master-update hidden">
+            <span>⚡ تطبيق التعديلات الحالية فوراً على البث المباشر (بدون فصل البث)</span>
+          </button>
+
+          <button type="button" id="quickTestBtn" class="btn-secondary-full">
+            <span>🧪</span>
+            <span>تشغيل / إيقاف معاينة البث بالصوت والصورة (بدون بث خارجي)</span>
+          </button>
+        </div>
+
+        <!-- Smart Diagnostic Alert -->
+        <div id="diagnosticBanner" class="diagnostic-banner hidden">
+          <div class="diagnostic-icon" id="diagnosticIcon">🔍</div>
+          <div class="diagnostic-body">
+            <strong id="diagnosticTitle">تشخيص الخطأ الذكي:</strong>
+            <span id="diagnosticDesc"></span>
+          </div>
+        </div>
+
+        <!-- Terminal Console -->
+        <div class="terminal-container">
+          <div class="terminal-bar">
+            <span>🖥️ سجل عمليات المحرك السحابي (FFmpeg Engine Logs)</span>
+            <div class="terminal-actions">
+              <button type="button" id="copyLogsBtn" class="btn-text">📋 نسخ السجل</button>
+              <button type="button" id="clearLogsBtn" class="btn-text danger">🗑️ مسح</button>
+            </div>
+          </div>
+          <div id="terminalBody" class="terminal-body">
+            <div class="log-line text-emerald">[جاهز] محرك يقين لايف بانتظار أمر البدء...</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ==================== PANEL 4: YOUTUBE & KICK SEO METADATA & ALL LINKS ==================== -->
+    <section class="glass-panel youtube-meta-panel">
+      <div class="panel-header">
+        <div>
+          <h2>📝 4. عنوان ووصف البث التلقائي ليوتيوب وكيك (YouTube & Kick SEO Metadata)</h2>
+          <p class="panel-sub-hint">يتحدث تلقائياً حسب القارئ والسورة أو جدول القناة، ويحتوي على رابط منصة يقين ورابط قناة Kick المباشرة.</p>
+        </div>
+        <div class="seo-quick-links">
+          <a href="https://studio.youtube.com/channel/live" target="_blank" class="btn-external red-btn">▶️ فتح غرفة تحكم يوتيوب لايف ↗</a>
+          <a href="https://kick.com/yaqeenalquran" target="_blank" class="btn-external green-btn">🟩 فتح قناة Kick المباشرة ↗</a>
+          <a href="https://yaqeenalquran.online" target="_blank" class="btn-external">🌐 فتح منصة يقين القرآنية ↗</a>
+        </div>
+      </div>
+
+      <div class="seo-two-cols">
+        <div class="form-group">
+          <div class="label-with-btn">
+            <label>عنوان البث المباشر (YouTube & Kick Title):</label>
+            <button type="button" id="copyTitleBtn" class="btn-copy-sm">📋 نسخ العنوان</button>
+          </div>
+          <input type="text" id="ytLiveTitle" class="custom-input bold-input" placeholder="عنوان البث المباشر...">
+        </div>
+
+        <div class="form-group">
+          <div class="label-with-btn">
+            <label>وصف البث والروابط والهاشتاجات (Description & Links):</label>
+            <button type="button" id="copyDescBtn" class="btn-copy-sm">📋 نسخ الوصف</button>
+          </div>
+          <textarea id="ytLiveDesc" rows="5" class="custom-input" placeholder="وصف البث والروابط..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="studio-footer">
+      <p>منصة يقين القرآنية (Yaqeen Live Studio) — وحدة البث القرآني المباشر 24/7 | <a href="https://yaqeenalquran.online" target="_blank">yaqeenalquran.online</a> • <a href="https://kick.com/yaqeenalquran" target="_blank">kick.com/yaqeenalquran</a></p>
+    </footer>
+
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

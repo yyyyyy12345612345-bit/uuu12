@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>منصة يقين القرآنية | البث المباشر 24/7 (Yaqeen Live TV)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Amiri:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --card-bg: linear-gradient(135deg, rgba(8, 16, 34, 0.95) 0%, rgba(4, 9, 21, 0.97) 50%, rgba(1, 3, 8, 0.99) 100%);
+      --card-border: #f59e0b;
+      --card-accent: #fde047;
+      --card-glow: rgba(245, 158, 11, 0.28);
+    }
+
+    body[data-theme="royal_mushaf"] {
+      --card-bg: linear-gradient(135deg, rgba(8, 16, 34, 0.95) 0%, rgba(4, 9, 21, 0.97) 50%, rgba(1, 3, 8, 0.99) 100%);
+      --card-border: #f59e0b;
+      --card-accent: #fde047;
+      --card-glow: rgba(245, 158, 11, 0.28);
+    }
+    body[data-theme="andalusian_arch"] {
+      --card-bg: linear-gradient(135deg, rgba(4, 36, 27, 0.95) 0%, rgba(2, 21, 16, 0.97) 50%, rgba(1, 10, 8, 0.99) 100%);
+      --card-border: #d97706;
+      --card-accent: #fef08a;
+      --card-glow: rgba(16, 185, 129, 0.28);
+    }
+    body[data-theme="golden_cartouche"] {
+      --card-bg: linear-gradient(135deg, rgba(9, 13, 24, 0.96) 0%, rgba(5, 8, 17, 0.98) 100%);
+      --card-border: #eab308;
+      --card-accent: #fef9c3;
+      --card-glow: rgba(234, 179, 8, 0.3);
+    }
+    body[data-theme="haramain_pearl"] {
+      --card-bg: linear-gradient(135deg, rgba(4, 30, 25, 0.95) 0%, rgba(2, 17, 14, 0.98) 100%);
+      --card-border: #10b981;
+      --card-accent: #fbbf24;
+      --card-glow: rgba(16, 185, 129, 0.3);
+    }
+    body[data-theme="al_aqsa_turquoise"] {
+      --card-bg: linear-gradient(135deg, rgba(6, 30, 46, 0.95) 0%, rgba(2, 12, 20, 0.98) 100%);
+      --card-border: #06b6d4;
+      --card-accent: #fde047;
+      --card-glow: rgba(6, 182, 212, 0.3);
+    }
+    body[data-theme="laylat_alqadr"] {
+      --card-bg: linear-gradient(135deg, rgba(15, 12, 41, 0.95) 0%, rgba(6, 5, 20, 0.98) 100%);
+      --card-border: #818cf8;
+      --card-accent: #fde047;
+      --card-glow: rgba(129, 140, 248, 0.3);
+    }
+    body[data-theme="modern_glass"] {
+      --card-bg: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 6, 23, 0.96) 100%);
+      --card-border: #fbbf24;
+      --card-accent: #38bdf8;
+      --card-glow: rgba(251, 191, 36, 0.25);
+    }
+    body[data-theme="sapphire_night"] {
+      --card-bg: linear-gradient(135deg, rgba(10, 22, 51, 0.95) 0%, rgba(2, 5, 15, 0.98) 100%);
+      --card-border: #60a5fa;
+      --card-accent: #e0f2fe;
+      --card-glow: rgba(96, 165, 250, 0.3);
+    }
+    body[data-theme="emerald_garden"] {
+      --card-bg: linear-gradient(135deg, rgba(7, 40, 26, 0.95) 0%, rgba(1, 11, 7, 0.98) 100%);
+      --card-border: #34d399;
+      --card-accent: #fef3c7;
+      --card-glow: rgba(52, 211, 153, 0.3);
+    }
+    body[data-theme="rose_dawn"] {
+      --card-bg: linear-gradient(135deg, rgba(42, 15, 28, 0.95) 0%, rgba(11, 4, 8, 0.98) 100%);
+      --card-border: #fb7185;
+      --card-accent: #fde68a;
+      --card-glow: rgba(251, 113, 133, 0.3);
+    }
+    body[data-theme="sapphire_night"] {
+      --card-bg: linear-gradient(135deg, rgba(10, 22, 51, 0.95) 0%, rgba(2, 5, 15, 0.98) 100%);
+      --card-border: #60a5fa;
+      --card-accent: #e0f2fe;
+      --card-glow: rgba(96, 165, 250, 0.3);
+    }
+    body[data-theme="emerald_garden"] {
+      --card-bg: linear-gradient(135deg, rgba(7, 40, 26, 0.95) 0%, rgba(1, 11, 7, 0.98) 100%);
+      --card-border: #34d399;
+      --card-accent: #fef3c7;
+      --card-glow: rgba(52, 211, 153, 0.3);
+    }
+    body[data-theme="rose_dawn"] {
+      --card-bg: linear-gradient(135deg, rgba(42, 15, 28, 0.95) 0%, rgba(11, 4, 8, 0.98) 100%);
+      --card-border: #fb7185;
+      --card-accent: #fde68a;
+      --card-glow: rgba(251, 113, 133, 0.3);
+    }
+    body[data-theme="minimal_cinema"] {
+      --card-bg: linear-gradient(135deg, rgba(9, 13, 22, 0.88) 0%, rgba(3, 5, 10, 0.94) 100%);
+      --card-border: #cbd5e1;
+      --card-accent: #fbbf24;
+      --card-glow: rgba(255, 255, 255, 0.15);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Cairo', sans-serif;
+    }
+    .display-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      background: #000;
+      overflow: hidden;
+    }
+    .media-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      z-index: 1;
+      transition: opacity 0.8s ease;
+    }
+    .dark-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, rgba(0,0,0,0.14) 0%, rgba(0,0,0,0.58) 100%);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* 1. TV Station Header (Watermark & Clock) */
+    .tv-header {
+      position: absolute;
+      top: 22px;
+      left: 28px;
+      right: 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .tv-brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(8, 16, 32, 0.88);
+      border: 1.5px solid rgba(245, 158, 11, 0.65);
+      padding: 8px 18px;
+      border-radius: 30px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+    }
+    .brand-icon {
+      font-size: 20px;
+      filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.8));
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 0.4px;
+    }
+    .brand-domain {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fbbf24;
+      direction: ltr;
+      text-align: right;
+    }
+    .live-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
+      animation: pulseLive 2s infinite;
+    }
+    @keyframes pulseLive {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(0.96); }
+    }
+    .tv-clock-badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(8, 16, 32, 0.88);
+      border: 1.5px solid rgba(245, 158, 11, 0.6);
+      padding: 8px 16px;
+      border-radius: 30px;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+      backdrop-filter: blur(10px);
+    }
+    .clock-time {
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+    .clock-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    /* 2. Up Next Floating Pill */
+    .up-next-pill {
+      position: absolute;
+      top: 84px;
+      right: 28px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #10b981;
+      border-right: 4px solid #10b981;
+      padding: 8px 16px;
+      border-radius: 12px;
+      color: #ffffff;
+      font-size: 12px;
+      z-index: 20;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.4s ease;
+      opacity: 0.96;
+    }
+    .up-next-tag {
+      background: rgba(16, 185, 129, 0.22);
+      color: #34d399;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+
+    /* 3. Center Lower-Third Banner */
+    .banner-container {
+      position: absolute;
+      bottom: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92%, 920px);
+      z-index: 10;
+      pointer-events: none;
+      transition: all 0.4s ease;
+    }
+    .banner-card {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      box-shadow: 0 12px 45px rgba(0,0,0,0.9), 0 0 35px var(--card-glow);
+      border-radius: 24px;
+      padding: 16px 26px 18px;
+      text-align: center;
+      position: relative;
+      transition: all 0.4s ease;
+    }
+    .banner-inner-border {
+      position: absolute;
+      top: 7px;
+      bottom: 7px;
+      left: 7px;
+      right: 7px;
+      border: 1px dashed rgba(245, 158, 11, 0.45);
+      border-Color: var(--card-border);
+      opacity: 0.55;
+      border-radius: 18px;
+      pointer-events: none;
+    }
+    .crescent {
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 32px;
+      height: 32px;
+      background: #0b1329;
+      border: 2px solid var(--card-border);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--card-accent);
+      box-shadow: 0 0 15px var(--card-glow);
+    }
+    .surah-title {
+      font-size: clamp(23px, 3.8vw, 34px);
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 14px rgba(0,0,0,0.9);
+      margin-top: 2px;
+      letter-spacing: 0.4px;
+    }
+    .divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 6px auto;
+      width: 60%;
+    }
+    .divider-line {
+      flex: 1;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, var(--card-border), transparent);
+    }
+    .divider-motif {
+      color: var(--card-accent);
+      font-size: 13px;
+    }
+    .reciter-sub {
+      font-size: clamp(15px, 2.2vw, 21px);
+      font-weight: 700;
+      color: var(--card-accent);
+      text-shadow: 0 2px 10px rgba(0,0,0,0.85);
+    }
+    .surah-progress-track {
+      width: 78%;
+      height: 3.5px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 3px;
+      margin: 9px auto 0;
+      overflow: hidden;
+    }
+    .surah-progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--card-border), var(--card-accent));
+      border-radius: 3px;
+      transition: width 0.3s linear;
+    }
+
+    /* 4. Bottom Islamic Ticker Bar - Seamless Infinite Marquee */
+    .tv-ticker-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 42px;
+      background: linear-gradient(180deg, rgba(6, 12, 26, 0.96) 0%, rgba(3, 6, 14, 0.98) 100%);
+      border-top: 1.5px solid rgba(217, 119, 6, 0.75);
+      display: flex;
+      align-items: center;
+      z-index: 25;
+      overflow: hidden;
+      box-shadow: 0 -6px 25px rgba(0,0,0,0.85);
+      backdrop-filter: blur(10px);
+    }
+    .ticker-badge {
+      background: linear-gradient(135deg, #b45309 0%, #d97706 100%);
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 13px;
+      padding: 0 18px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      z-index: 5;
+      box-shadow: 4px 0 15px rgba(0,0,0,0.6);
+      flex-shrink: 0;
+      position: relative;
+    }
+    .badge-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 10px #22c55e;
+      animation: pulseGlow 2s infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(1.25); }
+    }
+    .ticker-content {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      direction: ltr;
+      mask-image: linear-gradient(to right, transparent 0%, black 2%, black 98%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 2%, black 98%, transparent 100%);
+    }
+    .ticker-track {
+      display: flex;
+      flex-direction: row;
+      direction: ltr;
+      width: max-content;
+      white-space: nowrap;
+      will-change: transform;
+      animation: seamlessTicker 720s linear infinite;
+    }
+    .ticker-chunk {
+      display: flex;
+      flex-direction: row;
+      direction: ltr;
+      align-items: center;
+      gap: 24px;
+      padding-right: 24px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .ticker-item {
+      display: inline-flex;
+      direction: rtl;
+      unicode-bidi: isolate;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fef08a;
+      letter-spacing: 0.2px;
+    }
+    .ticker-item.brand { color: #6ee7b7; }
+    .ticker-item.dhikr { color: #fbcfe8; }
+    .ticker-item.dua { color: #93c5fd; }
+    .ticker-item.salawat { color: #a7f3d0; }
+    .ticker-item.quran_dua { color: #fed7aa; }
+    .ticker-icon {
+      font-size: 15px;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+    }
+    .ticker-divider {
+      color: #f59e0b;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+    @keyframes seamlessTicker {
+      0% { transform: translate3d(-50%, 0, 0); }
+      100% { transform: translate3d(0, 0, 0); }
+    }
+
+    /* Unmute helper button */
+    .unmute-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 50;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border: none;
+      color: #000;
+      padding: 14px 28px;
+      border-radius: 40px;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 8px 30px rgba(245, 158, 11, 0.6);
+      transition: all 0.3s;
+    }
+    .unmute-btn:hover {
+      transform: translate(-50%, -50%) scale(1.05);
+      box-shadow: 0 10px 40px rgba(245, 158, 11, 0.9);
+    }
+  </style>
+</head>
+<body data-theme="royal_mushaf">
+  <div class="display-container" id="displayContainer">
+    <video id="bgVideo" class="media-layer" loop muted playsinline autoplay preload="auto"></video>
+    <img id="bgImage" class="media-layer" style="display:none;" alt="خلفية البث">
+    <div class="dark-overlay"></div>
+
+    <audio id="quranAudio" preload="auto"></audio>
+
+    <!-- 1. TV Station Header -->
+    <header class="tv-header" id="tvHeader">
+      <div class="tv-brand-badge">
+        <img src="./logo.png" alt="يقين القرآن" style="width:34px;height:34px;border-radius:50%;object-fit:cover;border:1.5px solid var(--card-border);">
+        <div class="brand-text">
+          <span class="brand-title">يقين القرآن</span>
+          <span class="brand-domain">yaqeenalquran.online</span>
+        </div>
+        <div class="live-indicator">
+          <span>●</span> مباشر
+        </div>
+      </div>
+      <div class="tv-clock-badge">
+        <span class="clock-label">توقيت مكة:</span>
+        <span class="clock-time" id="meccaClock">00:00:00</span>
+      </div>
+    </header>
+
+    <!-- 2. Up Next Floating Indicator -->
+    <div class="up-next-pill" id="upNextPill" style="display:none;">
+      <span class="up-next-tag">التالي</span>
+      <span id="upNextText">سورة آل عمران (المنشاوي)</span>
+    </div>
+
+    <!-- 3. Synced Islamic Banner -->
+    <div class="banner-container" id="bannerContainer">
+      <div class="banner-card">
+        <div class="banner-inner-border"></div>
+        <div class="crescent">🌙</div>
+        <div class="surah-title" id="surahTitle">سورة البقرة</div>
+        <div class="divider">
+          <span class="divider-line"></span>
+          <span class="divider-motif">◈</span>
+          <span class="divider-line"></span>
+        </div>
+        <div class="reciter-sub" id="reciterSub">بصوت القارئ الشيخ حسن صالح</div>
+        <div class="surah-progress-track">
+          <div class="surah-progress-fill" id="surahProgress"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Bottom Islamic Ticker Bar -->
+    <footer class="tv-ticker-bar" id="tvTickerBar">
+      <div class="ticker-badge">
+        <span class="badge-pulse"></span>
+        <span>🕒</span>
+        <span class="badge-text">توقيت مصر: <strong id="egyptClock">00:00:00</strong></span>
+      </div>
+      <div class="ticker-content" id="tickerContainer">
+        <div class="ticker-track" id="tickerTrack">
+          <div class="ticker-chunk" id="tickerChunk1"></div>
+          <div class="ticker-chunk" id="tickerChunk2" aria-hidden="true"></div>
+        </div>
+      </div>
+    </footer>
+
+    <button type="button" class="unmute-btn" id="unmuteBtn">
+      <span>🔊</span> انقر لتشغيل الصوت في البث
+    </button>
+  </div>
+
+  <script>
+    const bgVideo = document.getElementById("bgVideo");
+    const bgImage = document.getElementById("bgImage");
+    const quranAudio = document.getElementById("quranAudio");
+    const surahTitle = document.getElementById("surahTitle");
+    const reciterSub = document.getElementById("reciterSub");
+    const surahProgress = document.getElementById("surahProgress");
+    const upNextPill = document.getElementById("upNextPill");
+    const upNextText = document.getElementById("upNextText");
+    const meccaClock = document.getElementById("meccaClock");
+    const unmuteBtn = document.getElementById("unmuteBtn");
+    const tvHeader = document.getElementById("tvHeader");
+    const bannerContainer = document.getElementById("bannerContainer");
+    const tvTickerBar = document.getElementById("tvTickerBar");
+
+    // Widescreen 16:9 Verified Background Pool (Zero Black Bars)
+    let BG_POOL = [
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881189/5920292944983629707_g77wkb.mp4",
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881185/1_zvcyor.mp4",
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881182/2_lceeb7.mp4",
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881177/5_nxtzqz.mp4",
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/c_crop,w_600,h_1080,g_center/c_fill,w_1280,h_720,g_center/v1782883604/1122_dcoj9o.mp4",
+      "https://res.cloudinary.com/dtuyo4gqm/video/upload/c_crop,w_600,h_1080,g_center/c_fill,w_1280,h_720,g_center/v1782883685/1122%D9%81%D8%AE%D8%A7%D9%84_zqltaa.mp4"
+    ];
+
+    let reciters = [];
+    let surahs = [];
+    let tvSchedule = [];
+    let currentIndex = 0;
+
+    function updateClock() {
+      const now = new Date();
+      const mecca = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
+      const h = String(mecca.getHours()).padStart(2, "0");
+      const m = String(mecca.getMinutes()).padStart(2, "0");
+      const s = String(mecca.getSeconds()).padStart(2, "0");
+      meccaClock.textContent = `${h}:${m}:${s}`;
+
+      const egyptClock = document.getElementById("egyptClock");
+      if (egyptClock) {
+        try {
+          egyptClock.textContent = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "Africa/Cairo",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+          }).format(now);
+        } catch {
+          const egypt = new Date(now.getTime() + (now.getTimezoneOffset() + 120) * 60000);
+          const eh = String(egypt.getHours()).padStart(2, "0");
+          const em = String(egypt.getMinutes()).padStart(2, "0");
+          const es = String(egypt.getSeconds()).padStart(2, "0");
+          egyptClock.textContent = `${eh}:${em}:${es}`;
+        }
+      }
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    const NAFHAT_ITEMS = [
+      { type: "hadith", icon: "✨", text: "قال رسول الله ﷺ: «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» (رواه البخاري)" },
+      { type: "hadith", icon: "📖", text: "قال رسول الله ﷺ: «اقْرَؤُوا القُرْآنَ فإنَّه يَأْتي يَومَ القِيامَةِ شَفِيعًا لأَصْحابِهِ» (رواه مسلم)" },
+      { type: "hadith", icon: "👑", text: "قال رسول الله ﷺ: «يُقَالُ لِصَاحِبِ الْقُرْآنِ: اقْرَأْ وَارْتَقِ وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَتَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا»" },
+      { type: "hadith", icon: "🕊️", text: "قال رسول الله ﷺ: «مَا اجْتَمَعَ قَوْمٌ فِي بَيْتٍ مِنْ بُيُوتِ اللَّهِ يَتْلُونَ كِتَابَ اللَّهِ وَيَتَدَارَسُونَهُ بَيْنَهُمْ، إِلَّا نَزَلَتْ عَلَيْهِمُ السَّكِينَةُ، وَغَشِيَتْهُمُ الرَّحْمَةُ»" },
+      { type: "hadith", icon: "🌟", text: "قال رسول الله ﷺ: «الْمَاهِرُ بِالْقُرْآنِ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ، وَالَّذِي يَقْرَأُ الْقُرْآنَ وَيَتَتَعْتَعُ فِيهِ وَهُوَ عَلَيْهِ شَاقٌّ لَهُ أَجْرَانِ»" },
+      { type: "hadith", icon: "💎", text: "قال رسول الله ﷺ: «مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ، وَالحَسَنَةُ بِعَشْرِ أَمْثَالِهَا»" },
+      { type: "hadith", icon: "🛡️", text: "قال رسول الله ﷺ: «سُورَةُ تَبَارَكَ هِيَ الْمَانِعَةُ مِنْ عَذَابِ الْقَبْرِ»" },
+      { type: "hadith", icon: "🌙", text: "قال رسول الله ﷺ: «مَنْ قَرَأَ آيَةَ الْكُرْسِيِّ دُبُرَ كُلِّ صَلَاةٍ مَكْتُوبَةٍ لَمْ يَمْنَعْهُ مِنْ دُخُولِ الْجَنَّةِ إِلَّا أَنْ يَمُوتَ»" },
+      { type: "dhikr", icon: "🌿", text: "«سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ، سُبْحَانَ اللَّهِ الْعَظِيمِ» — كلمتان خفيفتان على اللسان، ثقيلتان في الميزان، حبيبتان إلى الرحمن" },
+      { type: "dhikr", icon: "🗝️", text: "«لا حَوْلَ وَلا قُوَّةَ إِلا بِاللَّهِ» — كنز عظيم من كنوز الجنة ودواء لتسعة وتسعين داء أيسرها الهم" },
+      { type: "dhikr", icon: "🌸", text: "«أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لا إِلَهَ إِلا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ» — ما استغفر عبدٌ إلا غُفر له" },
+      { type: "dhikr", icon: "🤍", text: "«لا إِلَهَ إِلا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ» — دعوة ذي النون، لم يدعُ بها مسلم في شيء قط إلا استجاب الله له" },
+      { type: "dhikr", icon: "🌴", text: "«سُبْحَانَ اللَّهِ ، وَالْحَمْدُ لِلَّهِ ، وَلا إِلَهَ إِلا اللَّهُ ، وَاللَّهُ أَكْبَرُ» — أحبّ الكلام إلى الله وأحب مما طلعت عليه الشمس" },
+      { type: "dhikr", icon: "🕊️", text: "«رَضِيتُ بِاللَّهِ رَبًّا، وَبِالإِسْلامِ دِينًا، وَبِمُحَمَّدٍ ﷺ نَبِيًّا وَرَسُولاً» — وجبت له الجنة" },
+      { type: "dhikr", icon: "✨", text: "«حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ» — قالها إبراهيم عليه السلام حين أُلقي في النار، وقالها محمد ﷺ وأصحابه" },
+      { type: "salawat", icon: "💚", text: "قال رسول الله ﷺ: «أَوْلَى النَّاسِ بِي يَوْمَ الْقِيَامَةِ أَكْثَرُهُمْ عَلَيَّ صَلَاةً»" },
+      { type: "salawat", icon: "🕋", text: "«اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ»" },
+      { type: "salawat", icon: "🕌", text: "قال رسول الله ﷺ: «مَنْ صَلَّى عَلَيَّ صَلَاةً وَاحِدَةً صَلَّى اللَّهُ عَلَيْهِ بِهَا عَشْرًا، وَحَطَّ عَنْهُ عَشْرَ خَطِيئَاتٍ، وَرَفَعَ لَهُ عَشْرَ دَرَجَاتٍ»" },
+      { type: "salawat", icon: "🌺", text: "«اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ»" },
+      { type: "dua", icon: "🤲", text: "﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾" },
+      { type: "dua", icon: "🤲", text: "﴿رَبِّ اشْرَحْ لِي صَدْرِي • وَيَسِّرْ لِي أَمْرِي • وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي • يَفْقَهُوا قَوْلِي﴾" },
+      { type: "dua", icon: "🤲", text: "﴿رَبَّنَا لا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِنْ لَدُنْكَ رَحْمَةً إِنَّكَ أَنْتَ الْوَهَّابُ﴾" },
+      { type: "dua", icon: "🤲", text: "﴿رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَلِلْمُؤْمِنِينَ وَالْمُؤْمِنَاتِ يَوْمَ يَقُومُ الْحِسَابُ﴾" },
+      { type: "dua", icon: "🤲", text: "«اللَّهُمَّ إِنَّكَ عَفُوٌّ كَرِيمٌ تُحِبُّ الْعَفْوَ فَاعْفُ عَنَّا وَعَنْ وَالِدَيْنَا»" },
+      { type: "dua", icon: "🤲", text: "«يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ وَطَاعَتِكَ»" },
+      { type: "dua", icon: "🤲", text: "«اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى وحُسْنَ الْخَاتِمَةِ»" },
+      { type: "dua", icon: "🤲", text: "﴿رَبِّ أَوْزِعْنِي أَنْ أَشْكُرَ نِعْمَتَكَ الَّتِي أَنْعَمْتَ عَلَيَّ وَعَلَىٰ وَالِدَيَّ وَأَنْ أَعْمَلَ صَالِحًا تَرْضَاهُ﴾" },
+      { type: "quran_dua", icon: "📜", text: "«اللَّهُمَّ اجْعَلِ الْقُرْآنَ الْعَظِيمَ رَبِيعَ قُلُوبِنَا، وَنُورَ صُدُورِنَا، وَجَلَاءَ أَحْزَانِنَا، وَذَهَابَ هُمُومِنَا وَغُمُومِنَا»" },
+      { type: "quran_dua", icon: "💎", text: "«اللَّهُمَّ ذَكِّرْنَا مِنْهُ مَا نَسِينَا، وَعَلِّمْنَا مِنْهُ مَا جَهِلْنَا، وَارْزُقْنَا تِلاوَتَهُ آنَاءَ اللَّيْلِ وَأَطْرَافَ النَّهَارِ عَلَى الْوَجْهِ الَّذِي يُرْضِيكَ عَنَّا»" },
+      { type: "quran_dua", icon: "🌟", text: "«اللَّهُمَّ اجْعَلِ الْقُرْآنَ شَفِيعًا لَنَا يَوْمَ نَلْقَاكَ، وَحُجَّةً لَنَا لا حُجَّةً عَلَيْنَا، وَأَلْبِسْ بِهِ وَالِدَيْنَا تَاجَ الْوَقَارِ»" },
+      { type: "quran_dua", icon: "🌿", text: "﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾ — طمأنينة وشفاء وسكينة في كل آية وحرف" },
+      { type: "brand", icon: "🌐", text: "منصة يقين القرآنية | yaqeenalquran.online — صرح قرآني متكامل لتلاوات القرآن الكريم لكبار قراء العالم الإسلامي" },
+      { type: "brand", icon: "🎙️", text: "بث قرآني مباشر 24/7 دون انقطاع — تلاوات خاشعة خالية من الحقوق لراحة قلبك وسكينة بيتك" },
+      { type: "brand", icon: "📲", text: "شارك رابط البث مع أهلك وأحبابك واكسب أجر من استمع وتدبر — «الدَّالُّ عَلَى الْخَيْرِ كَفَاعِلِهِ»" },
+      { type: "brand", icon: "🕋", text: "تقبل الله منا ومنكم صالح الأعمال وجعل هذا العمل خالصاً لوجهه الكريم وصدقة جارية" }
+    ];
+
+    function initIslamicTicker() {
+      const chunk1 = document.getElementById("tickerChunk1");
+      const chunk2 = document.getElementById("tickerChunk2");
+      const track = document.getElementById("tickerTrack");
+      if (!chunk1 || !chunk2 || !track) return;
+
+      const html = NAFHAT_ITEMS.map((item) => `
+        <span class="ticker-item ${item.type}">
+          <span class="ticker-icon">${item.icon}</span>
+          <span>${item.text}</span>
+        </span>
+        <span class="ticker-divider">◈</span>
+      `).join("");
+
+      chunk1.innerHTML = html + html;
+      chunk2.innerHTML = html + html;
+
+      requestAnimationFrame(() => {
+        const width = chunk1.scrollWidth || chunk1.offsetWidth;
+        const duration = Math.max(Math.round(width / 28), 680);
+        track.style.animationDuration = `${duration}s`;
+      });
+    }
+
+    function resolveReciterAudioUrl(reciterId, surahId) {
+      const padded = String(surahId || 1).padStart(3, "0");
+      const reciter = reciters.find(r => r.id === reciterId);
+      if (reciter && reciter.server) {
+        return `${reciter.server}/${padded}.mp3`;
+      }
+      return `https://server16.mp3quran.net/h_saleh/Rewayat-Hafs-A-n-Assem/${padded}.mp3`;
+    }
+
+    async function init() {
+      initIslamicTicker();
+      try {
+        const res = await fetch("/api/live/data");
+        const data = await res.json();
+        reciters = data.reciters || [];
+        surahs = data.surahs || [];
+        if (Array.isArray(data.backgrounds) && data.backgrounds.length > 0) {
+          const vids = data.backgrounds.filter(b => b.type === "video").map(b => b.url);
+          if (vids.length > 0) BG_POOL = vids;
+        }
+        if (Array.isArray(data.themes)) {
+          window._yaqeenThemes = data.themes;
+        }
+      } catch (_) {}
+
+      applySettings();
+      setupEvents();
+    }
+
+    function applyThemeStyle(styleId) {
+      document.body.setAttribute("data-theme", styleId);
+      const list = window._yaqeenThemes || [];
+      const t = list.find(x => x.id === styleId);
+      if (t) {
+        const bgGrad = t.bg1 && t.bg3
+          ? `linear-gradient(135deg, ${t.bg1}f2 0%, ${t.bg2 || t.bg1}f7 50%, ${t.bg3}fc 100%)`
+          : t.bg;
+        document.body.style.setProperty("--card-bg", bgGrad);
+        document.body.style.setProperty("--card-border", t.primary);
+        document.body.style.setProperty("--card-accent", t.secondary);
+        document.body.style.setProperty("--card-glow", `${t.primary}44`);
+        const cr = document.querySelector(".crescent");
+        if (cr) {
+          if (t.medallion === "logo") {
+            cr.innerHTML = `<img src="./logo.png" alt="يقين" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+          } else {
+            cr.textContent = t.medallion === "mosque" ? "🕌" : t.medallion === "rub_el_hizb" ? "۞" : t.medallion === "crown" ? "👑" : "🌙";
+          }
+        }
+      }
+    }
+
+    function setBackgroundMedia(url) {
+      let safeUrl = url || BG_POOL[0];
+      // Automatically upgrade old uncropped 1122_dcoj9o.mp4 URL to cropped widescreen URL
+      if (safeUrl.includes("/v1782883604/1122_dcoj9o.mp4") && !safeUrl.includes("c_crop")) {
+        safeUrl = "https://res.cloudinary.com/dtuyo4gqm/video/upload/c_crop,w_600,h_1080,g_center/c_fill,w_1280,h_720,g_center/v1782883604/1122_dcoj9o.mp4";
+      }
+      const isVideo = /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(safeUrl);
+      if (isVideo) {
+        if (bgVideo.src !== safeUrl) {
+          bgVideo.src = safeUrl;
+          bgVideo.load();
+        }
+        bgVideo.style.display = "block";
+        bgImage.style.display = "none";
+        bgVideo.play().catch(() => {});
+      } else {
+        bgImage.src = safeUrl;
+        bgImage.style.display = "block";
+        bgVideo.style.display = "none";
+      }
+    }
+
+    function applyVisualIdentity() {
+      const style = localStorage.getItem("yaqeen_live_caption_style") || "yaqeen_signature";
+      applyThemeStyle(style);
+
+      const showBrand = localStorage.getItem("yaqeen_live_show_brand") !== "false";
+      const showTicker = localStorage.getItem("yaqeen_live_show_ticker") !== "false";
+      const showCaption = localStorage.getItem("yaqeen_live_show_caption") !== "false";
+
+      if (tvHeader) tvHeader.style.display = showBrand ? "flex" : "none";
+      if (tvTickerBar) tvTickerBar.style.display = showTicker ? "flex" : "none";
+      if (bannerContainer) bannerContainer.style.display = showCaption ? "block" : "none";
+    }
+
+    function applySettings() {
+      applyVisualIdentity();
+      const savedBg = localStorage.getItem("yaqeen_live_bg") || BG_POOL[0];
+      setBackgroundMedia(savedBg);
+
+      const savedTv = localStorage.getItem("yaqeen_live_tv_schedule");
+      const mode = localStorage.getItem("yaqeen_live_mode") || "single";
+      if (mode === "tv_channel" && savedTv) {
+        try { tvSchedule = JSON.parse(savedTv); } catch (_) {}
+      }
+
+      if (tvSchedule.length > 0 && mode === "tv_channel") {
+        playTvItem(0);
+      } else {
+        const rId = localStorage.getItem("yaqeen_live_reciter") || "hassan_saleh";
+        const sId = parseInt(localStorage.getItem("yaqeen_live_surah") || "1", 10);
+        playSingle(rId, sId);
+      }
+    }
+
+    function playSingle(reciterId, surahId) {
+      const reciter = reciters.find(r => r.id === reciterId);
+      const surah = surahs.find(s => s.id === surahId);
+      const rName = reciter ? reciter.name.replace(/\s*\([^)]*\)/g, "").trim() : "الشيخ حسن صالح";
+      const sName = surah ? surah.name : "الفاتحة";
+
+      surahTitle.textContent = sName.startsWith("سورة") ? sName : `سورة ${sName}`;
+      reciterSub.textContent = `بصوت القارئ ${rName}`;
+      upNextPill.style.display = "none";
+
+      quranAudio.src = resolveReciterAudioUrl(reciterId, surahId);
+      quranAudio.play().then(() => {
+        unmuteBtn.style.display = "none";
+      }).catch(() => {
+        unmuteBtn.style.display = "flex";
+      });
+    }
+
+    function playTvItem(index) {
+      currentIndex = index % tvSchedule.length;
+      const item = tvSchedule[currentIndex];
+      if (!item) return;
+
+      surahTitle.textContent = item.title;
+      reciterSub.textContent = `بصوت القارئ ${item.reciterName}`;
+
+      const bgUrl = item.backgroundUrl || BG_POOL[currentIndex % BG_POOL.length];
+      setBackgroundMedia(bgUrl);
+
+      if (tvSchedule.length > 1) {
+        const nextIdx = (currentIndex + 1) % tvSchedule.length;
+        const nextItem = tvSchedule[nextIdx];
+        upNextText.textContent = `${nextItem.title} (${nextItem.reciterName})`;
+        upNextPill.style.display = "flex";
+      } else {
+        upNextPill.style.display = "none";
+      }
+
+      quranAudio.src = resolveReciterAudioUrl(item.reciterId, item.surahId);
+      quranAudio.play().then(() => {
+        unmuteBtn.style.display = "none";
+      }).catch(() => {
+        unmuteBtn.style.display = "flex";
+      });
+    }
+
+    function setupEvents() {
+      quranAudio.addEventListener("timeupdate", () => {
+        if (!quranAudio.duration) return;
+        const percent = (quranAudio.currentTime / quranAudio.duration) * 100;
+        surahProgress.style.width = `${percent}%`;
+      });
+
+      quranAudio.addEventListener("ended", () => {
+        if (tvSchedule.length > 0 && (localStorage.getItem("yaqeen_live_mode") === "tv_channel")) {
+          playTvItem(currentIndex + 1);
+        } else {
+          quranAudio.currentTime = 0;
+          quranAudio.play().catch(() => {});
+        }
+      });
+
+      document.body.addEventListener("click", () => {
+        if (quranAudio.paused) {
+          quranAudio.play().then(() => {
+            unmuteBtn.style.display = "none";
+          }).catch(() => {});
+        }
+      });
+
+      unmuteBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        quranAudio.play().then(() => {
+          unmuteBtn.style.display = "none";
+        }).catch(() => {});
+      });
+
+      window.addEventListener("storage", () => {
+        applyVisualIdentity();
+        const savedBg = localStorage.getItem("yaqeen_live_bg");
+        if (savedBg) setBackgroundMedia(savedBg);
+      });
+
+      try {
+        const es = new EventSource("/api/live/events");
+        es.onmessage = (e) => {
+          try {
+            const msg = JSON.parse(e.data);
+            if ((msg.type === "status" || msg.type === "init") && msg.data?.config) {
+              const cfg = msg.data.config;
+              if (cfg.surah) surahTitle.textContent = cfg.surah;
+              if (cfg.reciter) reciterSub.textContent = `بصوت القارئ ${cfg.reciter}`;
+              if (cfg.captionStyle) applyThemeStyle(cfg.captionStyle);
+              if (cfg.backgroundUrl) setBackgroundMedia(cfg.backgroundUrl);
+            }
+          } catch (_) {}
+        };
+      } catch (_) {}
+    }
+
+    init();
+  </script>
+</body>
+</html>

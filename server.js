@@ -17,8 +17,11 @@ import cors from "cors";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { Readable } from "stream";
 import rateLimit from "express-rate-limit";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 import {
   PORT, RENDERS_DIR, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS,
@@ -31,6 +34,10 @@ import { renderQueue, createJob, getJob, jobs } from "./lib/jobs.js";
 import { startRender } from "./lib/render.js";
 import { startOutputCleanup } from "./lib/cleanup.js";
 import { fontsReady } from "./lib/fonts.js";
+
+// Yaqeen Live Studio Engine & Playlist
+import { liveEngine } from "./yaqeen-live/engine.mjs";
+import { RECITERS, SURAHS, BACKGROUNDS, IDENTITY_THEMES, THEME_CATEGORIES, getPlaylistUrls, surahUrl, getSurahAudioUrl } from "./yaqeen-live/playlist.mjs";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -200,6 +207,201 @@ if (ENABLE_DEBUG) {
   });
 }
 
+// ==================== 🕌 YAQEEN LIVE STUDIO ====================
+const LIVE_PUBLIC_DIR = path.join(__dirname, "yaqeen-live/public");
+if (fs.existsSync(LIVE_PUBLIC_DIR)) {
+  app.use("/live", express.static(LIVE_PUBLIC_DIR, { index: "index.html" }));
+  app.get("/live", (req, res) => {
+    res.sendFile(path.join(LIVE_PUBLIC_DIR, "index.html"));
+  });
+  app.get(["/live/display", "/live/display.html"], (req, res) => {
+    res.sendFile(path.join(LIVE_PUBLIC_DIR, "display.html"));
+  });
+  app.get(["/logo.png", "/live/logo.png"], (req, res) => {
+    res.sendFile(path.join(LIVE_PUBLIC_DIR, "logo.png"));
+  });
+}
+
+app.get(["/api/live/data", "/api/data"], (req, res) => {
+  res.json({ reciters: RECITERS, surahs: SURAHS, backgrounds: BACKGROUNDS, themes: IDENTITY_THEMES, themeCategories: THEME_CATEGORIES });
+});
+
+app.get("/api/live/status", (req, res) => {
+  res.json(liveEngine.getStatus());
+});
+
+const RECITER_ALIASES = {
+  hussary: "husary",
+  el_hussary: "husary",
+  al_hussary: "husary",
+  abdelbaset: "abdulbasit",
+  abdel_baset: "abdulbasit",
+  menshawi: "minshawi",
+  el_minshawi: "minshawi",
+  al_minshawi: "minshawi",
+  muaiqly: "maher_muaiqly",
+  maher: "maher_muaiqly",
+  afasy: "mishary_afasy",
+  alafasy: "mishary_afasy",
+  dossari: "yasser_dossari",
+  aldossari: "yasser_dossari"
+};
+
+app.post("/api/live/start", async (req, res) => {
+  try {
+    const data = req.body || {};
+    const mode = data.mode || "single";
+
+    let reciterId = RECITER_ALIASES[data.reciterId] || data.reciterId || "hassan_saleh";
+    let surahId = parseInt(data.surahId, 10) || 1;
+
+    // Auto-build tvSchedule for "playlist" mode so every Surah transition updates the live overlay automatically
+    if (mode === "playlist" && (!Array.isArray(data.tvSchedule) || data.tvSchedule.length === 0)) {
+      const reciterObj = RECITERS.find(r => r.id === reciterId) || RECITERS[0];
+      const rName = reciterObj.name.replace(/\s*\([^)]*\)/g, "").trim();
+      const orderedSurahs = [...SURAHS.filter(s => s.id >= surahId), ...SURAHS.filter(s => s.id < surahId)];
+      data.tvSchedule = orderedSurahs.map(s => ({
+        reciterId,
+        surahId: s.id,
+        title: s.name.startsWith("سورة") ? s.name : `سورة ${s.name}`,
+        reciterName: rName,
+        backgroundUrl: data.backgroundUrl
+      }));
+    }
+
+    let audioUrls = data.audioUrls;
+    if ((mode === "tv_channel" || mode === "playlist") && Array.isArray(data.tvSchedule) && data.tvSchedule.length > 0) {
+      audioUrls = data.tvSchedule.map(item => getSurahAudioUrl(RECITER_ALIASES[item.reciterId] || item.reciterId, item.surahId));
+      reciterId = RECITER_ALIASES[data.tvSchedule[0].reciterId] || data.tvSchedule[0].reciterId || reciterId;
+      surahId = parseInt(data.tvSchedule[0].surahId, 10) || surahId;
+    } else if (!audioUrls) {
+      audioUrls = getPlaylistUrls(reciterId, surahId, mode);
+    }
+
+    const reciter = RECITERS.find(r => r.id === reciterId) || RECITERS.find(r => r.id === RECITER_ALIASES[reciterId]) || RECITERS[0];
+    const surah = SURAHS.find(s => s.id === surahId) || SURAHS[0];
+    const cleanReciterName = reciter.name.replace(/\s*\([^)]*\)/g, "").trim();
+    const cleanSurahName = surah.name.startsWith("سورة") ? surah.name : `سورة ${surah.name}`;
+
+    // STRICT AUDIO-BANNER SYNC:
+    // If tv_channel mode, or if caption was not explicitly marked as custom by user,
+    // enforce exact match with the actual audio being broadcast!
+    let captionTitle = data.captionTitle;
+    let captionSub = data.captionSub;
+    if (!data.customCaption || mode === "tv_channel" || !captionTitle || !captionSub) {
+      captionTitle = cleanSurahName;
+      captionSub = `بصوت القارئ ${cleanReciterName}`;
+    }
+
+    const config = {
+      ...data,
+      mode,
+      reciterName: cleanReciterName,
+      surahName: cleanSurahName,
+      captionTitle,
+      captionSub,
+      audioUrls,
+      loop: mode === "loop"
+    };
+
+    const result = await liveEngine.start(config);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/live/update", async (req, res) => {
+  try {
+    const data = req.body || {};
+    const mode = data.mode || "single";
+
+    let reciterId = RECITER_ALIASES[data.reciterId] || data.reciterId || "hassan_saleh";
+    let surahId = parseInt(data.surahId, 10) || 1;
+
+    // Auto-build tvSchedule for "playlist" mode so every Surah transition updates the live overlay automatically
+    if (mode === "playlist" && (!Array.isArray(data.tvSchedule) || data.tvSchedule.length === 0)) {
+      const reciterObj = RECITERS.find(r => r.id === reciterId) || RECITERS[0];
+      const rName = reciterObj.name.replace(/\s*\([^)]*\)/g, "").trim();
+      const orderedSurahs = [...SURAHS.filter(s => s.id >= surahId), ...SURAHS.filter(s => s.id < surahId)];
+      data.tvSchedule = orderedSurahs.map(s => ({
+        reciterId,
+        surahId: s.id,
+        title: s.name.startsWith("سورة") ? s.name : `سورة ${s.name}`,
+        reciterName: rName,
+        backgroundUrl: data.backgroundUrl
+      }));
+    }
+
+    let audioUrls = data.audioUrls;
+    if ((mode === "tv_channel" || mode === "playlist") && Array.isArray(data.tvSchedule) && data.tvSchedule.length > 0) {
+      audioUrls = data.tvSchedule.map(item => getSurahAudioUrl(RECITER_ALIASES[item.reciterId] || item.reciterId, item.surahId));
+      reciterId = RECITER_ALIASES[data.tvSchedule[0].reciterId] || data.tvSchedule[0].reciterId || reciterId;
+      surahId = parseInt(data.tvSchedule[0].surahId, 10) || surahId;
+    } else if (!audioUrls) {
+      audioUrls = getPlaylistUrls(reciterId, surahId, mode);
+    }
+
+    const reciter = RECITERS.find(r => r.id === reciterId) || RECITERS.find(r => r.id === RECITER_ALIASES[reciterId]) || RECITERS[0];
+    const surah = SURAHS.find(s => s.id === surahId) || SURAHS[0];
+    const cleanReciterName = reciter.name.replace(/\s*\([^)]*\)/g, "").trim();
+    const cleanSurahName = surah.name.startsWith("سورة") ? surah.name : `سورة ${surah.name}`;
+
+    let captionTitle = data.captionTitle;
+    let captionSub = data.captionSub;
+    if (!data.customCaption || mode === "tv_channel" || !captionTitle || !captionSub) {
+      captionTitle = cleanSurahName;
+      captionSub = `بصوت القارئ ${cleanReciterName}`;
+    }
+
+    const config = {
+      ...data,
+      mode,
+      reciterName: cleanReciterName,
+      surahName: cleanSurahName,
+      captionTitle,
+      captionSub,
+      audioUrls,
+      loop: mode === "loop"
+    };
+
+    const result = await liveEngine.update(config);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post("/api/live/stop", (req, res) => {
+  const result = liveEngine.stop();
+  res.json(result);
+});
+
+// SSE Events for Yaqeen Live Studio
+const liveSseClients = new Set();
+liveEngine.subscribe((event) => {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of liveSseClients) {
+    try {
+      client.write(payload);
+    } catch (e) {
+      liveSseClients.delete(client);
+    }
+  }
+});
+
+app.get("/api/live/events", (req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive"
+  });
+  res.write(`data: ${JSON.stringify({ type: "init", data: liveEngine.getStatus() })}\n\n`);
+  liveSseClients.add(res);
+  req.on("close", () => liveSseClients.delete(res));
+});
+// ===============================================================
+
 app.use((err, req, res, next) => {
   if (err?.type === "entity.parse.failed") return res.status(400).json({ error: "JSON غير صالح" });
   if (err?.type === "entity.too.large") return res.status(413).json({ error: "الطلب كبير جداً" });
@@ -212,6 +414,7 @@ startOutputCleanup();
 const server = app.listen(PORT, "0.0.0.0", () => {
   logger.info("server_started", { port: PORT });
   console.log(`🚀 Hyper Render v24 Online on Port ${PORT}`);
+  if (process.env.AUTO_RESUME !== "0") liveEngine.resumeFromState().catch(() => {});
 });
 fontsReady.then(() => logger.info("fonts_ready"));
 

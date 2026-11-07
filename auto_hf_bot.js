@@ -112,6 +112,9 @@ async function main() {
   // 3. نسخ مجلد lib بالكامل المحتوي على محرك v24 السريع
   copyFolderSync(path.join(__dirname, 'lib'), path.join(DEPLOY_DIR, 'lib'));
 
+  // 4. نسخ مجلد yaqeen-live بالكامل المحتوي على استوديو ومحرك البث الحي
+  copyFolderSync(path.join(__dirname, 'yaqeen-live'), path.join(DEPLOY_DIR, 'yaqeen-live'));
+
   console.log("✅ تم تجهيز جميع ملفات السيرفر بنجاح.");
 
   console.log("\n🚀 2. جاري الاتصال بـ Hugging Face والرفع الفوري...");

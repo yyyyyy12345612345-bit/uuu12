@@ -18,6 +18,7 @@
     "push": "node auto_github_bot.js push",
     "watch-push": "node auto_github_bot.js watch",
     "push-hf": "node auto_hf_bot.js",
+    "live": "node yaqeen-live/server.mjs",
     "postinstall": "node -e \"const fs = require('fs'); if (fs.existsSync('patches/opennext-jose-external.js')) { require('./patches/opennext-jose-external.js'); }\""
   },
   "dependencies": {
