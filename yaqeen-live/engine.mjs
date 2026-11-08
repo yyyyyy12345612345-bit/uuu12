@@ -172,6 +172,18 @@ class LiveEngine {
 
   getStatus() {
     const uptimeSeconds = this.startTime ? Math.floor((Date.now() - this.startTime) / 1000) : 0;
+    const now = this.feeder ? this.feeder.getNow() : null;
+    if (now && now.track && this.currentConfig) {
+      if (now.track.title) this.currentConfig.surah = now.track.title;
+      if (now.track.reciterName) this.currentConfig.reciter = now.track.reciterName;
+      if (now.track.surahId) this.currentConfig.surahId = now.track.surahId;
+      this.currentConfig.elapsedSec = Math.floor(now.elapsedSec || 0);
+      this.currentConfig.durationSec = Math.floor(now.durationSec || 0);
+      this.currentConfig.progressPercent = Math.round(now.percent || 0);
+      this.currentConfig.upNext = now.next
+        ? (now.next.reciterName ? `${now.next.title} (${now.next.reciterName})` : now.next.title)
+        : "";
+    }
     return {
       status: this.status,
       uptimeSeconds,
@@ -228,7 +240,16 @@ class LiveEngine {
     try {
       if (!this.ticker) this.ticker = new TickerRotator({ log: (l) => this.addLog(l) });
       const tickerPath = await this.ticker.render();
-      return { tickerPath, chunkWidth: TICKER_CHUNK_W };
+      if (this.videoFeeder && this.ticker.lastRgba) {
+        this.videoFeeder.setTickerRgba(this.ticker.lastRgba, this.ticker.lastWidth, this.ticker.lastHeight, TICKER_CHUNK_W);
+      }
+      return {
+        tickerPath,
+        chunkWidth: TICKER_CHUNK_W,
+        rgba: this.ticker.lastRgba,
+        width: this.ticker.lastWidth,
+        height: this.ticker.lastHeight
+      };
     } catch (e) {
       this.addLog(`⚠️ تعذر توليد شريط النفحات: ${e.message}`);
       return null;
@@ -250,7 +271,12 @@ class LiveEngine {
       if (k > this._tickerSwaps) {
         this._tickerSwaps = k;
         this._tickerBusy = true;
-        try { await this.ticker.render(); } catch { /* keep old strip */ }
+        try {
+          await this.ticker.render();
+          if (this.videoFeeder && this.ticker.lastRgba) {
+            this.videoFeeder.setTickerRgba(this.ticker.lastRgba, this.ticker.lastWidth, this.ticker.lastHeight, TICKER_CHUNK_W);
+          }
+        } catch { /* keep old strip */ }
         this._tickerBusy = false;
       }
     }, 4000);
@@ -604,8 +630,24 @@ class LiveEngine {
       if (composites.length > 0) {
         pipeline = pipeline.composite(composites);
       }
+      // 1) Update in-memory VideoFeeder compositor immediately (<0.3ms on next frame, zero FFmpeg image2 delay!)
+      const rawObj = await pipeline.clone().raw().toBuffer({ resolveWithObject: true });
+      this._lastOverlayRgba = rawObj.data;
+      this._lastOverlayW = rawObj.info.width;
+      this._lastOverlayH = rawObj.info.height;
+      if (this.videoFeeder) {
+        this.videoFeeder.setOverlayRgba(rawObj.data, rawObj.info.width, rawObj.info.height);
+      }
+      // 2) Write PNG atomically for fallback
       const pngBuf = await pipeline.png().toBuffer();
-      fs.writeFileSync(targetPath, pngBuf);
+      const tmpPath = `${targetPath}.tmp.png`;
+      fs.writeFileSync(tmpPath, pngBuf);
+      try {
+        fs.renameSync(tmpPath, targetPath);
+      } catch {
+        fs.writeFileSync(targetPath, pngBuf);
+        try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+      }
       if (!extraMeta.silent) {
         this.addLog(`✨ تم تحديث الهوية التلفزيونية الكاملة للبث بنمط (${pal.name})`);
       }
@@ -632,43 +674,81 @@ class LiveEngine {
     };
     const surahTitle = (n) => (SURAHS[n - 1] ? `سورة ${SURAHS[n - 1].name}` : "");
     if (Array.isArray(config.tvSchedule) && config.tvSchedule.length > 0) {
-      return config.tvSchedule.map((item) => {
+      const uniqueBgs = new Set(config.tvSchedule.map((it) => it.backgroundUrl).filter(Boolean));
+      const forceRotateBgs = uniqueBgs.size <= 1 && config.bgRotate !== "off";
+      return config.tvSchedule.map((item, i) => {
         const url = safeHttpUrl(item.audioUrl || getSurahAudioUrl(item.reciterId, item.surahId), "الصوت");
         const sid = parseInt(item.surahId, 10) || surahIdFromUrl(url);
+        const bgUrl = (!forceRotateBgs && item.backgroundUrl)
+          ? item.backgroundUrl
+          : BACKGROUNDS[(sid ? sid - 1 + i : i) % BACKGROUNDS.length].url;
         return {
           url,
           surahId: sid,
           title: item.title || surahTitle(sid) || `سورة ${item.surahId}`,
-          reciterName: item.reciterName || "",
-          sub: `بصوت القارئ ${item.reciterName || ""}`
+          reciterName: item.reciterName || reciterName || "",
+          sub: `بصوت القارئ ${item.reciterName || reciterName || ""}`,
+          backgroundUrl: bgUrl
         };
       });
     }
-    return audio.map((url) => {
+    const startBgIdx = Math.max(0, BACKGROUNDS.findIndex((b) => b.url === config.backgroundUrl));
+    return audio.map((url, i) => {
       const sid = surahIdFromUrl(url);
       // التسمية دايماً من ملف الصوت الفعلي اللي بيتبث (مش من ترتيب متخيّل)
-      const title = audio.length > 1 && sid ? surahTitle(sid) : (config.surahName || surahTitle(sid) || "القرآن الكريم");
-      return { url, surahId: sid, title, reciterName, sub: `بصوت القارئ ${reciterName}` };
+      const title = (audio.length > 1 && sid) ? surahTitle(sid) : (surahTitle(sid) || config.surahName || "القرآن الكريم");
+      const bgUrl = BACKGROUNDS[(startBgIdx + i) % BACKGROUNDS.length].url;
+      return {
+        url,
+        surahId: sid,
+        title,
+        reciterName,
+        sub: reciterName ? `بصوت القارئ ${reciterName}` : "تلاوة خاشعة",
+        backgroundUrl: bgUrl
+      };
     });
+  }
+
+  _shouldRotateOnSurah() {
+    if (!this.rawConfig) return false;
+    if (this.rawConfig.bgRotate === "surah") return true;
+    if (this.rawConfig.bgRotate === "hourly") return false;
+    // في وضع التسلسل المتصل أو القناة التلفزيونية 24/7، نُبدّل الخلفية تلقائياً مع كل سورة ما لم يطلب المستخدم الإيقاف الصريح
+    return MULTI_MODES.has(this.rawConfig.mode) && this.rawConfig.bgRotate !== "off";
+  }
+
+  async _precacheNextBackground() {
+    try {
+      if (!this.feeder || !this.rawConfig) return;
+      const now = this.feeder.getNow();
+      const nextBg = now?.next?.backgroundUrl;
+      if (!nextBg) return;
+      const [bw, bh] = (QUALITY[this.rawConfig.quality || "720"] || QUALITY["720"]).landscape;
+      const isImg = !VIDEO_EXT_RE.test(new URL(nextBg).pathname);
+      await this._cacheBackground(nextBg, isImg, [bw, bh]);
+    } catch { /* ignore pre-cache errors */ }
   }
 
   _onTrackChange(t, idx) {
     if (!t) return;
     if (this.currentConfig) {
       this.currentConfig.surah = t.title;
+      this.currentConfig.surahId = t.surahId || 0;
       if (t.reciterName) this.currentConfig.reciter = t.reciterName;
     }
     this.trackChanges++;
     const prevIdx = this._lastTrackIdx;
     this._lastTrackIdx = idx;
-    // تدوير الخلفية عند كل سورة جديدة (مش مرتبط بعدّاد ممكن يتصفّر)
-    if (this.rawConfig?.bgRotate === "surah" && prevIdx !== null && prevIdx !== idx) {
-      this._rotateBackground(t.surahId).catch((e) => this.addLog(`⚠️ تعذر تدوير الخلفية: ${e.message}`));
+    // تدوير الخلفية فوراً عند الانتقال الفعلي للسورة التالية
+    if (prevIdx !== null && (prevIdx !== idx || this.trackChanges > 1) && this._shouldRotateOnSurah()) {
+      this._rotateBackground(t.surahId, t.backgroundUrl).catch((e) => this.addLog(`⚠️ تعذر تدوير الخلفية: ${e.message}`));
     }
     this.addLog(`📖 يتم الآن بث: ${t.title}${t.reciterName ? " - " + t.reciterName : ""}`);
-    this.notifyListeners({ type: "status", data: this.getStatus() });
-    // refresh the on-screen banner immediately (don't wait for the 3s tick)
-    this._refreshOverlay().catch(() => {});
+    // تحديث شاشة البث المباشر وبيانات المتصفح فوراً في نفس اللحظة
+    this._refreshOverlay()
+      .then(() => this.notifyListeners({ type: "status", data: this.getStatus() }))
+      .catch(() => {});
+    this._precacheNextBackground();
   }
 
   async _refreshOverlay() {
@@ -690,6 +770,10 @@ class LiveEngine {
         title = now.track.title || title;
         sub = now.track.sub || sub;
       }
+      if (this.currentConfig) {
+        this.currentConfig.surah = title;
+        if (now.track.reciterName) this.currentConfig.reciter = now.track.reciterName;
+      }
       if (now.next && cfg.mode !== "loop") {
         upNextText = now.next.reciterName ? `${now.next.title} (${now.next.reciterName})` : now.next.title;
       }
@@ -709,9 +793,11 @@ class LiveEngine {
   _startLiveOverlayLoop() {
     clearInterval(this.overlayUpdateTimer);
     this.overlayUpdateTimer = setInterval(() => {
-      if (this.status !== "live" || !this.rawConfig) return;
-      this._refreshOverlay().catch(() => {});
-    }, 3000);
+      if ((this.status !== "live" && this.status !== "starting") || !this.rawConfig) return;
+      this._refreshOverlay()
+        .then(() => this.notifyListeners({ type: "status", data: this.getStatus() }))
+        .catch(() => {});
+    }, 2000);
   }
 
   async _prepare(config, opts = {}) {
@@ -750,7 +836,9 @@ class LiveEngine {
     if (targets.length === 0) throw new EngineError("لم يتم تحديد أي مفتاح بث (Stream Key)");
 
     // background & overlay caption
-    const bgUrl = safeHttpUrl(config.backgroundUrl || DEFAULT_BG, "الخلفية");
+    const firstTrack = tracks[opts.index || 0] || tracks[0] || {};
+    const bgUrl = safeHttpUrl(config.backgroundUrl || firstTrack.backgroundUrl || DEFAULT_BG, "الخلفية");
+    this.rawConfig.backgroundUrl = bgUrl;
     let isImage = !VIDEO_EXT_RE.test(new URL(bgUrl).pathname);
     let bgLocal = await this._cacheBackground(bgUrl, isImage, q.landscape);
 
@@ -764,16 +852,20 @@ class LiveEngine {
     const activeOverlayPath = path.join(os.tmpdir(), `yaqeen_live_active_overlay.png`);
 
     if (anyGraphics) {
-      const firstTrack = tracks[0] || {};
       const useTrackMeta = !(config.customCaption && !MULTI_MODES.has(config.mode));
       const capTitle = (useTrackMeta && firstTrack.title) || config.captionTitle || config.surahName || "القرآن الكريم";
       const capSub = (useTrackMeta && firstTrack.sub) || config.captionSub || (config.reciterName ? `بصوت القارئ ${config.reciterName}` : "تلاوة خاشعة تريح القلوب");
       const capStyle = config.captionStyle || config.bannerStyle || "royal_mushaf";
+      const secondTrack = tracks.length > 1 ? tracks[((opts.index || 0) + 1) % tracks.length] : null;
+      const initialUpNext = (secondTrack && config.mode !== "loop")
+        ? (secondTrack.reciterName ? `${secondTrack.title} (${secondTrack.reciterName})` : secondTrack.title)
+        : "";
       overlayFile = await this._generateOverlay(capTitle, capSub, q.landscape[0], q.landscape[1], capStyle, {
         showBrand,
         showTicker,
         showCaption,
-        progressPercent: 18,
+        upNextText: initialUpNext,
+        progressPercent: 2,
         targetPath: activeOverlayPath
       });
       if (showTicker) {
@@ -795,74 +887,105 @@ class LiveEngine {
     const hasOverlay = !!overlayFile;
     const hasTicker = !!tickerData && showTicker;
 
-    if (hasOverlay && hasTicker) {
-      const chunkW = tickerData.chunkWidth;
-      if (groups.length === 1) {
-        filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)}[bg];[bg][2:v]overlay=x='-${chunkW}+mod(t*28\\,${chunkW})':y=H-42[with_ticker];[with_ticker][3:v]overlay=0:0,format=yuv420p[v0]`;
-      } else {
-        filter =
-          `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
-          groups.map((_, i) => `[s${i}]`).join("") +
-          ";" +
-          groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[bg${i}];[bg${i}][2:v]overlay=x='-${chunkW}+mod(t*28\\,${chunkW})':y=H-42[tk${i}];[tk${i}][3:v]overlay=0:0,format=yuv420p[v${i}]`).join(";");
-      }
-    } else if (hasOverlay) {
-      if (groups.length === 1) {
-        filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)}[bg];[bg][2:v]overlay=0:0,format=yuv420p[v0]`;
-      } else {
-        filter =
-          `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
-          groups.map((_, i) => `[s${i}]`).join("") +
-          ";" +
-          groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[bg${i}];[bg${i}][2:v]overlay=0:0,format=yuv420p[v${i}]`).join(";");
-      }
-    } else {
-      if (groups.length === 1) {
-        filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)},format=yuv420p[v0]`;
-      } else {
-        filter =
-          `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
-          groups.map((_, i) => `[s${i}]`).join("") +
-          ";" +
-          groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[v${i}]`).join(";");
+    // Seamless in-memory compositor + background switcher (active whenever FFmpeg supports rawvideo format, e.g. Linux / full FFmpeg)
+    if (this._rawVideoSupported === undefined) {
+      try {
+        const fmts = execFileSync(this.resolveFfmpeg(), ["-hide_banner", "-formats"], { timeout: 4000 }).toString();
+        this._rawVideoSupported = /\brawvideo\b/.test(fmts);
+      } catch {
+        this._rawVideoSupported = process.platform !== "win32";
       }
     }
-
-    // inputs & sources
+    const seamless = !opts.noSeamless && this._rawVideoSupported;
+    let videoFeeder = null;
     let videoIn;
     let audioIn;
-    let overlayIn;
-    let tickerIn = (hasOverlay && hasTicker)
-      ? ["-f", "image2", "-loop", "1", "-framerate", "1", "-i", tickerData.tickerPath]
-      : [];
+    let overlayIn = [];
+    let tickerIn = [];
 
-    // Seamless background switching (no encoder restart): landscape-only, Linux (needs fd 3 pipe), rotation enabled
-    const seamless =
-      !opts.noSeamless &&
-      config.bgRotate && config.bgRotate !== "off" &&
-      process.platform !== "win32" &&
-      groups.length === 1 && groups[0].dims === q.landscape;
-    let videoFeeder = null;
     if (seamless) {
       const [vw, vh] = q.landscape;
       videoFeeder = new VideoFeeder({ ffmpeg: this.resolveFfmpeg(), width: vw, height: vh, log: (l) => this.addLog(l) });
+      if (this._lastOverlayRgba) {
+        videoFeeder.setOverlayRgba(this._lastOverlayRgba, this._lastOverlayW, this._lastOverlayH);
+      }
+      if (tickerData && tickerData.rgba) {
+        videoFeeder.setTickerRgba(tickerData.rgba, tickerData.width, tickerData.height, tickerData.chunkWidth);
+      }
       videoFeeder.setSource(bgLocal, isImage);
-      videoIn = [
-        "-f", "rawvideo", "-pix_fmt", "yuv420p", "-video_size", `${vw}x${vh}`, "-framerate", "25",
-        "-thread_queue_size", "64", "-re", "-i", "pipe:3"
-      ];
-      this.addLog("🎞️ وضع تبديل الخلفية السلس مفعّل (بدون إعادة تشغيل البث)");
+
+      if (process.platform !== "win32") {
+        videoIn = [
+          "-f", "rawvideo", "-pix_fmt", "yuv420p", "-video_size", `${vw}x${vh}`, "-framerate", "25",
+          "-thread_queue_size", "64", "-i", "pipe:3"
+        ];
+      } else {
+        const tcpUrl = await videoFeeder.listenTcp();
+        videoIn = [
+          "-f", "rawvideo", "-pix_fmt", "yuv420p", "-video_size", `${vw}x${vh}`, "-framerate", "25",
+          "-thread_queue_size", "64", "-i", tcpUrl
+        ];
+      }
+
+      if (groups.length === 1) {
+        const [gw, gh] = groups[0].dims;
+        filter = (gw === vw && gh === vh)
+          ? `[0:v]format=yuv420p[v0]`
+          : `[0:v]${scaleCrop(groups[0].dims)},format=yuv420p[v0]`;
+      } else {
+        filter =
+          `[0:v]split=${groups.length}` +
+          groups.map((_, i) => `[s${i}]`).join("") +
+          ";" +
+          groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)},format=yuv420p[v${i}]`).join(";");
+      }
+      this.addLog("🎞️ محرك الدمج اللحظي وتبديل الخلفيات السلس مفعّل (تحديث السورة والخلفية في 40ms)");
     } else {
+      if (hasOverlay && hasTicker) {
+        const chunkW = tickerData.chunkWidth;
+        if (groups.length === 1) {
+          filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)}[bg];[bg][2:v]overlay=x='-${chunkW}+mod(t*28\\,${chunkW})':y=H-42[with_ticker];[with_ticker][3:v]overlay=0:0,format=yuv420p[v0]`;
+        } else {
+          filter =
+            `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
+            groups.map((_, i) => `[s${i}]`).join("") +
+            ";" +
+            groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[bg${i}];[bg${i}][2:v]overlay=x='-${chunkW}+mod(t*28\\,${chunkW})':y=H-42[tk${i}];[tk${i}][3:v]overlay=0:0,format=yuv420p[v${i}]`).join(";");
+        }
+      } else if (hasOverlay) {
+        if (groups.length === 1) {
+          filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)}[bg];[bg][2:v]overlay=0:0,format=yuv420p[v0]`;
+        } else {
+          filter =
+            `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
+            groups.map((_, i) => `[s${i}]`).join("") +
+            ";" +
+            groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[bg${i}];[bg${i}][2:v]overlay=0:0,format=yuv420p[v${i}]`).join(";");
+        }
+      } else {
+        if (groups.length === 1) {
+          filter = `[0:v]format=yuv420p,fps=25,${scaleCrop(groups[0].dims)},format=yuv420p[v0]`;
+        } else {
+          filter =
+            `[0:v]format=yuv420p,fps=25,split=${groups.length}` +
+            groups.map((_, i) => `[s${i}]`).join("") +
+            ";" +
+            groups.map((g, i) => `[s${i}]${scaleCrop(g.dims)}[v${i}]`).join(";");
+        }
+      }
       videoIn = isImage
         ? ["-loop", "1", "-framerate", "25", "-re", "-i", bgLocal]
         : ["-stream_loop", "-1", "-re", "-i", bgLocal];
+      tickerIn = (hasOverlay && hasTicker)
+        ? ["-re", "-f", "image2", "-loop", "1", "-framerate", "1", "-i", tickerData.tickerPath]
+        : [];
+      overlayIn = overlayFile
+        ? ["-re", "-f", "image2", "-loop", "1", "-framerate", "2", "-i", overlayFile]
+        : [];
     }
 
-    // Audio is fed through stdin by the AudioFeeder (track-aware, gapless, auto-resume)
-    audioIn = [...FEEDER_INPUT_ARGS, "-re", "-i", "pipe:0"];
-    overlayIn = overlayFile
-      ? ["-f", "image2", "-loop", "1", "-framerate", "2", "-i", overlayFile]
-      : [];
+    // Audio is fed through stdin by the AudioFeeder (real-time paced at 1.0x wall-clock speed)
+    audioIn = [...FEEDER_INPUT_ARGS, "-i", "pipe:0"];
 
     const args = [
       "-hide_banner", "-loglevel", "warning", "-nostats",
@@ -924,7 +1047,7 @@ class LiveEngine {
       layout: config.layout || "16:9",
       mode: config.mode || "single",
       captionStyle: config.captionStyle || "royal_mushaf",
-      backgroundUrl: config.backgroundUrl || DEFAULT_BG,
+      backgroundUrl: this.rawConfig.backgroundUrl || config.backgroundUrl || DEFAULT_BG,
       targets: {
         youtube: plan.targets.includes("YouTube"),
         kick: plan.targets.includes("Kick"),
@@ -934,12 +1057,13 @@ class LiveEngine {
     plan.targets.forEach((t) => this.addLog(`📡 تم تجهيز وجهة: ${t}`));
     this.addLog(`⚙️ FFmpeg: ${plan.encodes} encode (${plan.size}) @ ${plan.bitrate}`);
 
-    this._spawn();
-    this._startLiveOverlayLoop();
     this.lastConfig = config;
     this._startBgRotation();
+    this._spawn();
+    this._startLiveOverlayLoop();
     this._startStateSaver();
     this._saveState();
+    this._precacheNextBackground();
     return { success: true, message: "تم إطلاق البث" };
   }
 
@@ -948,7 +1072,7 @@ class LiveEngine {
       return this.start(config);
     }
 
-    // Fast path: if only overlay/theme/caption changed (same audio & background & mode), update PNG atomically without restarting FFmpeg!
+    // Fast path: if only overlay/theme/caption changed (same audio & background & mode), update in-memory RGBA overlay immediately without restarting FFmpeg!
     const prev = this.rawConfig || {};
     const sameAudio =
       prev.mode === config.mode &&
@@ -962,20 +1086,12 @@ class LiveEngine {
       this.rawConfig = { ...prev, ...config, backgroundUrl: prev.backgroundUrl };
       this.lastConfig = { ...(this.lastConfig || {}), ...config, backgroundUrl: prev.backgroundUrl };
       this._saveState();
-      const q = QUALITY[config.quality || "720"] || QUALITY["720"];
-      const capTitle = config.captionTitle || config.surahName || "القرآن الكريم";
-      const capSub = config.captionSub || (config.reciterName ? `بصوت القارئ ${config.reciterName}` : "تلاوة خاشعة");
-      const capStyle = config.captionStyle || config.bannerStyle || "royal_mushaf";
-      await this._generateOverlay(capTitle, capSub, q.landscape[0], q.landscape[1], capStyle, {
-        showBrand: config.showBrand !== false,
-        showTicker: config.showTicker !== false,
-        showCaption: config.showCaption !== false
-      });
+      await this._refreshOverlay();
       this.currentConfig = {
         ...this.currentConfig,
-        reciter: config.reciterName,
-        surah: config.surahName,
-        captionStyle: capStyle
+        reciter: config.reciterName || this.currentConfig.reciter,
+        surah: config.surahName || this.currentConfig.surah,
+        captionStyle: config.captionStyle || config.bannerStyle || this.currentConfig.captionStyle
       };
       this.notifyListeners({ type: "status", data: this.getStatus() });
       this.addLog("⚡ تم تحديث الهوية البصرية والنص على الشاشة فوراً بدون إعادة تشغيل البث!");
@@ -999,7 +1115,7 @@ class LiveEngine {
       layout: config.layout || "16:9",
       mode: config.mode || "single",
       captionStyle: config.captionStyle || "royal_mushaf",
-      backgroundUrl: config.backgroundUrl || DEFAULT_BG,
+      backgroundUrl: this.rawConfig.backgroundUrl || config.backgroundUrl || DEFAULT_BG,
       targets: {
         youtube: plan.targets.includes("YouTube"),
         kick: plan.targets.includes("Kick"),
@@ -1018,27 +1134,32 @@ class LiveEngine {
       }
     }
 
-    this._spawn();
-    this._startLiveOverlayLoop();
     this.lastConfig = config;
     this._startBgRotation();
+    this._spawn();
+    this._startLiveOverlayLoop();
     this._startStateSaver();
     this._saveState();
+    this._precacheNextBackground();
     this.addLog("✅ تم تحديث القارئ والسورة والخلفية والهوية فوراً دون إنهاء البث المباشر!");
     return { success: true, message: "تم تحديث البث المباشر بنجاح" };
   }
 
   _spawn() {
-    const proc = spawn(this.plan.ffmpeg, this.plan.args, { stdio: this.videoFeeder ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"] });
+    const usePipe3 = !!(this.videoFeeder && !this.videoFeeder.tcpServer);
+    const proc = spawn(this.plan.ffmpeg, this.plan.args, {
+      stdio: usePipe3 ? ["pipe", "pipe", "pipe", "pipe"] : ["pipe", "pipe", "pipe"]
+    });
     this.process = proc;
     this.startTime = null;
     this.lastProgressAt = Date.now();
     this._setStatus("starting");
     proc.stdin.on("error", () => {});
     if (this.feeder) this.feeder.attach(proc.stdin);
-    if (this.videoFeeder && proc.stdio[3]) this.videoFeeder.attach(proc.stdio[3]);
+    if (usePipe3 && proc.stdio[3]) this.videoFeeder.attach(proc.stdio[3]);
     this.stats.time = "00:00:00";
     this._startTickerRotation();
+    this._startLiveOverlayLoop();
 
     // progress parser (stdout, key=value blocks)
     let outBuf = "";
@@ -1187,30 +1308,37 @@ class LiveEngine {
   _startBgRotation() {
     clearInterval(this.bgTimer);
     this.bgTimer = null;
-    this.trackChanges = 0;
     if (this.rawConfig?.bgRotate === "hourly") {
       this.bgTimer = setInterval(() => this._rotateBackground().catch(() => {}), 60 * 60 * 1000);
     }
   }
 
-  async _rotateBackground(surahId = 0) {
+  async _rotateBackground(surahId = 0, preferredUrl = "") {
     if ((this.status !== "live" && this.status !== "starting") || !this.rawConfig || !this.feeder) return;
-    if (Date.now() - this.lastBgRotate < 20000) return; // anti-flap
+    if (Date.now() - this.lastBgRotate < 2000) return; // 2s anti-flap so short Surahs in Juz Amma always rotate
     const pool = BACKGROUNDS.map((b) => b.url); // كل الخلفيات (فيديو + صور) كلها متحقق منها
     if (pool.length < 2) {
-      this.addLog("⚠️ تدوير الخلفية: لازم خلفيتين فيديو على الأقل");
+      this.addLog("⚠️ تدوير الخلفية: لازم خلفيتين على الأقل");
       return;
     }
     this.lastBgRotate = Date.now();
-    const cur = pool.indexOf(this.rawConfig.backgroundUrl);
-    // كل سورة ليها خلفيتها الثابتة (نفس السورة = نفس الخلفية دايماً)، ولو هي الحالية ناخد اللي بعدها
-    let pick = surahId ? (surahId - 1) % pool.length : (cur >= 0 ? cur + 1 : 0);
-    if (pick === cur) pick = (pick + 1) % pool.length;
-    const url = pool[pick];
-    this.addLog("🎞️ تدوير الخلفية تلقائياً للخلفية التالية...");
+    const curUrl = this.rawConfig.backgroundUrl;
+    const cur = pool.indexOf(curUrl);
+
+    let url = "";
+    if (preferredUrl && preferredUrl !== curUrl) {
+      url = preferredUrl;
+    } else {
+      let pick = surahId ? (surahId - 1) % pool.length : (cur >= 0 ? (cur + 1) % pool.length : 0);
+      if (pick === cur) pick = (pick + 1) % pool.length;
+      url = pool[pick];
+    }
+
+    const bgInfo = BACKGROUNDS.find((b) => b.url === url);
+    this.addLog(`🎞️ تبديل الخلفية تلقائياً إلى: ${bgInfo ? bgInfo.name : "الخلفية التالية"}...`);
 
     if (this.videoFeeder) {
-      // seamless: swap only the background decoder, the broadcast keeps running
+      // seamless: swap only the background decoder, the broadcast keeps running without interruption
       const [bw, bh] = (QUALITY[this.rawConfig.quality || "720"] || QUALITY["720"]).landscape;
       const isImg = !VIDEO_EXT_RE.test(new URL(url).pathname);
       const local = await this._cacheBackground(url, isImg, [bw, bh]);
@@ -1220,7 +1348,8 @@ class LiveEngine {
       if (this.currentConfig) this.currentConfig.backgroundUrl = url;
       if (this.lastConfig) this.lastConfig = { ...this.lastConfig, backgroundUrl: url };
       this._saveState();
-      this.addLog("✅ تم تغيير الخلفية فوراً بدون قطع البث");
+      this.notifyListeners({ type: "status", data: this.getStatus() });
+      this.addLog(`✅ تم تغيير الخلفية فوراً على البث المباشر (${bgInfo ? bgInfo.name : "جديدة"})`);
       return;
     }
 
@@ -1243,6 +1372,7 @@ class LiveEngine {
     this._spawn();
     this._startLiveOverlayLoop();
     this._saveState();
+    this.notifyListeners({ type: "status", data: this.getStatus() });
   }
 
   // ---- persisted state: resume the same surah + second after a server restart ----

@@ -808,7 +808,17 @@
 
       surahTitle.textContent = sName.startsWith("سورة") ? sName : `سورة ${sName}`;
       reciterSub.textContent = `بصوت القارئ ${rName}`;
-      upNextPill.style.display = "none";
+
+      const mode = localStorage.getItem("yaqeen_live_mode") || "single";
+      if (mode === "sequence") {
+        const nextSurah = surahs.find(s => s.id === ((surahId % 114) + 1));
+        if (nextSurah) {
+          upNextText.textContent = `سورة ${nextSurah.name} (${rName})`;
+          upNextPill.style.display = "flex";
+        }
+      } else {
+        upNextPill.style.display = "none";
+      }
 
       quranAudio.src = resolveReciterAudioUrl(reciterId, surahId);
       quranAudio.play().then(() => {
@@ -854,8 +864,22 @@
       });
 
       quranAudio.addEventListener("ended", () => {
-        if (tvSchedule.length > 0 && (localStorage.getItem("yaqeen_live_mode") === "tv_channel")) {
+        const mode = localStorage.getItem("yaqeen_live_mode") || "single";
+        if (tvSchedule.length > 0 && mode === "tv_channel") {
           playTvItem(currentIndex + 1);
+        } else if (mode === "sequence") {
+          const rId = localStorage.getItem("yaqeen_live_reciter") || "hassan_saleh";
+          const curSid = parseInt(localStorage.getItem("yaqeen_live_surah") || "1", 10) || 1;
+          const reciter = reciters.find(r => r.id === rId);
+          const avail = Array.isArray(reciter?.surahs) && reciter.surahs.length > 0 ? reciter.surahs : null;
+          let nextSid = (curSid % 114) + 1;
+          if (avail) {
+            const idx = avail.indexOf(curSid);
+            nextSid = avail[(idx + 1) % avail.length];
+          }
+          localStorage.setItem("yaqeen_live_surah", String(nextSid));
+          setBackgroundMedia(BG_POOL[(nextSid - 1) % BG_POOL.length]);
+          playSingle(rId, nextSid);
         } else {
           quranAudio.currentTime = 0;
           quranAudio.play().catch(() => {});
@@ -892,6 +916,13 @@
               const cfg = msg.data.config;
               if (cfg.surah) surahTitle.textContent = cfg.surah;
               if (cfg.reciter) reciterSub.textContent = `بصوت القارئ ${cfg.reciter}`;
+              if (cfg.upNext) {
+                upNextText.textContent = cfg.upNext;
+                upNextPill.style.display = "flex";
+              }
+              if (typeof cfg.progressPercent === "number" && cfg.progressPercent > 0) {
+                surahProgress.style.width = `${Math.min(100, Math.max(4, cfg.progressPercent))}%`;
+              }
               if (cfg.captionStyle) applyThemeStyle(cfg.captionStyle);
               if (cfg.backgroundUrl) setBackgroundMedia(cfg.backgroundUrl);
             }

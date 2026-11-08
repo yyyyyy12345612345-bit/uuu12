@@ -112,13 +112,15 @@ export class TickerRotator {
     const bg = `<svg width="${total}" height="${STRIP_H}" viewBox="0 0 ${total} ${STRIP_H}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${total}" height="${STRIP_H}" fill="rgba(4, 9, 20, 0.96)"/><line x1="0" y1="1" x2="${total}" y2="1" stroke="rgba(217, 119, 6, 0.85)" stroke-width="1.5"/></svg>`;
 
     const tmp = this.file + ".tmp.png";
-    await sharp(Buffer.from(bg))
-      .composite([
-        { input: trimmed.data, top: topOffset, left: padX },
-        { input: trimmed.data, top: topOffset, left: TICKER_CHUNK_W + padX }
-      ])
-      .png()
-      .toFile(tmp);
+    const composed = sharp(Buffer.from(bg)).composite([
+      { input: trimmed.data, top: topOffset, left: padX },
+      { input: trimmed.data, top: topOffset, left: TICKER_CHUNK_W + padX }
+    ]);
+    const rawObj = await composed.clone().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    this.lastRgba = rawObj.data;
+    this.lastWidth = rawObj.info.width;
+    this.lastHeight = rawObj.info.height;
+    await composed.png().toFile(tmp);
     try {
       fs.renameSync(tmp, this.file);
     } catch {

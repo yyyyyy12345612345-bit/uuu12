@@ -1194,6 +1194,25 @@ function setupEventListeners() {
       if (modeSelect.value === "tv_channel" && tvSchedule.length > 0) {
         const nextIdx = (activeTvIndex + 1) % tvSchedule.length;
         window.playTvScheduleItemNow(nextIdx);
+      } else if (modeSelect.value === "sequence") {
+        // الانتقال التلقائي للسورة التالية المتاحة للقارئ المختار + تغيير الخلفية
+        const opts = [...surahSelect.options].map((o) => parseInt(o.value, 10)).filter((v) => !isNaN(v));
+        const curSid = parseInt(surahSelect.value, 10) || 1;
+        const pos = opts.indexOf(curSid);
+        const nextSid = opts.length > 0 ? opts[(pos + 1) % opts.length] : ((curSid % 114) + 1);
+        surahSelect.value = String(nextSid);
+        isCaptionManuallyEdited = false;
+
+        // تدوير الخلفية تلقائياً مع كل سورة
+        const bgRotateVal = document.getElementById("bgRotateSelect")?.value || "surah";
+        if (bgRotateVal !== "off" && backgroundsList.length > 1) {
+          const curBgIdx = backgroundsList.findIndex((b) => b.url === currentSelectedBgUrl);
+          const nextBg = backgroundsList[(curBgIdx + 1) % backgroundsList.length];
+          if (nextBg) selectBackgroundUrl(nextBg.url, false);
+        }
+
+        updateAudioPreview(false);
+        updateMonitorUpNextPill();
       } else if (modeSelect.value === "loop") {
         previewAudioSync.currentTime = 0;
         previewAudioSync.play().catch(() => {});
@@ -1446,7 +1465,7 @@ function buildBroadcastPayload() {
     quality,
     layout,
     backgroundUrl: bgUrl,
-    bgRotate: document.getElementById("bgRotateSelect")?.value || "off",
+    bgRotate: document.getElementById("bgRotateSelect")?.value || "surah",
     tvSchedule: orderedTvSchedule,
     showCaption: captionEnable ? captionEnable.checked : true,
     showTicker: tickerEnable ? tickerEnable.checked : true,
@@ -1573,6 +1592,22 @@ function connectSSE() {
           if (metricPlatforms) metricPlatforms.textContent = `${count} منصات`;
           if (d.config.surah && previewBannerTitle) previewBannerTitle.textContent = d.config.surah;
           if (d.config.reciter && previewBannerSub) previewBannerSub.textContent = `بصوت القارئ ${d.config.reciter}`;
+          if ((d.status === "live" || d.status === "starting") && !isTestMode) {
+            if (d.config.upNext && monitorUpNextText && monitorUpNextPill) {
+              monitorUpNextText.textContent = d.config.upNext;
+              monitorUpNextPill.classList.remove("hidden");
+            }
+            if (typeof d.config.progressPercent === "number" && d.config.progressPercent > 0 && monitorProgressBar) {
+              monitorProgressBar.style.width = `${Math.min(100, Math.max(4, d.config.progressPercent))}%`;
+            }
+            if (typeof d.config.elapsedSec === "number" && previewAudioTime) {
+              const dur = d.config.durationSec || 0;
+              previewAudioTime.textContent = `${formatSeconds(d.config.elapsedSec)} / ${formatSeconds(dur)}`;
+            }
+            if (d.config.backgroundUrl && d.config.backgroundUrl !== currentSelectedBgUrl) {
+              selectBackgroundUrl(d.config.backgroundUrl, false);
+            }
+          }
         }
       } else if (msg.type === "stats") {
         updateMetricsUI(msg.data);
