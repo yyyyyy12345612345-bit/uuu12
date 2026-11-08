@@ -13,7 +13,9 @@ const BYTES_PER_SEC = SAMPLE_RATE * 2 * 2; // s16le stereo
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-export const FEEDER_INPUT_ARGS = ["-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", "2", "-thread_queue_size", "1024"];
+// thread_queue_size صغير = الصوت اللي بيتبث فعلاً متأخر عن الـ feeder أقل من ثانية ونص،
+// فاسم السورة/الشريط/الخلفية بيتبدلوا مع الصوت مش قبله بدقائق.
+export const FEEDER_INPUT_ARGS = ["-f", "s16le", "-ar", String(SAMPLE_RATE), "-ac", "2", "-thread_queue_size", "32"];
 
 export class AudioFeeder {
   /**

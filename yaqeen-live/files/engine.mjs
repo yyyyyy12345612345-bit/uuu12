@@ -10,6 +10,7 @@ import { getThemeById } from "./themes.mjs";
 import { AudioFeeder, FEEDER_INPUT_ARGS } from "./audio-feeder.mjs";
 import { sendAlert } from "./alerts.mjs";
 import { VideoFeeder } from "./video-feeder.mjs";
+import { TickerRotator, TICKER_CHUNK_W, TICKER_CYCLE_SEC } from "./ticker.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -33,7 +34,7 @@ const DEFAULT_BG =
   process.env.DEFAULT_BACKGROUND_URL ||
   "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881189/5920292944983629707_g77wkb.mp4";
 
-const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "live-state.json");
+// في الأوضاع المتعددة السور اسم السورة والشيخ دايماً من ملف الصوت الجاري (مفيش عنوان مثبّت)\nconst MULTI_MODES = new Set(["tv_channel", "sequence", "playlist"]);\n\nconst STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "live-state.json");
 
 const QUALITY = {
   "720": { landscape: [1280, 720], portrait: [720, 1280], bitrate: 2800, preset: "ultrafast" },
@@ -112,6 +113,11 @@ class LiveEngine {
     this.stateTimer = null;
     this.lastBgRotate = 0;
     this.trackChanges = 0;
+    this._lastTrackIdx = null;
+    this.ticker = null;
+    this.tickerTimer = null;
+    this._tickerSwaps = 0;
+    this._tickerBusy = false;
   }
 
   resolveFfmpeg() {
@@ -219,82 +225,49 @@ class LiveEngine {
 
 
   async _generateTickerStrip() {
-    const NAFHAT_ITEMS = [
-      "قال رسول الله ﷺ: «خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ» (رواه البخاري)",
-      "قال رسول الله ﷺ: «اقْرَؤُوا القُرْآنَ فإنَّه يَأْتي يَومَ القِيامَةِ شَفِيعًا لأَصْحابِهِ» (رواه مسلم)",
-      "قال رسول الله ﷺ: «يُقَالُ لِصَاحِبِ الْقُرْآنِ: اقْرَأْ وَارْتَقِ وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَتَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا»",
-      "قال رسول الله ﷺ: «مَا اجْتَمَعَ قَوْمٌ فِي بَيْتٍ مِنْ بُيُوتِ اللَّهِ يَتْلُونَ كِتَابَ اللَّهِ وَيَتَدَارَسُونَهُ بَيْنَهُمْ، إِلَّا نَزَلَتْ عَلَيْهِمُ السَّكِينَةُ، وَغَشِيَتْهُمُ الرَّحْمَةُ»",
-      "قال رسول الله ﷺ: «الْمَاهِرُ بِالْقُرْآنِ مَعَ السَّفَرَةِ الْكِرَامِ الْبَرَرَةِ، وَالَّذِي يَقْرَأُ الْقُرْآنَ وَيَتَتَعْتَعُ فِيهِ وَهُوَ عَلَيْهِ شَاقٌّ لَهُ أَجْرَانِ»",
-      "قال رسول الله ﷺ: «مَنْ قَرَأَ حَرْفًا مِنْ كِتَابِ اللَّهِ فَلَهُ بِهِ حَسَنَةٌ، وَالحَسَنَةُ بِعَشْرِ أَمْثَالِهَا»",
-      "قال رسول الله ﷺ: «سُورَةُ تَبَارَكَ هِيَ الْمَانِعَةُ مِنْ عَذَابِ الْقَبْرِ»",
-      "قال رسول الله ﷺ: «مَنْ قَرَأَ آيَةَ الْكُرْسِيِّ دُبُرَ كُلِّ صَلَاةٍ مَكْتُوبَةٍ لَمْ يَمْنَعْهُ مِنْ دُخُولِ الْجَنَّةِ إِلَّا أَنْ يَمُوتَ»",
-      "قال رسول الله ﷺ: «كَلِمَتَانِ خَفِيفَتَانِ عَلَى اللِّسَانِ، ثَقِيلَتَانِ فِي الْمِيزَانِ، حَبِيبَتَانِ إِلَى الرَّحْمَنِ: سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، سُبْحَانَ اللَّهِ الْعَظِيمِ»",
-      "قال رسول الله ﷺ: «مَنْ صَلَّى عَلَيَّ صَلَاةً وَاحِدَةً صَلَّى اللَّهُ عَلَيْهِ بِهَا عَشْرًا»",
-      "«لا حَوْلَ وَلا قُوَّةَ إِلا بِاللَّهِ» — كنز من كنوز الجنة",
-      "«أَسْتَغْفِرُ اللَّهَ الْعَظِيمَ الَّذِي لا إِلَهَ إِلا هُوَ الْحَيُّ الْقَيُّومُ وَأَتُوبُ إِلَيْهِ»",
-      "«لا إِلَهَ إِلا أَنْتَ سُبْحَانَكَ إِنِّي كُنْتُ مِنَ الظَّالِمِينَ»",
-      "«اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى نَبِيِّنَا مُحَمَّدٍ وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ»",
-      "﴿رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ﴾",
-      "«اللَّهُمَّ اجْعَلِ الْقُرْآنَ الْعَظِيمَ رَبِيعَ قُلُوبِنَا، وَنُورَ صُدُورِنَا، وَجَلَاءَ أَحْزَانِنَا، وَذَهَابَ هُمُومِنَا»",
-      "﴿أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ﴾ — منصة يقين القرآنية yaqeenalquran.online بث مباشر 24/7"
-    ];
-
-    const fullText = NAFHAT_ITEMS.join("   ✦   ") + "   ✦   ";
-    const stripHeight = 42;
-    const canvasMaxW = 14000;
-
-    const textOnlySvg = `
-      <svg width="${canvasMaxW}" height="${stripHeight}" viewBox="0 0 ${canvasMaxW} ${stripHeight}" xmlns="http://www.w3.org/2000/svg">
-        <text x="${canvasMaxW / 2}" y="28" font-family="Cairo, Amiri, Arial, sans-serif" font-size="16" font-weight="800" fill="#fef08a" text-anchor="middle">${fullText}</text>
-      </svg>
-    `;
-
-    const file = path.join(os.tmpdir(), `yaqeen_live_ticker_${Date.now()}.png`);
     try {
-      const sharpModule = await import("sharp");
-      const sharp = sharpModule.default || sharpModule;
-
-      // Render natural text and trim horizontal transparent space so loop repeats with zero gap
-      const trimmedTextBuf = await sharp(Buffer.from(textOnlySvg))
-        .trim({ threshold: 1 })
-        .toBuffer({ resolveWithObject: true });
-
-      const textW = trimmedTextBuf.info.width;
-      const textH = trimmedTextBuf.info.height;
-      const padX = 28;
-      const chunkWidth = Math.min(15500, textW + padX);
-      const totalWidth = chunkWidth * 2;
-      const topOffset = Math.max(4, Math.round((stripHeight - textH) / 2));
-
-      const bgSvg = `
-        <svg width="${totalWidth}" height="${stripHeight}" viewBox="0 0 ${totalWidth} ${stripHeight}" xmlns="http://www.w3.org/2000/svg">
-          <rect x="0" y="0" width="${totalWidth}" height="${stripHeight}" fill="rgba(4, 9, 20, 0.96)"/>
-          <line x1="0" y1="1" x2="${totalWidth}" y2="1" stroke="rgba(217, 119, 6, 0.85)" stroke-width="1.5"/>
-        </svg>
-      `;
-
-      await sharp(Buffer.from(bgSvg))
-        .composite([
-          { input: trimmedTextBuf.data, top: topOffset, left: Math.round(padX / 2) },
-          { input: trimmedTextBuf.data, top: topOffset, left: chunkWidth + Math.round(padX / 2) }
-        ])
-        .png()
-        .toFile(file);
-
-      this.addLog(`✨ تم توليد شريط الأحاديث والنفحات المستمر (عرض الدورة: ${chunkWidth}px)`);
-      return { tickerPath: file, chunkWidth };
+      if (!this.ticker) this.ticker = new TickerRotator({ log: (l) => this.addLog(l) });
+      const tickerPath = await this.ticker.render();
+      return { tickerPath, chunkWidth: TICKER_CHUNK_W };
     } catch (e) {
       this.addLog(`⚠️ تعذر توليد شريط النفحات: ${e.message}`);
       return null;
     }
   }
 
+  // الشريط ثابت العرض: كل دورة كاملة نبدّل الدفعة (أحاديث جديدة) في الفراغ بين الدورتين فلا تظهر قفزة
+  _startTickerRotation() {
+    clearInterval(this.tickerTimer);
+    this.tickerTimer = null;
+    this._tickerSwaps = 0;
+    if (!this.ticker || !this.plan?.hasTicker) return;
+    const SWAP_AT_SEC = 68;
+    this.tickerTimer = setInterval(async () => {
+      if (this._tickerBusy || !this.ticker) return;
+      const sec = this._parseOutTimeSeconds(String(this.stats.time || ""));
+      if (sec <= 0) return;
+      const k = Math.floor((sec - SWAP_AT_SEC) / TICKER_CYCLE_SEC);
+      if (k > this._tickerSwaps) {
+        this._tickerSwaps = k;
+        this._tickerBusy = true;
+        try { await this.ticker.render(); } catch { /* keep old strip */ }
+        this._tickerBusy = false;
+      }
+    }, 4000);
+  }
+
   _getMeccaTimeString() {
-    const now = new Date();
-    const mecca = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-    const h = String(mecca.getHours()).padStart(2, "0");
-    const m = String(mecca.getMinutes()).padStart(2, "0");
-    return `${h}:${m}`;
+    try {
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Riyadh",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      }).format(new Date());
+    } catch {
+      const d = new Date(Date.now() + 3 * 3600 * 1000);
+      return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+    }
   }
 
   _getEgyptTimeString() {
@@ -307,9 +280,9 @@ class LiveEngine {
       }).format(new Date());
     } catch {
       const now = new Date();
-      const egypt = new Date(now.getTime() + (now.getTimezoneOffset() + 120) * 60000);
-      const h = String(egypt.getHours()).padStart(2, "0");
-      const m = String(egypt.getMinutes()).padStart(2, "0");
+      const egypt = new Date(now.getTime() + 2 * 3600 * 1000);
+      const h = String(egypt.getUTCHours()).padStart(2, "0");
+      const m = String(egypt.getUTCMinutes()).padStart(2, "0");
       return `${h}:${m}`;
     }
   }
@@ -652,33 +625,46 @@ class LiveEngine {
 
   _buildTracks(config, audio) {
     const reciterName = config.reciterName || "";
+    const surahIdFromUrl = (url) => {
+      const m = String(url).match(/\/(\d{3})\.mp3(?:\?|$)/i);
+      const n = m ? parseInt(m[1], 10) : 0;
+      return n >= 1 && n <= 114 ? n : 0;
+    };
+    const surahTitle = (n) => (SURAHS[n - 1] ? `سورة ${SURAHS[n - 1].name}` : "");
     if (Array.isArray(config.tvSchedule) && config.tvSchedule.length > 0) {
-      return config.tvSchedule.map((item) => ({
-        url: safeHttpUrl(item.audioUrl || getSurahAudioUrl(item.reciterId, item.surahId), "الصوت"),
-        title: item.title || `سورة ${item.surahId}`,
-        reciterName: item.reciterName || "",
-        sub: `بصوت القارئ ${item.reciterName || ""}`
-      }));
+      return config.tvSchedule.map((item) => {
+        const url = safeHttpUrl(item.audioUrl || getSurahAudioUrl(item.reciterId, item.surahId), "الصوت");
+        const sid = parseInt(item.surahId, 10) || surahIdFromUrl(url);
+        return {
+          url,
+          surahId: sid,
+          title: item.title || surahTitle(sid) || `سورة ${item.surahId}`,
+          reciterName: item.reciterName || "",
+          sub: `بصوت القارئ ${item.reciterName || ""}`
+        };
+      });
     }
-    const startSurah = parseInt(config.surahId, 10) || 1;
-    return audio.map((url, i) => {
-      let title = config.surahName || "القرآن الكريم";
-      if (config.mode === "sequence" && audio.length === 114) {
-        const sid = ((startSurah - 1 + i) % 114) + 1;
-        title = `سورة ${SURAHS[sid - 1].name}`;
-      }
-      return { url, title, reciterName, sub: `بصوت القارئ ${reciterName}` };
+    return audio.map((url) => {
+      const sid = surahIdFromUrl(url);
+      // التسمية دايماً من ملف الصوت الفعلي اللي بيتبث (مش من ترتيب متخيّل)
+      const title = audio.length > 1 && sid ? surahTitle(sid) : (config.surahName || surahTitle(sid) || "القرآن الكريم");
+      return { url, surahId: sid, title, reciterName, sub: `بصوت القارئ ${reciterName}` };
     });
   }
 
-  _onTrackChange(t) {
+  _onTrackChange(t, idx) {
     if (!t) return;
     if (this.currentConfig) {
       this.currentConfig.surah = t.title;
       if (t.reciterName) this.currentConfig.reciter = t.reciterName;
     }
     this.trackChanges++;
-    if (this.rawConfig?.bgRotate === "surah" && this.trackChanges > 1) this._rotateBackground().catch(() => {});
+    const prevIdx = this._lastTrackIdx;
+    this._lastTrackIdx = idx;
+    // تدوير الخلفية عند كل سورة جديدة (مش مرتبط بعدّاد ممكن يتصفّر)
+    if (this.rawConfig?.bgRotate === "surah" && prevIdx !== null && prevIdx !== idx) {
+      this._rotateBackground(t.surahId).catch((e) => this.addLog(`⚠️ تعذر تدوير الخلفية: ${e.message}`));
+    }
     this.addLog(`📖 يتم الآن بث: ${t.title}${t.reciterName ? " - " + t.reciterName : ""}`);
     this.notifyListeners({ type: "status", data: this.getStatus() });
     // refresh the on-screen banner immediately (don't wait for the 3s tick)
@@ -699,7 +685,7 @@ class LiveEngine {
 
     const now = this.feeder ? this.feeder.getNow() : null;
     if (now && now.track) {
-      const custom = cfg.customCaption && cfg.mode !== "tv_channel";
+      const custom = cfg.customCaption && !MULTI_MODES.has(cfg.mode);
       if (!custom) {
         title = now.track.title || title;
         sub = now.track.sub || sub;
@@ -740,6 +726,7 @@ class LiveEngine {
     const audio = rawAudio.map((u) => safeHttpUrl(u, "الصوت"));
     const tracks = this._buildTracks(config, audio);
     const cycle = loop || config.mode === "sequence" || config.mode === "tv_channel";
+    if (!opts.reuseFeeder) this._lastTrackIdx = null;
     const feeder = opts.reuseFeeder || new AudioFeeder({
       ffmpeg: this.resolveFfmpeg(),
       tracks,
@@ -747,7 +734,7 @@ class LiveEngine {
       startIndex: opts.index || 0,
       startOffset: opts.offsetSec || 0,
       log: (l) => this.addLog(l),
-      onTrack: (t) => this._onTrackChange(t)
+      onTrack: (t, i) => this._onTrackChange(t, i)
     });
 
     // targets
@@ -778,7 +765,7 @@ class LiveEngine {
 
     if (anyGraphics) {
       const firstTrack = tracks[0] || {};
-      const useTrackMeta = !(config.customCaption && config.mode !== "tv_channel");
+      const useTrackMeta = !(config.customCaption && !MULTI_MODES.has(config.mode));
       const capTitle = (useTrackMeta && firstTrack.title) || config.captionTitle || config.surahName || "القرآن الكريم";
       const capSub = (useTrackMeta && firstTrack.sub) || config.captionSub || (config.reciterName ? `بصوت القارئ ${config.reciterName}` : "تلاوة خاشعة تريح القلوب");
       const capStyle = config.captionStyle || config.bannerStyle || "royal_mushaf";
@@ -908,6 +895,7 @@ class LiveEngine {
       args,
       secrets: targets.map((t) => t.secret),
       targets: targets.map((t) => t.label),
+      hasTicker: hasOverlay && hasTicker,
       encodes: groups.length,
       size: groups.map((g) => g.dims.join("x")).join(" + "),
       bitrate: br
@@ -1049,6 +1037,8 @@ class LiveEngine {
     proc.stdin.on("error", () => {});
     if (this.feeder) this.feeder.attach(proc.stdin);
     if (this.videoFeeder && proc.stdio[3]) this.videoFeeder.attach(proc.stdio[3]);
+    this.stats.time = "00:00:00";
+    this._startTickerRotation();
 
     // progress parser (stdout, key=value blocks)
     let outBuf = "";
@@ -1203,14 +1193,20 @@ class LiveEngine {
     }
   }
 
-  async _rotateBackground() {
-    if (this.status !== "live" || !this.rawConfig || !this.feeder) return;
-    if (Date.now() - this.lastBgRotate < 60000) return; // anti-flap
-    const pool = BACKGROUNDS.filter((b) => b.type === "video").map((b) => b.url);
-    if (pool.length < 2) return;
+  async _rotateBackground(surahId = 0) {
+    if ((this.status !== "live" && this.status !== "starting") || !this.rawConfig || !this.feeder) return;
+    if (Date.now() - this.lastBgRotate < 20000) return; // anti-flap
+    const pool = BACKGROUNDS.map((b) => b.url); // كل الخلفيات (فيديو + صور) كلها متحقق منها
+    if (pool.length < 2) {
+      this.addLog("⚠️ تدوير الخلفية: لازم خلفيتين فيديو على الأقل");
+      return;
+    }
     this.lastBgRotate = Date.now();
     const cur = pool.indexOf(this.rawConfig.backgroundUrl);
-    const url = pool[cur >= 0 ? (cur + 1) % pool.length : 0];
+    // كل سورة ليها خلفيتها الثابتة (نفس السورة = نفس الخلفية دايماً)، ولو هي الحالية ناخد اللي بعدها
+    let pick = surahId ? (surahId - 1) % pool.length : (cur >= 0 ? cur + 1 : 0);
+    if (pick === cur) pick = (pick + 1) % pool.length;
+    const url = pool[pick];
     this.addLog("🎞️ تدوير الخلفية تلقائياً للخلفية التالية...");
 
     if (this.videoFeeder) {
@@ -1292,7 +1288,9 @@ class LiveEngine {
   _clearTimers() {
     clearInterval(this.watchdog);
     clearInterval(this.overlayUpdateTimer);
+    clearInterval(this.tickerTimer);
     clearTimeout(this.stableTimer);
+    this.tickerTimer = null;
     this.watchdog = null;
     this.overlayUpdateTimer = null;
     this.stableTimer = null;

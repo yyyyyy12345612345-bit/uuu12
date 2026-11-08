@@ -306,11 +306,19 @@ function initMeccaClock() {
   const studioEgyptClock = document.getElementById("studioEgyptClock");
   const tick = () => {
     const now = new Date();
-    const meccaTime = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
-    const hrs = String(meccaTime.getHours()).padStart(2, "0");
-    const mins = String(meccaTime.getMinutes()).padStart(2, "0");
-    const secs = String(meccaTime.getSeconds()).padStart(2, "0");
-    const formatted = `${hrs}:${mins}:${secs}`;
+    let formatted;
+    try {
+      formatted = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Riyadh",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }).format(now);
+    } catch {
+      const m = new Date(now.getTime() + 3 * 3600 * 1000);
+      formatted = [m.getUTCHours(), m.getUTCMinutes(), m.getUTCSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+    }
     if (topMeccaClock) topMeccaClock.textContent = formatted;
     if (monitorMeccaClock) monitorMeccaClock.textContent = formatted;
 
@@ -342,7 +350,8 @@ function initStudioTicker() {
   const track = document.getElementById("studioTickerTrack");
   if (!chunk1 || !chunk2) return;
 
-  const html = NAFHAT_TICKER_ITEMS.map((item) => `
+  const render = (items) => {
+    const html = items.map((item) => `
     <span class="ticker-item ${item.type}">
       <span class="ticker-icon">${item.icon}</span>
       <span>${item.text}</span>
@@ -350,17 +359,28 @@ function initStudioTicker() {
     <span class="ticker-divider">✦</span>
   `).join("");
 
-  // Duplicate twice inside each chunk so even ultra-wide screens are 100% filled at all times
-  chunk1.innerHTML = html + html;
-  chunk2.innerHTML = html + html;
+    // Duplicate twice inside each chunk so even ultra-wide screens are 100% filled at all times
+    chunk1.innerHTML = html + html;
+    chunk2.innerHTML = html + html;
 
-  if (track) {
-    requestAnimationFrame(() => {
-      const width = chunk1.scrollWidth || chunk1.offsetWidth;
-      const duration = Math.max(Math.round(width / 28), 640);
-      track.style.animationDuration = `${duration}s`;
-    });
-  }
+    if (track) {
+      requestAnimationFrame(() => {
+        const width = chunk1.scrollWidth || chunk1.offsetWidth;
+        const duration = Math.max(Math.round(width / 28), 640);
+        track.style.animationDuration = `${duration}s`;
+      });
+    }
+  };
+
+  render(NAFHAT_TICKER_ITEMS);
+
+  // الأحاديث الحقيقية من السيرفر (hadith-data.json المجلوب من hadeethenc.com) بدل القائمة الثابتة
+  fetch(`${API_BASE}/api/live/ticker`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.items) && data.items.length > 5) render(data.items);
+    })
+    .catch(() => {});
 }
 
 // -------------------------------------------------------------

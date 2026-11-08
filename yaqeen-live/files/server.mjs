@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { liveEngine } from "./engine.mjs";
+import { getTickerPreviewItems } from "./ticker.mjs";
 import { RECITERS, SURAHS, BACKGROUNDS, IDENTITY_THEMES, THEME_CATEGORIES, getSurahAudioUrl, getPlaylistUrls } from "./playlist.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -119,7 +120,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Protect every live-control endpoint (data/static stay public)
-  if (pathname.startsWith("/api/live/") && pathname !== "/api/live/data" && !isAuthorized(req, url)) {
+  if (pathname.startsWith("/api/live/") && pathname !== "/api/live/data" && pathname !== "/api/live/ticker" && !isAuthorized(req, url)) {
     res.writeHead(401, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ success: false, error: "Unauthorized" }));
     return;
@@ -151,6 +152,13 @@ const server = http.createServer(async (req, res) => {
   if ((pathname === "/api/data" || pathname === "/api/live/data") && req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ reciters: RECITERS, surahs: SURAHS, backgrounds: BACKGROUNDS, themes: IDENTITY_THEMES, themeCategories: THEME_CATEGORIES }));
+    return;
+  }
+
+  // 2.1 Ticker preview items (hadith from hadith-data.json - sourced from hadeethenc.com)
+  if (pathname === "/api/live/ticker" && req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ items: getTickerPreviewItems(40) }));
     return;
   }
 

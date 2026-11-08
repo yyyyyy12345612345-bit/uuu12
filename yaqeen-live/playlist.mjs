@@ -1,28 +1,12 @@
 // playlist.mjs - Quran audio, verified widescreen backgrounds & broadcast identity themes for Yaqeen Live
 
-export const RECITERS = [
-  // 🛡️ قسم القراء المعتمدين والمحميين من حقوق الطبع والنشر (Admin Safe Reciters)
-  { id: "hassan_saleh", name: "الشيخ حسن صالح (بدون حقوق - تلاوة أصلية)", server: "https://server16.mp3quran.net/h_saleh/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "ghaith_semreen", name: "الشيخ غيث سمرين (بدون حقوق)", server: "https://server16.mp3quran.net/h_saleh/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "hussein_azzami", name: "الشيخ حسين العزام (بدون حقوق)", server: "https://server16.mp3quran.net/kamel/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "alaa_aql", name: "الشيخ علاء عقل (بدون حقوق)", server: "https://server16.mp3quran.net/nufais/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "ahmed_abdelhay", name: "الشيخ أحمد عبد الحي (بدون حقوق)", server: "https://server16.mp3quran.net/peshawa/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "youssef_hanbali", name: "الشيخ يوسف الحنبلي (بدون حقوق)", server: "https://server16.mp3quran.net/saad/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "osama_waaedh", name: "الشيخ أسامة الواعظ (بدون حقوق)", server: "https://server16.mp3quran.net/hitham/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "hassan_fahmi", name: "الشيخ حسن فهمي العدني (بدون حقوق)", server: "https://server16.mp3quran.net/deban/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
-  { id: "tariq_mohammed", name: "الشيخ طارق محمد (بدون حقوق)", server: "https://server16.mp3quran.net/swlim/Rewayat-Hafs-A-n-Assem", type: "mp3quran", safe: true },
+import fs from "node:fs";
 
-  // 🕌 كبار قراء العالم الإسلامي
-  { id: "minshawi", name: "الشيخ محمد صديق المنشاوي (مرتل)", server: "https://server10.mp3quran.net/minsh", type: "mp3quran", safe: true },
-  { id: "abdulbasit", name: "الشيخ عبد الباسط عبد الصمد (مرتل)", server: "https://server7.mp3quran.net/basit", type: "mp3quran", safe: true },
-  { id: "husary", name: "الشيخ محمود خليل الحصري (مرتل)", server: "https://server13.mp3quran.net/husr", type: "mp3quran", safe: true },
-  { id: "yasser_dossari", name: "الشيخ ياسر الدوسري", server: "https://server11.mp3quran.net/yasser", type: "mp3quran", safe: true },
-  { id: "maher_muaiqly", name: "الشيخ ماهر المعيقلي", server: "https://server12.mp3quran.net/maher", type: "mp3quran", safe: true },
-  { id: "mishary_afasy", name: "الشيخ مشاري راشد العفاسي", server: "https://server8.mp3quran.net/afs", type: "mp3quran", safe: true },
-  { id: "saad_ghamdi", name: "الشيخ سعد الغامدي", server: "https://server7.mp3quran.net/s_gmd", type: "mp3quran", safe: true },
-  { id: "fares_abbad", name: "الشيخ فارس عباد", server: "https://server8.mp3quran.net/frs_a", type: "mp3quran", safe: true },
-  { id: "ahmed_ajmy", name: "الشيخ أحمد العجمي", server: "https://server10.mp3quran.net/ajm", type: "mp3quran", safe: true }
-];
+// القراء بيتولّدوا من API موقع mp3quran.net الرسمي (node build-reciters.mjs):
+// كل قارئ له سيرفره الحقيقي + قائمة السور المتاحة فعلاً عنده، فمفيش اسم مربوط بصوت شيخ تاني.
+export const RECITERS = JSON.parse(
+  fs.readFileSync(new URL("./reciters-data.json", import.meta.url), "utf8")
+);
 
 // 🎨 42+ تصاميم وهويات بصرية احترافية للبث التلفزيوني المباشر (من ملف themes.mjs المستقل)
 export { IDENTITY_THEMES, THEME_CATEGORIES, getThemeById } from "./themes.mjs";
@@ -325,20 +309,35 @@ const ALIASES = {
   aldossari: "yasser_dossari"
 };
 
-export function surahUrl(reciterId, surahNumber) {
+export function findReciter(reciterId) {
   const normalizedId = ALIASES[reciterId] || reciterId;
-  let reciter = RECITERS.find((r) => r.id === normalizedId);
-  if (!reciter) {
-    reciter = RECITERS.find((r) => r.id === "husary") || RECITERS[0];
-  }
+  return (
+    RECITERS.find((r) => r.id === normalizedId) ||
+    RECITERS.find((r) => r.id === "husary") ||
+    RECITERS[0]
+  );
+}
+
+export function surahUrl(reciterId, surahNumber) {
+  const reciter = findReciter(reciterId);
   return `${reciter.server}/${String(surahNumber).padStart(3, "0")}.mp3`;
+}
+
+// السور اللي القارئ ده عنده فعلاً مرتبة بدايةً من startSurah
+export function availableSurahIds(reciterId, startSurah = 1) {
+  const r = findReciter(reciterId);
+  const have = new Set(r.surahs && r.surahs.length ? r.surahs : SURAHS.map((s) => s.id));
+  const ids = [];
+  for (let i = 0; i < 114; i++) {
+    const n = ((startSurah - 1 + i) % 114) + 1;
+    if (have.has(n)) ids.push(n);
+  }
+  return ids;
 }
 
 export function getPlaylistUrls(reciterId, startSurah, mode = "single") {
   if (mode !== "sequence") return [surahUrl(reciterId, startSurah)];
-  const ids = [];
-  for (let i = 0; i < 114; i++) ids.push(((startSurah - 1 + i) % 114) + 1);
-  return ids.map((n) => surahUrl(reciterId, n));
+  return availableSurahIds(reciterId, startSurah).map((n) => surahUrl(reciterId, n));
 }
 
 export const getSurahAudioUrl = surahUrl;

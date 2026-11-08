@@ -37,7 +37,8 @@ import { fontsReady } from "./lib/fonts.js";
 
 // Yaqeen Live Studio Engine & Playlist
 import { liveEngine } from "./yaqeen-live/engine.mjs";
-import { RECITERS, SURAHS, BACKGROUNDS, IDENTITY_THEMES, THEME_CATEGORIES, getPlaylistUrls, surahUrl, getSurahAudioUrl } from "./yaqeen-live/playlist.mjs";
+import { getTickerPreviewItems } from "./yaqeen-live/ticker.mjs";
+import { RECITERS, SURAHS, BACKGROUNDS, IDENTITY_THEMES, THEME_CATEGORIES, getPlaylistUrls, availableSurahIds, surahUrl, getSurahAudioUrl } from "./yaqeen-live/playlist.mjs";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -226,6 +227,22 @@ app.get(["/api/live/data", "/api/data"], (req, res) => {
   res.json({ reciters: RECITERS, surahs: SURAHS, backgrounds: BACKGROUNDS, themes: IDENTITY_THEMES, themeCategories: THEME_CATEGORIES });
 });
 
+// حماية لوحة التحكم: لو LIVE_ADMIN_TOKEN مضبوط لازم التوكن في كل أوامر البث (start/update/stop/status/events)
+const LIVE_ADMIN_TOKEN = process.env.LIVE_ADMIN_TOKEN || "";
+app.use("/api/live", (req, res, next) => {
+  if (!LIVE_ADMIN_TOKEN || req.path === "/data" || req.path === "/ticker") return next();
+  const bearer = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "");
+  const given = String(req.headers["x-admin-token"] || bearer || req.query.token || "");
+  const a = crypto.createHash("sha256").update(given).digest();
+  const b = crypto.createHash("sha256").update(LIVE_ADMIN_TOKEN).digest();
+  if (crypto.timingSafeEqual(a, b)) return next();
+  res.status(401).json({ success: false, error: "Unauthorized" });
+});
+
+app.get("/api/live/ticker", (req, res) => {
+  res.json({ items: getTickerPreviewItems(40) });
+});
+
 app.get("/api/live/status", (req, res) => {
   res.json(liveEngine.getStatus());
 });
@@ -259,7 +276,7 @@ app.post("/api/live/start", async (req, res) => {
     if (mode === "playlist" && (!Array.isArray(data.tvSchedule) || data.tvSchedule.length === 0)) {
       const reciterObj = RECITERS.find(r => r.id === reciterId) || RECITERS[0];
       const rName = reciterObj.name.replace(/\s*\([^)]*\)/g, "").trim();
-      const orderedSurahs = [...SURAHS.filter(s => s.id >= surahId), ...SURAHS.filter(s => s.id < surahId)];
+      const orderedSurahs = availableSurahIds(reciterId, surahId).map((id) => SURAHS[id - 1]);
       data.tvSchedule = orderedSurahs.map(s => ({
         reciterId,
         surahId: s.id,
@@ -323,7 +340,7 @@ app.post("/api/live/update", async (req, res) => {
     if (mode === "playlist" && (!Array.isArray(data.tvSchedule) || data.tvSchedule.length === 0)) {
       const reciterObj = RECITERS.find(r => r.id === reciterId) || RECITERS[0];
       const rName = reciterObj.name.replace(/\s*\([^)]*\)/g, "").trim();
-      const orderedSurahs = [...SURAHS.filter(s => s.id >= surahId), ...SURAHS.filter(s => s.id < surahId)];
+      const orderedSurahs = availableSurahIds(reciterId, surahId).map((id) => SURAHS[id - 1]);
       data.tvSchedule = orderedSurahs.map(s => ({
         reciterId,
         surahId: s.id,

@@ -663,7 +663,8 @@
       const track = document.getElementById("tickerTrack");
       if (!chunk1 || !chunk2 || !track) return;
 
-      const html = NAFHAT_ITEMS.map((item) => `
+      const render = (items) => {
+        const html = items.map((item) => `
         <span class="ticker-item ${item.type}">
           <span class="ticker-icon">${item.icon}</span>
           <span>${item.text}</span>
@@ -671,14 +672,25 @@
         <span class="ticker-divider">◈</span>
       `).join("");
 
-      chunk1.innerHTML = html + html;
-      chunk2.innerHTML = html + html;
+        chunk1.innerHTML = html + html;
+        chunk2.innerHTML = html + html;
 
-      requestAnimationFrame(() => {
-        const width = chunk1.scrollWidth || chunk1.offsetWidth;
-        const duration = Math.max(Math.round(width / 28), 680);
-        track.style.animationDuration = `${duration}s`;
-      });
+        requestAnimationFrame(() => {
+          const width = chunk1.scrollWidth || chunk1.offsetWidth;
+          const duration = Math.max(Math.round(width / 28), 680);
+          track.style.animationDuration = `${duration}s`;
+        });
+      };
+
+      render(NAFHAT_ITEMS);
+
+      // الأحاديث الحقيقية من السيرفر (hadith-data.json المجلوب من hadeethenc.com)
+      fetch("/api/live/ticker")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && Array.isArray(data.items) && data.items.length > 5) render(data.items);
+        })
+        .catch(() => {});
     }
 
     function resolveReciterAudioUrl(reciterId, surahId) {
