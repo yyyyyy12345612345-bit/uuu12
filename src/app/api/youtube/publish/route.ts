@@ -3,6 +3,7 @@ import { getAdminApp } from "@/lib/firebaseAdmin";
 import admin from "firebase-admin";
 import { generateIslamicSEO } from "@/lib/seoGenerator";
 import { PublishLogger, validateVideoUrl } from "@/lib/publishLogger";
+import { isVerifiedAdminToken } from "@/lib/adminAuth";
 
 // YouTube Channel ID (UCN3RoN1VmXVeIQ5TmnVJ5uQ = @yaqeenalquran1)
 const YOUTUBE_CHANNEL_ID = "UCN3RoN1VmXVeIQ5TmnVJ5uQ";
@@ -65,11 +66,7 @@ export async function POST(request: Request) {
       try {
         const decodedToken = await adminAuth.verifyIdToken(adminToken);
         const emailLower = decodedToken.email?.toLowerCase() || "";
-        if (
-          emailLower !== "youssefosama@gmail.com" &&
-          emailLower !== "youssef@yaqeen.app" &&
-          !emailLower.includes("youssef")
-        ) {
+        if (!isVerifiedAdminToken(decodedToken)) {
           plog.error("auth_check", `المستخدم ${emailLower} مش admin`);
           return NextResponse.json({ error: "Forbidden: Admin access only", diagnostics: plog.getSteps() }, { status: 403 });
         }
@@ -261,7 +258,6 @@ export async function POST(request: Request) {
           zernioTikTokAccountId: ZERNIO_TIKTOK_ACCOUNT_ID,
           youtubeAccountId: ZERNIO_YOUTUBE_ACCOUNT_ID,
           tiktokAccountId: ZERNIO_TIKTOK_ACCOUNT_ID,
-          zernioApiKey: ZERNIO_API_KEY,
           zernioPostId,
 
           // Video URLs (all common variations)

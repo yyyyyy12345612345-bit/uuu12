@@ -25,6 +25,7 @@ const nextConfig = {
     root: __dirname,
   },
   compress: true,
+  poweredByHeader: false,
   // These heavy Node.js-only packages cannot run on Cloudflare Workers edge.
   // Marking them external prevents them from being bundled into the CF worker.
   serverExternalPackages: process.env.CAPACITOR_BUILD === 'true' ? [] : [
@@ -48,6 +49,12 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains; preload" },
+        ],
+      },
+      {
+        source: "/api/(auth|admin|send-otp|verify-otp|reset-password|forgot-password|publish|tiktok|youtube)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate" },
         ],
       },
       {

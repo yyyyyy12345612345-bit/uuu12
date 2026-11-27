@@ -2,20 +2,26 @@ import { NextResponse } from "next/server";
 import { getAdminApp } from "@/lib/firebaseAdmin";
 import admin from "firebase-admin";
 import { validateVideoUrl } from "@/lib/publishLogger";
+import { verifyAdminRequest } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
 /**
  * 📊 GET /api/publish/diagnostics
- * يجلب آخر عمليات النشر وسجلات التشخيص والأخطاء
+ * يجلب آخر عمليات النشر وسجلات التشخيص والأخطاء (للأدمن فقط)
  */
 export async function GET(request: Request) {
   try {
+    const authCheck = await verifyAdminRequest(request);
+    if (!authCheck.ok) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+    }
+
     const adminApp = getAdminApp();
     const db = admin.firestore(adminApp);
 
     const url = new URL(request.url);
-    const limit = parseInt(url.searchParams.get("limit") || "15", 10);
+    const limit = Math.min(Math.max(1, parseInt(url.searchParams.get("limit") || "15", 10) || 15), 50);
     const platform = url.searchParams.get("platform"); // "youtube" | "tiktok" | all
 
     let query: admin.firestore.Query = db
@@ -65,8 +71,13 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
+    const authCheck = await verifyAdminRequest(request);
+    if (!authCheck.ok) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+    }
+
     const body = await request.json();
-    const { action, videoUrl, webhookUrl } = body;
+    const { action, videoUrl } = body;
 
     if (action === "test_url") {
       if (!videoUrl) {
@@ -90,11 +101,13 @@ export async function POST(request: Request) {
     }
 
     if (action === "test_webhook") {
+      // 🔒 Only test server-configured Make webhook URL (prevents SSRF via arbitrary webhookUrl)
       const targetUrl =
-        webhookUrl ||
         process.env.MAKE_WEBHOOK_URL ||
-        process.env.MAKE_YOUTUBE_WEBHOOK_URL ||
-        "https://hook.eu1.make.com/tl01y7q4wfa8k1rzg1lvggvb93yolmf4";
+        process.env.MAKE_YOUTUBE_WEBHOOK_URL;
+      if (!targetUrl) {
+        return NextResponse.json({ error: "MAKE_WEBHOOK_URL غير مضبوط في متغيرات البيئة" }, { status: 400 });
+      }
 
       const startTime = Date.now();
       try {

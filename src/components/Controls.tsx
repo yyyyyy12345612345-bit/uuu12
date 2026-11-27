@@ -120,61 +120,67 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
       </button>
 
       {/* Main Tabs */}
-      <div className="flex p-2 bg-foreground/5 backdrop-blur-xl rounded-[2rem] border border-foreground/5 shadow-2xl">
+      <div className="flex p-1.5 bg-secondary/80 backdrop-blur-xl rounded-2xl border border-border shadow-2xs gap-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 flex flex-col items-center gap-2 py-4 rounded-[1.5rem] transition-all duration-500 ${activeTab === tab.id ? 'bg-primary text-primary-foreground shadow-xl scale-[1.02]' : 'text-foreground/20 hover:text-foreground/40'}`}
+            className={`flex-1 flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl transition-all duration-300 ${
+              activeTab === tab.id
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground hover:bg-card/60"
+            }`}
           >
-            <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'animate-bounce' : ''}`} />
-            <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
+            <tab.icon className="w-4 h-4" />
+            <span className="text-[10px] font-black whitespace-nowrap">{tab.label}</span>
           </button>
         ))}
       </div>
 
       {/* Content Container */}
-      <div className="flex-1 min-h-[500px] rounded-[3rem] bg-foreground/5 backdrop-blur-3xl border border-foreground/10 p-8 relative overflow-hidden group">
-        <div className="absolute inset-0 islamic-pattern opacity-[0.03] pointer-events-none" />
-        
-        <div className="h-full overflow-y-auto no-scrollbar pb-12">
+      <div className="flex-1 min-h-[420px] rounded-3xl bg-card/85 backdrop-blur-xl border border-border p-4 md:p-5 relative overflow-hidden group">
+        <div className="h-full overflow-y-auto no-scrollbar pb-10">
           
           {activeTab === "bg" && (
-            <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-8 duration-700">
+            <div className="flex flex-col gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 {/* Bg Mode Switcher */}
-                <div className="flex p-1.5 bg-foreground/5 rounded-2xl border border-foreground/5 gap-2">
+                <div className="flex p-1 bg-secondary rounded-xl border border-border gap-1.5">
                     <button
+                        type="button"
                         onClick={() => setBgMode("library")}
-                        className={`flex-1 py-3 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all duration-500 ${bgMode === "library" ? "bg-primary text-primary-foreground shadow-md" : "text-foreground/20 hover:text-foreground/40"}`}
+                        className={`flex-1 py-2.5 text-[11px] font-black rounded-lg transition-all duration-300 ${bgMode === "library" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
                     >
                         المكتبة الذكية (1000+)
                     </button>
                     <button
+                        type="button"
                         onClick={() => setBgMode("videos")}
-                        className={`flex-1 py-3 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all duration-500 flex items-center justify-center gap-2 ${bgMode === "videos" ? "bg-primary text-primary-foreground shadow-md" : "text-foreground/20 hover:text-foreground/40"}`}
+                        className={`flex-1 py-2.5 text-[11px] font-black rounded-lg transition-all duration-300 flex items-center justify-center gap-2 ${bgMode === "videos" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
                     >
                         فيديوهات
                     </button>
                 </div>
 
-                <div className="space-y-6 animate-in slide-in-from-top-4 duration-500">
+                <div className="space-y-4">
                    {/* Smart Search for Library */}
                    <div className="relative">
-                      <Search className="absolute right-5 top-1/2 -translate-y-1/2 text-primary/40 w-4 h-4" />
+                      <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-primary/60 w-4 h-4" />
                       <input
                           value={librarySearch}
                           onChange={(e) => setLibrarySearch(e.target.value)}
                           placeholder="بحث ذكي في المكتبة (ثلج، بحر، هدوء...)"
-                          className="w-full rounded-xl bg-white/5 border border-white/10 pr-12 pl-6 py-3 text-xs text-white outline-none focus:border-primary/50 transition-all font-arabic"
+                          className="w-full rounded-xl bg-background border border-border pr-11 pl-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-all font-arabic"
                       />
                    </div>
                    {/* Category Chips */}
-                   <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                   <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
                       {categories.map(cat => (
                          <button
                             key={cat}
+                            type="button"
                             onClick={() => setLibraryCategory(cat)}
-                            className={`px-6 py-2 rounded-full text-[10px] font-black whitespace-nowrap transition-all duration-500 border ${libraryCategory === cat ? 'bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-105' : 'bg-white/5 text-white/40 border-white/5 hover:border-white/20'}`}
+                            className={`px-4 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all border ${libraryCategory === cat ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-secondary text-muted-foreground border-border hover:text-foreground'}`}
                          >
                             {cat}
                          </button>
@@ -282,7 +288,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                                 </p>
                             </div>
                         </div>
-                        {state.reciterId === r.id && <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-black"><Check className="w-4 h-4 stroke-[4px]" /></div>}
+                        {state.reciterId === r.id && <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground"><Check className="w-4 h-4 stroke-[4px]" /></div>}
                     </button>
                 ))}
             </div>
@@ -297,7 +303,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">التصاميم الجاهزة</span>
                         <div className="h-px flex-1 bg-foreground/10" />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <button
                             onClick={() => {
                                 updateState({
@@ -332,7 +338,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                                 </div>
                             </div>
                             {state.videoTemplate === "minshawi_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-black">
+                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
                                     <Check className="w-3.5 h-3.5 stroke-[4px]" />
                                 </div>
                             )}
@@ -372,7 +378,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                                 </div>
                             </div>
                             {state.videoTemplate === "dossary_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-black">
+                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
                                     <Check className="w-3.5 h-3.5 stroke-[4px]" />
                                 </div>
                             )}
@@ -412,7 +418,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                                 </div>
                             </div>
                             {state.videoTemplate === "youssef_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-black">
+                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
                                     <Check className="w-3.5 h-3.5 stroke-[4px]" />
                                 </div>
                             )}
@@ -479,7 +485,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                                 </div>
                             </div>
                             {(state.videoTemplate === "default" || !state.videoTemplate) && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-black">
+                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
                                     <Check className="w-3.5 h-3.5 stroke-[4px]" />
                                 </div>
                             )}
@@ -612,7 +618,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">مرشحات المشهد (20+)</span>
                         <div className="h-px flex-1 bg-foreground/10" />
                     </div>
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {[
                             { id: "none", icon: "🚫", label: "بدون" },
                             { id: "vintage", icon: "🎞️", label: "قديم" },
@@ -658,7 +664,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">تأثيرات الإضاءة والجسيمات (12)</span>
                         <div className="h-px flex-1 bg-foreground/10" />
                     </div>
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {[
                             { id: "none", icon: "🚫", label: "بدون" },
                             { id: "dust", icon: "🌫️", label: "غبار" },
@@ -692,7 +698,7 @@ export function Controls({ onOpenSubscription }: { onOpenSubscription: () => voi
                         <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">انتقالات النص (16 حركة)</span>
                         <div className="h-px flex-1 bg-foreground/10" />
                     </div>
-                    <div className="grid grid-cols-4 gap-3">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                         {[
                             { id: "fade", icon: "🌫️", label: "ظهور" },
                             { id: "scale", icon: "🔍", label: "تكبير" },

@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
 import * as fs from "fs";
 import * as path from "path";
+import { verifyAdminRequest } from "@/lib/adminAuth";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    // 🔒 Require verified Admin Firebase ID Token
+    const authCheck = await verifyAdminRequest(req);
+    if (!authCheck.ok) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+    }
     const filePath = path.join(process.cwd(), "src", "data", "reciters.ts");
     if (!fs.existsSync(filePath)) {
       return NextResponse.json({ error: `File not found at ${filePath}` }, { status: 404 });

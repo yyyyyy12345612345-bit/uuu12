@@ -113,10 +113,10 @@ export function PWAInstallButton() {
 
       {/* Instructions Overlay */}
       {showInstructions && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 md:p-8 animate-in fade-in duration-300">
-            <div className="absolute inset-0 bg-black/95 backdrop-blur-2xl" onClick={() => setShowInstructions(false)} />
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4 md:p-8 animate-in fade-in duration-300">
+            <div className="absolute inset-0 bg-black/80 backdrop-blur-xl" onClick={() => setShowInstructions(false)} />
             
-            <div className="relative bg-[#0a0a0a] border border-white/10 p-8 md:p-12 rounded-[3.5rem] max-w-lg w-full shadow-2xl text-right animate-in zoom-in-95 duration-500">
+            <div className="force-dark relative bg-[#0E1310] border border-accent/25 p-8 md:p-12 rounded-[2.5rem] max-w-lg w-full shadow-2xl text-right animate-in zoom-in-95 duration-500">
                 <button 
                   onClick={() => setShowInstructions(false)}
                   className="absolute top-6 left-6 w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-white/40 hover:text-white transition-all"

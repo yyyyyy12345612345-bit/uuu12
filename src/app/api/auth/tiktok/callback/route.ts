@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminApp, getAdminAuth } from "@/lib/firebaseAdmin";
+import { isVerifiedAdminToken, escapeHtml, CANONICAL_APP_ORIGIN } from "@/lib/adminAuth";
 import admin from "firebase-admin";
 
 export async function GET(request: Request) {
@@ -27,12 +28,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: `Unauthorized state token: ${e.message}` }, { status: 401 });
     }
 
-    const emailLower = decodedToken.email?.toLowerCase() || "";
-    if (
-      emailLower !== "youssefosama@gmail.com" &&
-      emailLower !== "youssef@yaqeen.app" &&
-      !emailLower.includes("youssef")
-    ) {
+    if (!isVerifiedAdminToken(decodedToken)) {
       return NextResponse.json({ error: "Access Denied: Only General Admin can link TikTok" }, { status: 403 });
     }
 
@@ -193,13 +189,12 @@ export async function GET(request: Request) {
         <div class="card">
           <div class="icon">✅</div>
           <h1>تم ربط الحساب بنجاح!</h1>
-          <p>تم ربط حساب تيك توك <strong>@${profile.username}</strong> بمدير منصة يقين بنجاح.</p>
+          <p>تم ربط حساب تيك توك <strong>@${escapeHtml(profile.username)}</strong> بمدير منصة يقين بنجاح.</p>
           <button onclick="window.close()">إغلاق النافذة</button>
         </div>
         <script>
-          // Send message to parent window if opener is present
           if (window.opener) {
-            window.opener.postMessage({ type: "TIKTOK_LINKED", success: true }, "*");
+            window.opener.postMessage({ type: "TIKTOK_LINKED", success: true }, ${JSON.stringify(CANONICAL_APP_ORIGIN)});
           }
           setTimeout(() => {
             window.close();

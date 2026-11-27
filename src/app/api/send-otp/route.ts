@@ -3,6 +3,7 @@ import { createSignedToken } from "../otp-store";
 import crypto from "crypto";
 import nodemailer from "nodemailer";
 import { getAdminApp } from "@/lib/firebaseAdmin";
+import { escapeHtml, CANONICAL_APP_ORIGIN } from "@/lib/adminAuth";
 import admin from "firebase-admin";
 
 const SECRET = process.env.OTP_SECRET || "quran-app-otp-secret-key-2026";
@@ -46,19 +47,21 @@ export async function POST(request: Request) {
     const cleanEmail = email.trim().toLowerCase();
     const otpCode = generateCode(cleanEmail);
     const token = createSignedToken(cleanEmail, otpCode);
-    const origin = request.headers.get("origin") || "https://yaqeenalquran.online";
+    const origin = CANONICAL_APP_ORIGIN;
+    const safeReason = escapeHtml(reason || "كود التحقق الخاص بك لإنشاء الحساب");
+    const safeUsername = username ? escapeHtml(username) : "";
 
     let html = `
       <div style="direction:rtl;font-family:Tahoma,sans-serif;text-align:center;padding:30px;max-width:480px;margin:auto;border:1px solid #e5e7eb;border-radius:16px;background-color:#ffffff;box-shadow:0 4px 6px rgba(0,0,0,0.05);">
         <h2 style="color:#1e293b;font-size:22px;margin-bottom:8px;">مرحباً بك في الاستوديو القرآني</h2>
-        <p style="color:#4b5563;font-size:15px;margin-bottom:20px;">${reason || "كود التحقق الخاص بك لإنشاء الحساب"}</p>
+        <p style="color:#4b5563;font-size:15px;margin-bottom:20px;">${safeReason}</p>
     `;
 
-    if (username) {
+    if (safeUsername) {
       html += `
         <div style="background-color:#f8fafc;padding:12px;border-radius:10px;margin-bottom:20px;border:1px dashed #cbd5e1;">
           <span style="color:#64748b;font-size:14px;">اسم المستخدم الذي سجلت به:</span>
-          <strong style="color:#0f172a;font-size:16px;display:block;margin-top:4px;">${username}</strong>
+          <strong style="color:#0f172a;font-size:16px;display:block;margin-top:4px;">${safeUsername}</strong>
         </div>
       `;
     }

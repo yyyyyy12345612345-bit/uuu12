@@ -69,7 +69,13 @@ const formatTime = (secs: number) => {
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 };
 
-export function VideoPreview() {
+// Deterministic pseudo-random helper so overlays & particles never flicker on 60fps timeUpdate re-renders
+const seededVal = (seed: number) => {
+  const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: boolean } = {}) {
   const { state, updateState } = useEditor();
   const { data: surahData, loading: surahLoading } = useSurahData(state.surahId);
   const { backgrounds, videos } = useCustomBackgrounds();
@@ -390,40 +396,42 @@ export function VideoPreview() {
   return (
     <div className="flex flex-col items-center justify-center h-full w-full relative">
       {/* ── Aspect Ratio Switcher (طولي 9:16 / عرضي 16:9) ── */}
-      <div className="flex items-center gap-1 mb-2 bg-black/80 backdrop-blur-xl border border-white/10 p-1 rounded-2xl z-30 shadow-xl shrink-0">
-        <button
-          onClick={() => updateState({ aspectRatio: "9:16" })}
-          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-            !isLandscape
-              ? "bg-[#fbbf24] text-black font-black shadow-md shadow-amber-500/20"
-              : "text-white/60 hover:text-white hover:bg-white/5"
-          }`}
-          title="فيديو طولي تيك توك وريلز وشورتس (9:16)"
-        >
-          <span>📱</span>
-          <span>طولي (9:16)</span>
-        </button>
+      {!hideAspectToggle && (
+        <div className="flex items-center gap-1 mb-2.5 bg-card/90 dark:bg-card/85 backdrop-blur-xl border border-border p-1 rounded-2xl z-30 shadow-sm shrink-0">
+          <button
+            type="button"
+            onClick={() => updateState({ aspectRatio: "9:16" })}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 ${
+              !isLandscape
+                ? "bg-accent text-accent-foreground font-black shadow-xs"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
+            }`}
+            title="فيديو طولي تيك توك وريلز وشورتس (9:16)"
+          >
+            <span>طولي (9:16)</span>
+          </button>
 
-        <button
-          onClick={() => updateState({ aspectRatio: "16:9" })}
-          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-            isLandscape
-              ? "bg-red-600 text-white font-black shadow-md shadow-red-600/30"
-              : "text-white/60 hover:text-white hover:bg-white/5"
-          }`}
-          title="فيديو عرضي يوتيوب وشاشات كاملة (16:9)"
-        >
-          <span>🖥️</span>
-          <span>عرضي (16:9)</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => updateState({ aspectRatio: "16:9" })}
+            className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 ${
+              isLandscape
+                ? "bg-primary text-primary-foreground font-black shadow-xs"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
+            }`}
+            title="فيديو عرضي يوتيوب وشاشات كاملة (16:9)"
+          >
+            <span>عرضي (16:9)</span>
+          </button>
+        </div>
+      )}
 
       <div 
-        className={`relative ${
+        className={`force-dark relative ${
           isLandscape 
-            ? "aspect-[16/9] w-full max-w-[960px] xl:max-w-[1100px] max-h-[66vh] rounded-[2rem] bg-black" 
-            : "aspect-[9/16] h-full max-h-[68vh] rounded-[2.8rem]"
-        } group select-none font-['Tajawal'] gpu-layer border-[6px] border-[#18181b] shadow-[0_30px_90px_-15px_rgba(0,0,0,0.95)] overflow-hidden transition-all duration-500`} 
+            ? "aspect-[16/9] w-full max-w-[920px] xl:max-w-[1060px] max-h-[64vh] rounded-[1.75rem] bg-black" 
+            : "aspect-[9/16] h-full max-h-[66vh] rounded-[2.4rem] bg-black"
+        } group select-none font-['Tajawal'] gpu-layer border-[5px] border-zinc-900 dark:border-[#241f18] ring-1 ring-accent/35 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.75)] overflow-hidden transition-all duration-500`} 
         id="video-render-container"
       >
       <div 
@@ -506,11 +514,11 @@ export function VideoPreview() {
               {[...Array(20)].map((_, i) => (
                 <div key={i} className="absolute rounded-full bg-primary/30 blur-[2px]" style={{
                    bottom: '-20px',
-                   left: `${Math.random() * 100}%`,
-                   width: `${Math.random() * 6 + 2}px`,
-                   height: `${Math.random() * 6 + 2}px`,
-                   animation: `dustMovePreview ${Math.random() * 8 + 8}s linear infinite`,
-                   animationDelay: `-${Math.random() * 15}s`
+                   left: `${seededVal(i + 1) * 100}%`,
+                   width: `${seededVal(i + 21) * 6 + 2}px`,
+                   height: `${seededVal(i + 21) * 6 + 2}px`,
+                   animation: `dustMovePreview ${seededVal(i + 41) * 8 + 8}s linear infinite`,
+                   animationDelay: `-${seededVal(i + 61) * 15}s`
                 }} />
               ))}
            </div>
@@ -529,13 +537,13 @@ export function VideoPreview() {
            <div className="absolute inset-0 pointer-events-none overflow-hidden z-10">
               {[...Array(8)].map((_, i) => (
                 <div key={i} className="absolute rounded-full" style={{
-                   top: `${Math.random() * 100}%`,
-                   left: `${Math.random() * 100}%`,
-                   width: `${Math.random() * 120 + 60}px`,
-                   height: `${Math.random() * 120 + 60}px`,
+                   top: `${seededVal(i + 101) * 100}%`,
+                   left: `${seededVal(i + 121) * 100}%`,
+                   width: `${seededVal(i + 141) * 120 + 60}px`,
+                   height: `${seededVal(i + 141) * 120 + 60}px`,
                    background: 'radial-gradient(circle, rgba(212,175,55,0.08) 0%, transparent 75%)',
-                   animation: `bokehMovePreview ${Math.random() * 12 + 12}s ease-in-out infinite`,
-                   animationDelay: `-${Math.random() * 12}s`
+                   animation: `bokehMovePreview ${seededVal(i + 161) * 12 + 12}s ease-in-out infinite`,
+                   animationDelay: `-${seededVal(i + 181) * 12}s`
                 }} />
               ))}
            </div>
@@ -547,11 +555,11 @@ export function VideoPreview() {
             {[...Array(35)].map((_, i) => (
               <div key={i} style={{
                 position: 'absolute', top: '-20px',
-                left: `${Math.random() * 100}%`,
-                width: `${Math.random() * 5 + 2}px`, height: `${Math.random() * 5 + 2}px`,
+                left: `${seededVal(i + 201) * 100}%`,
+                width: `${seededVal(i + 241) * 5 + 2}px`, height: `${seededVal(i + 241) * 5 + 2}px`,
                 background: 'white', borderRadius: '50%', boxShadow: '0 0 4px white',
-                animation: `snowFall ${Math.random() * 8 + 8}s linear infinite`,
-                animationDelay: `-${Math.random() * 15}s`
+                animation: `snowFall ${seededVal(i + 281) * 8 + 8}s linear infinite`,
+                animationDelay: `-${seededVal(i + 321) * 15}s`
               }} />
             ))}
           </div>
@@ -563,13 +571,13 @@ export function VideoPreview() {
             {[...Array(50)].map((_, i) => (
               <div key={i} style={{
                 position: 'absolute',
-                top: `${Math.random() * -20}%`,
-                left: `${Math.random() * 120}%`,
-                width: '1px', height: `${Math.random() * 30 + 20}px`,
+                top: `${seededVal(i + 401) * -20}%`,
+                left: `${seededVal(i + 461) * 120}%`,
+                width: '1px', height: `${seededVal(i + 521) * 30 + 20}px`,
                 background: 'rgba(174,194,224,0.4)',
                 transform: 'rotate(15deg)',
-                animation: `rainFall ${Math.random() * 0.8 + 0.6}s linear infinite`,
-                animationDelay: `-${Math.random() * 2}s`
+                animation: `rainFall ${seededVal(i + 581) * 0.8 + 0.6}s linear infinite`,
+                animationDelay: `-${seededVal(i + 641) * 2}s`
               }} />
             ))}
           </div>
@@ -581,13 +589,13 @@ export function VideoPreview() {
             {[...Array(18)].map((_, i) => (
               <div key={i} style={{
                 position: 'absolute',
-                bottom: `${Math.random() * 100}%`,
-                left: `${Math.random() * 100}%`,
-                width: `${Math.random() * 5 + 3}px`, height: `${Math.random() * 5 + 3}px`,
+                bottom: `${seededVal(i + 701) * 100}%`,
+                left: `${seededVal(i + 721) * 100}%`,
+                width: `${seededVal(i + 741) * 5 + 3}px`, height: `${seededVal(i + 741) * 5 + 3}px`,
                 background: '#D4AF37', borderRadius: '50%',
                 boxShadow: '0 0 10px #D4AF37, 0 0 20px #FFD700',
-                animation: `fireflyFloat ${Math.random() * 10 + 8}s ease-in-out infinite`,
-                animationDelay: `-${Math.random() * 15}s`
+                animation: `fireflyFloat ${seededVal(i + 761) * 10 + 8}s ease-in-out infinite`,
+                animationDelay: `-${seededVal(i + 781) * 15}s`
               }} />
             ))}
           </div>
@@ -599,12 +607,12 @@ export function VideoPreview() {
             {[...Array(6)].map((_, i) => (
               <div key={i} style={{
                 position: 'absolute', bottom: '-100px',
-                left: `${Math.random() * 100}%`,
-                width: `${Math.random() * 200 + 100}px`, height: `${Math.random() * 200 + 100}px`,
+                left: `${seededVal(i + 801) * 100}%`,
+                width: `${seededVal(i + 821) * 200 + 100}px`, height: `${seededVal(i + 821) * 200 + 100}px`,
                 background: 'radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%)',
                 borderRadius: '50%',
-                animation: `smokeRise ${Math.random() * 18 + 15}s ease-out infinite`,
-                animationDelay: `-${Math.random() * 20}s`
+                animation: `smokeRise ${seededVal(i + 841) * 18 + 15}s ease-out infinite`,
+                animationDelay: `-${seededVal(i + 861) * 20}s`
               }} />
             ))}
           </div>
@@ -616,14 +624,14 @@ export function VideoPreview() {
             {[...Array(16)].map((_, i) => (
               <div key={i} style={{
                 position: 'absolute',
-                top: `${Math.random() * 90}%`,
-                left: `${Math.random() * 90}%`,
+                top: `${seededVal(i + 901) * 90}%`,
+                left: `${seededVal(i + 921) * 90}%`,
                 width: '6px', height: '6px',
                 background: '#FFD700',
                 borderRadius: '50%',
                 boxShadow: '0 0 10px #FFD700',
-                animation: `sparklePulse ${Math.random() * 3 + 2}s ease-in-out infinite`,
-                animationDelay: `-${Math.random() * 5}s`
+                animation: `sparklePulse ${seededVal(i + 941) * 3 + 2}s ease-in-out infinite`,
+                animationDelay: `-${seededVal(i + 961) * 5}s`
               }} />
             ))}
           </div>
@@ -753,41 +761,41 @@ export function VideoPreview() {
           </div>
         )}
 
-        {/* Particles Layer */}
+        {/* Particles Layer (Deterministic coordinates - zero 60fps flicker) */}
         {state.particles && state.particles !== "none" && (
           <div className="absolute inset-0 z-15 pointer-events-none overflow-hidden">
             {state.particles === "snow" && Array.from({ length: 30 }).map((_, i) => (
               <div key={i} className="absolute w-1.5 h-1.5 bg-white/70 rounded-full"
                 style={{
-                  left: `${Math.random() * 100}%`,
-                  top: `${Math.random() * 100}%`,
-                  animation: `snowFall ${4 + Math.random() * 6}s linear infinite`,
-                  animationDelay: `${Math.random() * 5}s`,
-                  opacity: 0.3 + Math.random() * 0.5,
-                  width: `${2 + Math.random() * 3}px`,
-                  height: `${2 + Math.random() * 3}px`
+                  left: `${seededVal(i + 1001) * 100}%`,
+                  top: `${seededVal(i + 1041) * 100}%`,
+                  animation: `snowFall ${4 + seededVal(i + 1081) * 6}s linear infinite`,
+                  animationDelay: `${seededVal(i + 1121) * 5}s`,
+                  opacity: 0.3 + seededVal(i + 1161) * 0.5,
+                  width: `${2 + seededVal(i + 1201) * 3}px`,
+                  height: `${2 + seededVal(i + 1201) * 3}px`
                 }}
               />
             ))}
             {state.particles === "leaves" && Array.from({ length: 15 }).map((_, i) => (
               <div key={i} className="absolute text-lg"
                 style={{
-                  left: `${Math.random() * 100}%`,
+                  left: `${seededVal(i + 1301) * 100}%`,
                   top: `-5%`,
-                  animation: `leafFall ${8 + Math.random() * 7}s linear infinite`,
-                  animationDelay: `${Math.random() * 8}s`,
-                  opacity: 0.3 + Math.random() * 0.4,
+                  animation: `leafFall ${8 + seededVal(i + 1321) * 7}s linear infinite`,
+                  animationDelay: `${seededVal(i + 1341) * 8}s`,
+                  opacity: 0.3 + seededVal(i + 1361) * 0.4,
                 }}
               >🍂</div>
             ))}
             {state.particles === "petals" && Array.from({ length: 15 }).map((_, i) => (
               <div key={i} className="absolute text-lg"
                 style={{
-                  left: `${Math.random() * 100}%`,
+                  left: `${seededVal(i + 1401) * 100}%`,
                   top: `-5%`,
-                  animation: `leafFall ${10 + Math.random() * 8}s linear infinite`,
-                  animationDelay: `${Math.random() * 10}s`,
-                  opacity: 0.3 + Math.random() * 0.4,
+                  animation: `leafFall ${10 + seededVal(i + 1421) * 8}s linear infinite`,
+                  animationDelay: `${seededVal(i + 1441) * 10}s`,
+                  opacity: 0.3 + seededVal(i + 1461) * 0.4,
                 }}
               >🌸</div>
             ))}
@@ -1509,18 +1517,26 @@ export function VideoPreview() {
           ))}
         </div>
 
-        {/* Floating Play Control */}
-        {state.videoTemplate !== "minshawi_player" && state.videoTemplate !== "dossary_player" && state.videoTemplate !== "youssef_player" && state.videoTemplate !== "brainrot_detox" && (
-          <div className="absolute inset-x-0 bottom-32 flex flex-col items-center z-40">
+        {/* Floating Play Control (Hidden on custom player templates including basit_player) */}
+        {state.videoTemplate !== "minshawi_player" &&
+          state.videoTemplate !== "dossary_player" &&
+          state.videoTemplate !== "basit_player" &&
+          state.videoTemplate !== "youssef_player" &&
+          state.videoTemplate !== "brainrot_detox" && (
+          <div className="absolute inset-x-0 bottom-5 flex flex-col items-center z-40">
             <button
+              type="button"
               onClick={togglePlay}
               disabled={surahLoading}
-              className={`w-20 h-20 rounded-[2.5rem] bg-primary border-4 border-black/40 flex items-center justify-center transition-all duration-500 shadow-2xl hover:scale-110 active:scale-95 group/play ${isPlaying ? 'bg-primary/90' : 'animate-[goldGlow_3s_infinite]'}`}
+              aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل المعاينة"}
+              className={`w-14 h-14 rounded-2xl bg-primary text-primary-foreground border-2 border-black/30 flex items-center justify-center transition-all duration-300 shadow-xl hover:scale-105 active:scale-95 ${
+                isPlaying ? "opacity-80 hover:opacity-100" : "opacity-100"
+              }`}
             >
               {isPlaying ? (
-                <Pause className="w-8 h-8 text-black fill-current" />
+                <Pause className="w-6 h-6 fill-current" />
               ) : (
-                <Play className="w-8 h-8 text-black fill-current ml-1" />
+                <Play className="w-6 h-6 fill-current ml-0.5" />
               )}
             </button>
           </div>

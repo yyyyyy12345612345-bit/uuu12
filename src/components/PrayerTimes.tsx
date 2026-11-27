@@ -677,10 +677,9 @@ export function PrayerTimes() {
 
   const currentAtmosphere = DAY_ATMOSPHERES[effectiveMoodId] || DAY_ATMOSPHERES.isha;
 
-  // When user toggles dark mode in navbar (theme === 'dark'), or when in a dark mood:
-  // If theme is dark, page MUST remain dark and never wash out to white!
+  // Always respect global Light/Dark toggle in "auto" mode so switching themes responds immediately!
   const isDark = moodSetting === "auto"
-    ? (theme === "dark" ? true : !currentAtmosphere.isLightDefault)
+    ? theme === "dark"
     : (moodSetting === "dark" ? true : moodSetting === "light" ? false : theme === "dark");
 
   const activeBackground = isDark ? currentAtmosphere.darkBg : currentAtmosphere.lightBg;

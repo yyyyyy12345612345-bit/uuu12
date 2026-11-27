@@ -2011,10 +2011,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   if (!isOpen) return null;
 
   return (
-    <div className={`fixed inset-0 z-[1000] flex items-center justify-center p-6 bg-black/90 backdrop-blur-2xl font-['Tajawal']`}>
+    <div className={`fixed inset-0 z-[1200] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-xl font-['Tajawal']`}>
       <canvas ref={canvasRef} style={{ position: 'fixed', left: '-10000px', top: 0 }} />
       
-      <div className="relative w-full max-w-lg bg-[#0c0d10] border border-white/10 rounded-[2rem] p-6 flex flex-col items-center shadow-[0_40px_120px_rgba(0,0,0,0.6)] max-h-[92vh] overflow-y-auto no-scrollbar force-dark">
+      <div className="relative w-full max-w-lg bg-[#0E1310] border border-accent/25 rounded-[2rem] p-6 flex flex-col items-center shadow-[0_36px_110px_rgba(0,0,0,0.75)] max-h-[92vh] overflow-y-auto no-scrollbar force-dark">
         {/* Pattern */}
         <div className="absolute inset-0 islamic-pattern opacity-[0.03] pointer-events-none" />
         
@@ -2332,10 +2332,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                         <select
                           value={selectedAccountId}
                           onChange={(e) => setSelectedAccountId(e.target.value)}
-                          className="w-full bg-white/[0.04] border border-white/[0.06] rounded-lg p-2 text-xs text-white outline-none text-right focus:border-[#fbbf24]/40"
+                          className="w-full bg-[#151c18] border border-white/15 rounded-lg p-2 text-xs text-white outline-none text-right focus:border-[#D4A253]"
                         >
                           {tiktokAccounts.map((acc) => (
-                            <option key={acc.id} value={acc.id}>
+                            <option key={acc.id} value={acc.id} className="bg-[#151c18] text-white">
                               @{acc.username} ({acc.displayName})
                             </option>
                           ))}
@@ -2355,10 +2355,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                         <select
                           value={ytChannelId}
                           onChange={(e) => setYtChannelId(e.target.value)}
-                          className="w-full bg-white/[0.04] border border-white/[0.06] rounded-lg p-2 text-xs text-white outline-none text-right focus:border-red-500/40"
+                          className="w-full bg-[#151c18] border border-white/15 rounded-lg p-2 text-xs text-white outline-none text-right focus:border-red-500/40"
                         >
                           {ytAccounts.map((acc: any) => (
-                            <option key={acc.id} value={acc.id}>
+                            <option key={acc.id} value={acc.id} className="bg-[#151c18] text-white">
                               {acc.channelTitle} {acc.channelHandle ? `(${acc.channelHandle})` : ""}
                             </option>
                           ))}

@@ -134,7 +134,7 @@ export function CommunityShowcase() {
                      className="group relative bg-card border border-border rounded-[3rem] overflow-hidden hover:border-primary/30 transition-all duration-500 hover:-translate-y-2 shadow-2xl animate-in fade-in"
                      style={{ animationDelay: `${i * 100}ms` }}
                    >
-                      <div className="aspect-[9/16] relative bg-zinc-900 overflow-hidden">
+                      <div className="force-dark aspect-[9/16] relative bg-zinc-900 overflow-hidden">
                          {/* Thumbnail Placeholder / Video Link */}
                          <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent z-10" />
                          <div className="absolute inset-0 flex items-center justify-center">
@@ -169,23 +169,23 @@ export function CommunityShowcase() {
        {/* Form Modal */}
        {showModal && (
           <div className="fixed inset-0 z-[10010] bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-             <div className="bg-zinc-950 border border-white/10 rounded-[2.5rem] p-6 md:p-8 w-full max-w-md shadow-2xl relative animate-in zoom-in-95 duration-200">
+             <div className="bg-card border border-border rounded-[2.5rem] p-6 md:p-8 w-full max-w-md shadow-2xl relative animate-in zoom-in-95 duration-200">
                 <button
                    onClick={() => setShowModal(false)}
-                   className="absolute top-4 left-4 p-2 bg-white/5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-all"
+                   className="absolute top-4 left-4 p-2 bg-secondary rounded-xl text-muted-foreground hover:text-foreground transition-all"
                 >
                    <X className="w-4 h-4" />
                 </button>
 
-                <h3 className="text-xl font-black text-white mb-2 flex items-center gap-2 justify-start">
-                   <Video className="w-5 h-5 text-primary animate-pulse" />
+                <h3 className="text-xl font-black text-foreground mb-2 flex items-center gap-2 justify-start">
+                   <Video className="w-5 h-5 text-primary" />
                    <span>مشاركة فيديو في المعرض</span>
                 </h3>
-                <p className="text-xs text-white/40 mb-6 font-bold">انشر روابط فيديوهاتك المصممة لنشر الخير وتزيين المعرض.</p>
+                <p className="text-xs text-muted-foreground mb-6 font-bold">انشر روابط فيديوهاتك المصممة لنشر الخير وتزيين المعرض.</p>
 
                 <form onSubmit={handleAddVideo} className="space-y-4 text-right">
                    <div className="space-y-1.5">
-                      <label className="text-[10px] font-black text-white/50 block">رابط الفيديو (رابط تحميل، تيك توك، يوتيوب، أو Vercel):</label>
+                      <label className="text-[10px] font-black text-muted-foreground block">رابط الفيديو (رابط تحميل، تيك توك، يوتيوب، أو Vercel):</label>
                       <input
                          type="url"
                          required

@@ -248,22 +248,22 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
         <div className="absolute inset-0 islamic-pattern opacity-[0.02] scale-110" />
       </div>
 
-      {/* Main Container - PREMIUM LIGHT THEME (ويت مود) */}
-      <div className="relative w-full max-w-4xl bg-white border border-zinc-200 rounded-[2.5rem] shadow-[0_30px_80px_rgba(0,0,0,0.15)] overflow-hidden flex flex-col">
+      {/* Main Container - Spiritual Sanctuary (Light & Dark Adaptive) */}
+      <div className="relative w-full max-w-4xl bg-card border border-border rounded-[2.25rem] shadow-2xl overflow-hidden flex flex-col">
         {/* Top gold bar */}
-        <div className="absolute top-0 left-10 right-10 h-[2px] bg-gradient-to-r from-transparent via-[#d4af37] to-transparent" />
+        <div className="absolute top-0 left-10 right-10 h-[2px] bg-gradient-to-r from-transparent via-accent to-transparent" />
 
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-zinc-100 z-10 bg-zinc-50/50">
+        <div className="flex items-center justify-between p-5 border-b border-border z-10 bg-secondary/50">
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black text-[#b8860b] uppercase tracking-[0.2em] bg-[#d4af37]/10 px-3 py-1 rounded-full">
+            <span className="text-[10px] font-black text-accent uppercase tracking-[0.2em] bg-accent/10 px-3 py-1 rounded-full border border-accent/25">
               دليل منصة يقين الشامل v22
             </span>
           </div>
 
           <button
             onClick={handleFinish}
-            className="w-9 h-9 rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200 transition-all active:scale-95 cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-all active:scale-95 cursor-pointer"
             title="إغلاق الدليل"
           >
             <X className="w-4 h-4" />
@@ -271,7 +271,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
         </div>
 
         {/* Slide Content Area */}
-        <div className="flex-1 p-5 md:p-8 overflow-y-auto no-scrollbar max-h-[65vh] min-h-[50vh] relative bg-white">
+        <div className="flex-1 p-5 md:p-8 overflow-y-auto no-scrollbar max-h-[65vh] min-h-[50vh] relative bg-card">
           <AnimatePresence initial={false} custom={direction} mode="wait">
             
             {/* Slide 1: Welcome & Concept */}
@@ -287,32 +287,31 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                 style={{ willChange: "transform, opacity" }}
                 className="flex flex-col items-center text-center gap-5 py-4"
               >
-                <div className="relative w-18 h-18 bg-gradient-to-br from-[#d4af37]/10 to-transparent p-4 rounded-2xl border border-[#d4af37]/25 shadow-md flex items-center justify-center">
-                  <BookOpen className="w-9 h-9 text-[#b8860b]" />
-                  <div className="absolute inset-0 rounded-2xl border border-zinc-200 animate-ping opacity-25" />
+                <div className="relative w-18 h-18 bg-primary/10 p-4 rounded-2xl border border-primary/25 shadow-sm flex items-center justify-center">
+                  <BookOpen className="w-9 h-9 text-primary" />
                 </div>
 
                 <div className="space-y-1">
-                  <h2 className="text-2xl md:text-3xl font-black text-zinc-950 leading-tight">مرحباً بك في يَقِين 📖</h2>
-                  <p className="text-[#b8860b] text-[10px] font-black uppercase tracking-[0.25em] font-mono">تطبيق المصحف الإلكتروني واستوديو المونتاج القرآني</p>
+                  <h2 className="text-2xl md:text-3xl font-black text-foreground leading-tight">مرحباً بك في يَقِين</h2>
+                  <p className="text-accent text-[10px] font-black uppercase tracking-[0.2em]">تطبيق المصحف الإلكتروني واستوديو المونتاج القرآني</p>
                 </div>
 
-                <p className="text-zinc-600 text-sm leading-loose max-w-xl font-bold">
+                <p className="text-muted-foreground text-sm leading-loose max-w-xl font-bold">
                   منصة إسلامية متكاملة لخدمة كتاب الله وتسهيل الطاعات. تصفح المصحف بالرسم العثماني الملون، أنشئ فيديوهات قرآنية لصفحاتك مجاناً وبأعلى جودة، تابع أذكارك وتسابيحك اليومية، واكسب النقاط لتنافس الأصدقاء في لوحة الشرف الإيمانية.
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 w-full max-w-2xl mt-4">
-                  <div className="p-4 bg-zinc-50 border border-zinc-100 rounded-2xl flex flex-col items-center text-center">
-                    <span className="text-base font-black text-[#b8860b]">٣ أوضاع للمصحف</span>
-                    <span className="text-[10px] text-zinc-400 mt-1 font-bold">قراءة وتفسير واستماع وتجويد ملون</span>
+                  <div className="p-4 bg-secondary/60 border border-border rounded-2xl flex flex-col items-center text-center">
+                    <span className="text-base font-black text-accent">٣ أوضاع للمصحف</span>
+                    <span className="text-[10px] text-muted-foreground mt-1 font-bold">قراءة وتفسير واستماع وتجويد ملون</span>
                   </div>
-                  <div className="p-4 bg-zinc-50 border border-zinc-100 rounded-2xl flex flex-col items-center text-center">
-                    <span className="text-base font-black text-sky-600">رندر سحابي مجاني</span>
-                    <span className="text-[10px] text-zinc-400 mt-1 font-bold">تصميم فيديوهات لصفحاتك بدون علامات</span>
+                  <div className="p-4 bg-secondary/60 border border-border rounded-2xl flex flex-col items-center text-center">
+                    <span className="text-base font-black text-primary">رندر سحابي مجاني</span>
+                    <span className="text-[10px] text-muted-foreground mt-1 font-bold">تصميم فيديوهات لصفحاتك بدون علامات</span>
                   </div>
-                  <div className="p-4 bg-zinc-50 border border-zinc-100 rounded-2xl flex flex-col items-center text-center">
-                    <span className="text-base font-black text-emerald-600">أذكار وتنبيهات ذكية</span>
-                    <span className="text-[10px] text-zinc-400 mt-1 font-bold">أذان تلقائي بدون نت وعدادات تدبر</span>
+                  <div className="p-4 bg-secondary/60 border border-border rounded-2xl flex flex-col items-center text-center">
+                    <span className="text-base font-black text-emerald-600 dark:text-emerald-400">أذكار وتنبيهات ذكية</span>
+                    <span className="text-[10px] text-muted-foreground mt-1 font-bold">أذان تلقائي بدون نت وعدادات تدبر</span>
                   </div>
                 </div>
               </motion.div>
@@ -331,7 +330,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                 className="flex flex-col md:flex-row gap-6 h-full text-right"
               >
                 {/* Vertical Tabs Sidebar - Grid style on mobile, Sidebar on desktop */}
-                <div className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-x-visible shrink-0 pb-2 md:pb-0 md:w-52 border-b md:border-b-0 md:border-l border-zinc-100 no-scrollbar">
+                <div className="flex md:flex-col gap-1.5 overflow-x-auto md:overflow-x-visible shrink-0 pb-2 md:pb-0 md:w-52 border-b md:border-b-0 md:border-l border-border no-scrollbar">
                   {(Object.keys(MANUAL_CONTENTS) as ManualTab[]).map((tabKey) => {
                     const item = MANUAL_CONTENTS[tabKey];
                     const isActive = activeManualTab === tabKey;
@@ -341,8 +340,8 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                         onClick={() => setActiveManualTab(tabKey)}
                         className={`flex items-center gap-2.5 p-3 rounded-xl transition-all font-black text-xs text-right whitespace-nowrap md:w-full select-none cursor-pointer ${
                           isActive 
-                            ? "text-white shadow-md shadow-black/5" 
-                            : "bg-zinc-50 border border-zinc-100 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100"
+                            ? "force-dark text-white shadow-md" 
+                            : "bg-secondary/60 border border-border text-muted-foreground hover:text-foreground hover:bg-secondary"
                         }`}
                         style={isActive ? { background: item.color } : {}}
                       >

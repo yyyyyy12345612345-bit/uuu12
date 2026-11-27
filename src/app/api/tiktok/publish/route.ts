@@ -177,9 +177,8 @@ export async function POST(request: Request) {
         const decodedToken = await adminAuth.verifyIdToken(adminToken);
         const emailLower = decodedToken.email?.toLowerCase() || "";
         if (
-          emailLower !== "youssefosama@gmail.com" &&
-          emailLower !== "youssef@yaqeen.app" &&
-          !emailLower.includes("youssef")
+          decodedToken.admin !== true &&
+          !(decodedToken.email_verified !== false && (emailLower === "youssefosama@gmail.com" || emailLower === "youssef@yaqeen.app"))
         ) {
           return NextResponse.json({ error: "Forbidden: Admin access only" }, { status: 403 });
         }

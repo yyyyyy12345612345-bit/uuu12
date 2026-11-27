@@ -24,18 +24,18 @@ export function Shamrely() {
   const prevPage = () => { setIsLoading(true); setCurrentPage((p) => Math.max(1, p - 1)); };
 
   return (
-    <div className="h-full flex flex-col bg-[#050505] relative overflow-hidden font-arabic">
-      <div className="flex-1 overflow-y-auto pt-28 pb-40 px-4 md:px-20">
-        <div className="max-w-5xl mx-auto space-y-12">
-            <h2 className="text-6xl md:text-8xl font-black text-white italic text-center">طبعة الشمرلي</h2>
-            <div className="grid grid-cols-1 gap-6">
+    <div className="h-full flex flex-col bg-background text-foreground relative overflow-hidden font-arabic">
+      <div className="flex-1 overflow-y-auto pt-20 pb-32 px-4 md:px-16">
+        <div className="max-w-5xl mx-auto space-y-10">
+            <h2 className="text-4xl md:text-6xl font-black text-foreground text-center">طبعة الشمرلي</h2>
+            <div className="grid grid-cols-1 gap-4">
                 {surahsData.map((surah) => (
-                <button key={surah.id} onClick={() => openSurah(surah)} className="flex items-center justify-between p-8 rounded-[3rem] bg-white/[0.04] border border-white/10 hover:bg-primary/10 transition-all shadow-xl">
-                    <div className="flex items-center gap-10">
-                        <div className="w-16 h-16 rounded-2xl bg-black flex items-center justify-center border border-primary/20 shadow-inner"><span className="text-xl font-bold text-primary">{surah.id}</span></div>
-                        <span className="text-4xl font-bold text-white tracking-widest">{surah.name}</span>
+                <button key={surah.id} onClick={() => openSurah(surah)} className="sanctuary-card flex items-center justify-between p-6 rounded-3xl transition-all">
+                    <div className="flex items-center gap-6">
+                        <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/25"><span className="text-lg font-bold text-primary">{surah.id}</span></div>
+                        <span className="text-2xl md:text-3xl font-bold text-foreground">{surah.name}</span>
                     </div>
-                    <ChevronLeft className="w-8 h-8 text-white/10" />
+                    <ChevronLeft className="w-6 h-6 text-muted-foreground" />
                 </button>
                 ))}
             </div>

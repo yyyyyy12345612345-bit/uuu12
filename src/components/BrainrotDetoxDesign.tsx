@@ -92,7 +92,7 @@ export function BrainrotDetoxDesign({
           <h2
             className="modern-detox-title text-white tracking-normal leading-tight select-none whitespace-nowrap"
             style={{
-              fontSize: "clamp(1.1rem, 3.6vw, 1.8rem)",
+              fontSize: "clamp(1rem, 5.5cqi, 1.75rem)",
               fontWeight: 800,
               textShadow: "0 2px 14px rgba(0,0,0,0.95)",
             }}
@@ -113,7 +113,7 @@ export function BrainrotDetoxDesign({
           <span
             className="modern-timer-numbers text-white select-none inline-block whitespace-nowrap"
             style={{
-              fontSize: "clamp(3.2rem, 12vw, 5.2rem)",
+              fontSize: "clamp(2.6rem, 18cqi, 4.8rem)",
               fontWeight: 900,
               textShadow: "0 4px 28px rgba(0,0,0,0.98), 0 2px 10px rgba(0,0,0,0.9)",
             }}

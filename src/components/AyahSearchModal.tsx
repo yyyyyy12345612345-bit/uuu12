@@ -78,7 +78,7 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/95 backdrop-blur-xl animate-in fade-in duration-300" onClick={onClose} />
       
@@ -112,7 +112,7 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
             />
             <button 
                 onClick={handleSearch}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary border border-primary/20 hover:bg-primary hover:text-black transition-all"
+                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary border border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all"
             >
                 {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
             </button>
@@ -150,7 +150,7 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
                                         updateState({ surahId: surahId.toString(), startAyah: parseInt(ayahId), endAyah: parseInt(ayahId) });
                                         onClose();
                                     }}
-                                    className="flex-1 py-3 bg-primary/10 border border-primary/20 rounded-xl text-xs font-bold text-primary hover:bg-primary hover:text-black transition-all"
+                                    className="flex-1 py-3 bg-primary/10 border border-primary/20 rounded-xl text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
                                 >
                                     اختيار هذه الآية
                                 </button>

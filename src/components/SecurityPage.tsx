@@ -5,7 +5,7 @@ import { ShieldCheck, Shield, Activity, Bell, Zap, Layers } from "lucide-react";
 
 export function SecurityPage() {
   return (
-    <div className="relative min-h-[calc(100vh-72px)] overflow-hidden bg-slate-950 text-white">
+    <div className="force-dark relative min-h-[calc(100vh-72px)] overflow-hidden bg-slate-950 text-white">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_20%),radial-gradient(circle_at_bottom_right,rgba(168,85,247,0.15),transparent_25%)] pointer-events-none" />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.03)_0%,transparent_65%)]" />
       <div className="absolute left-1/2 top-0 h-[420px] w-[420px] -translate-x-1/2 rounded-full bg-white/5 blur-3xl opacity-30 pointer-events-none" />

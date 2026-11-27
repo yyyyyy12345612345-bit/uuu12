@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const tab = searchParams.get("tab") || "total";
-    const limitCount = Math.min(parseInt(searchParams.get("limit") || "100", 10), 100);
+    const limitCount = Math.min(Math.max(1, parseInt(searchParams.get("limit") || "100", 10) || 100), 100);
 
     let orderByField = "totalPoints";
     if (tab === "quran") orderByField = "quranPoints";

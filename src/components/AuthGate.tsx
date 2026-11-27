@@ -531,18 +531,18 @@ export function AuthGate({ children }: AuthGateProps) {
 
   if (maintenance?.enabled && !isAdminRoute) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center p-6 z-[9999]" style={{ background: "linear-gradient(135deg,#f8fafc,#f1f5f9,#e2e8f0)" }}>
+      <div className="fixed inset-0 flex items-center justify-center p-6 z-[9999] bg-background text-foreground">
         <div className="max-w-sm w-full text-center space-y-4">
-          <div className="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center border border-blue-500/20" style={{ background: "rgba(59,130,246,0.08)" }}>
-            <Wrench className="w-10 h-10 text-blue-500" />
+          <div className="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center border border-primary/25 bg-primary/10">
+            <Wrench className="w-10 h-10 text-primary" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900">وضع الصيانة</h1>
-          <p className="text-blue-600 font-bold">{maintenance.reason || "نعمل على تحسين التطبيق"}</p>
-          {maintenance.message && <p className="text-slate-500 text-sm leading-relaxed">{maintenance.message}</p>}
-          {maintenance.duration && <p className="text-slate-400 text-xs">المدة المتوقعة: {maintenance.duration}</p>}
+          <h1 className="text-2xl font-black text-foreground">وضع الصيانة</h1>
+          <p className="text-primary font-bold">{maintenance.reason || "نعمل على تحسين التطبيق"}</p>
+          {maintenance.message && <p className="text-muted-foreground text-sm leading-relaxed">{maintenance.message}</p>}
+          {maintenance.duration && <p className="text-muted-foreground text-xs">المدة المتوقعة: {maintenance.duration}</p>}
           <button
             onClick={() => { setShowMaintenanceContact(true); setMaintenanceContactStep("options"); }}
-            className="inline-block mt-6 px-5 py-2.5 text-blue-600 rounded-xl border border-blue-200 bg-blue-50/50 text-xs font-bold hover:bg-blue-50 transition animate-bounce"
+            className="inline-block mt-6 px-5 py-2.5 text-primary rounded-xl border border-primary/30 bg-primary/10 text-xs font-bold hover:bg-primary/15 transition"
           >
             تواصل مع الأدمن
           </button>
@@ -551,7 +551,7 @@ export function AuthGate({ children }: AuthGateProps) {
         {/* Contact Admin Modal */}
         <AnimatePresence>
           {showMaintenanceContact && (
-            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+            <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
               {/* Backdrop click to close */}
               <div className="fixed inset-0" onClick={() => setShowMaintenanceContact(false)} />
 
@@ -559,24 +559,24 @@ export function AuthGate({ children }: AuthGateProps) {
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative w-full max-w-sm bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-[2rem] p-6 shadow-2xl font-arabic text-right z-10"
+                className="relative w-full max-w-sm bg-card backdrop-blur-xl border border-border rounded-[2rem] p-6 shadow-2xl font-arabic text-right z-10"
               >
                 {/* Header */}
                 <div className="flex justify-between items-center mb-6">
                   <button
                     onClick={() => setShowMaintenanceContact(false)}
-                    className="text-slate-400 hover:text-slate-600 transition-colors"
+                    className="text-muted-foreground hover:text-foreground transition-colors"
                   >
                     <X className="w-5 h-5" />
                   </button>
-                  <h3 className="text-lg font-bold text-slate-800">
+                  <h3 className="text-lg font-bold text-foreground">
                     {maintenanceContactStep === "options" ? "تواصل مع الأدمن" : "تقديم شكوى أو استفسار"}
                   </h3>
                 </div>
 
                 {maintenanceContactStep === "options" ? (
                   <div className="flex flex-col gap-3">
-                    <p className="text-slate-500 text-xs leading-relaxed text-center mb-2">
+                    <p className="text-muted-foreground text-xs leading-relaxed text-center mb-2">
                       يسعدنا تواصلك معنا لحل أي مشكلة أو سماع اقتراحاتك أثناء فترة الصيانة.
                     </p>
 
@@ -585,9 +585,9 @@ export function AuthGate({ children }: AuthGateProps) {
                       href="https://wa.me/201020451206"
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full py-3 px-4 bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-emerald-500/25 transition-all"
+                      className="w-full py-3 px-4 bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-emerald-500/20 transition-all"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
+                      <div className="force-dark w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center">
                         <MessageCircle className="w-4 h-4 text-white" />
                       </div>
                       <span>الواتساب (WhatsApp)</span>
@@ -598,9 +598,9 @@ export function AuthGate({ children }: AuthGateProps) {
                       href="https://www.instagram.com/youssef_osama04"
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full py-3 px-4 bg-pink-500/10 border border-pink-500/20 text-pink-600 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-pink-500/25 transition-all"
+                      className="w-full py-3 px-4 bg-pink-500/10 border border-pink-500/25 text-pink-700 dark:text-pink-400 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-pink-500/20 transition-all"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center">
+                      <div className="force-dark w-8 h-8 rounded-lg bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center">
                         <svg className="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
                           <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
@@ -613,10 +613,10 @@ export function AuthGate({ children }: AuthGateProps) {
                     {/* Support Complaint Button */}
                     <button
                       onClick={() => setMaintenanceContactStep("complaint")}
-                      className="w-full py-3 px-4 bg-blue-500/10 border border-blue-500/20 text-blue-600 rounded-xl font-bold text-sm flex items-center justify-between hover:bg-blue-500/25 transition-all"
+                      className="w-full py-3 px-4 bg-primary/10 border border-primary/25 text-primary rounded-xl font-bold text-sm flex items-center justify-between hover:bg-primary/20 transition-all"
                     >
-                      <div className="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center">
-                        <MessageSquare className="w-4 h-4 text-white" />
+                      <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+                        <MessageSquare className="w-4 h-4 text-primary-foreground" />
                       </div>
                       <span>تواصل مع الدعم (إرسال شكوى)</span>
                     </button>
@@ -624,30 +624,30 @@ export function AuthGate({ children }: AuthGateProps) {
                 ) : (
                   <form onSubmit={handleMaintenanceSubmit} className="space-y-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">الاسم الكامل</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1">الاسم الكامل</label>
                       <input
                         type="text"
                         value={maintenanceName}
                         onChange={(e) => setMaintenanceName(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs focus:outline-none focus:border-blue-500 transition-colors text-right"
+                        className="w-full px-3 py-2 bg-secondary border border-border rounded-xl text-foreground text-xs focus:outline-none focus:border-primary transition-colors text-right"
                         placeholder="الاسم (اختياري)"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">رقم الهاتف</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1">رقم الهاتف</label>
                       <input
                         type="tel"
                         value={maintenancePhone}
                         onChange={(e) => setMaintenancePhone(e.target.value)}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs focus:outline-none focus:border-blue-500 transition-colors text-left"
+                        className="w-full px-3 py-2 bg-secondary border border-border rounded-xl text-foreground text-xs focus:outline-none focus:border-primary transition-colors text-left"
                         placeholder="01xxxxxxxxx (اختياري)"
                         dir="ltr"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">تفاصيل الشكوى أو الرسالة *</label>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1">تفاصيل الشكوى أو الرسالة *</label>
                       <textarea
                         required
                         rows={4}

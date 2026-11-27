@@ -1208,7 +1208,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                                                  onClick={() => {
                                                     window.dispatchEvent(new CustomEvent("open_direct_chat", { detail: { userId: friend.uid } }));
                                                  }}
-                                                 className="px-3.5 py-1.5 bg-primary/20 hover:bg-primary text-primary hover:text-black rounded-xl transition-all text-xs font-black flex items-center gap-1.5 border border-primary/20"
+                                                 className="px-3.5 py-1.5 bg-primary/15 hover:bg-primary text-primary hover:text-primary-foreground rounded-xl transition-all text-xs font-black flex items-center gap-1.5 border border-primary/25"
                                               >
                                                  <MessageCircle className="w-3.5 h-3.5" />
                                                  <span>دردشة</span>

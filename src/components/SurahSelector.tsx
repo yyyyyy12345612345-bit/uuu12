@@ -294,20 +294,20 @@ export function SurahSelector() {
 
         {/* ⏱️ بطاقة توافق YouTube Shorts */}
         {!durationInfo.isOverThreeMinutes ? (
-          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between text-[10px] text-emerald-300 font-bold">
+          <div className="p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-600/30 dark:border-emerald-500/30 flex items-center justify-between text-[10px] text-emerald-800 dark:text-emerald-300 font-bold">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>✅ متوافق 100% مع YouTube Shorts (المدة أقل من 3 دقائق)</span>
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>متوافق 100% مع YouTube Shorts (المدة أقل من 3 دقائق)</span>
             </div>
-            <span className="text-[9px] font-mono opacity-80">{durationInfo.totalSeconds}/180ث</span>
+            <span className="text-[9px] font-mono opacity-85">{durationInfo.totalSeconds}/180ث</span>
           </div>
         ) : (
-          <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
-            <div className="flex items-start gap-2 text-[10px] text-amber-300 font-bold leading-relaxed">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-600/35 dark:border-amber-500/35 space-y-2">
+            <div className="flex items-start gap-2 text-[10px] text-amber-900 dark:text-amber-300 font-bold leading-relaxed">
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="flex flex-col gap-0.5">
-                <span>⚠️ المدة ({durationInfo.formattedArabic}) تتجاوز حد YouTube Shorts (3 دقائق = 180ث)!</span>
-                <span className="text-[8.5px] text-amber-400/80 font-normal">
+                <span>المدة ({durationInfo.formattedArabic}) تتجاوز حد YouTube Shorts (3 دقائق = 180ث)!</span>
+                <span className="text-[8.5px] text-amber-800/80 dark:text-amber-400/80 font-normal">
                   سينشر كفيديو عادي طويل على يوتيوب ولن يظهر في خلاصة الشورتس.
                 </span>
               </div>
@@ -317,10 +317,10 @@ export function SurahSelector() {
               <button
                 type="button"
                 onClick={handleAutoFitShorts}
-                className="w-full py-2 px-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 rounded-xl text-[10px] font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm cursor-pointer"
+                className="w-full py-2 px-3 bg-amber-600/15 hover:bg-amber-600/25 border border-amber-600/40 text-amber-900 dark:text-amber-200 rounded-xl text-[10px] font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-2xs cursor-pointer"
               >
                 <Scissors className="w-3.5 h-3.5" />
-                <span>✂️ ضبط تلقائي لـ Shorts (ضبط النهاية لآية {optimalEndAyah})</span>
+                <span>ضبط تلقائي لـ Shorts (ضبط النهاية لآية {optimalEndAyah})</span>
               </button>
             )}
           </div>

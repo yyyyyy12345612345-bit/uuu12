@@ -67,15 +67,67 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
   const { theme, toggleTheme } = useTheme();
   const { isFeatureLocked } = useUserPlan();
   const { backgrounds, videos } = useCustomBackgrounds();
-  // Check Admin Access for Exclusive Safe Reciters & Multi-Video Background Studio
+  // Check Admin Access strictly on verified admin emails (security fix: no displayName/substring match)
   const isAdmin = useMemo(() => {
     const email = auth?.currentUser?.email?.toLowerCase() || "";
-    return (
-      email === "youssefosama@gmail.com" ||
-      email === "youssef@yaqeen.app" ||
-      email.includes("youssef")
-    );
+    return email === "youssefosama@gmail.com" || email === "youssef@yaqeen.app";
   }, [auth?.currentUser]);
+
+  // Real Undo/Redo History Stack for Studio Edits
+  const historyRef = React.useRef<string[]>([]);
+  const futureRef = React.useRef<string[]>([]);
+  const isRestoringRef = React.useRef(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+
+  useEffect(() => {
+    if (isRestoringRef.current) {
+      isRestoringRef.current = false;
+      return;
+    }
+    const snap = JSON.stringify({
+      surahId: state.surahId, startAyah: state.startAyah, endAyah: state.endAyah,
+      reciterId: state.reciterId, backgroundUrl: state.backgroundUrl, backgroundFit: state.backgroundFit,
+      videoTemplate: state.videoTemplate, textColor: state.textColor, fontSize: state.fontSize,
+      fontFamily: state.fontFamily, filter: state.filter, overlay: state.overlay, animation: state.animation,
+      aspectRatio: state.aspectRatio, showVerseText: state.showVerseText,
+    });
+    const last = historyRef.current[historyRef.current.length - 1];
+    if (snap !== last) {
+      historyRef.current.push(snap);
+      if (historyRef.current.length > 30) historyRef.current.shift();
+      futureRef.current = [];
+      setCanUndo(historyRef.current.length > 1);
+      setCanRedo(false);
+    }
+  }, [
+    state.surahId, state.startAyah, state.endAyah, state.reciterId, state.backgroundUrl,
+    state.backgroundFit, state.videoTemplate, state.textColor, state.fontSize, state.fontFamily,
+    state.filter, state.overlay, state.animation, state.aspectRatio, state.showVerseText,
+  ]);
+
+  const handleUndo = () => {
+    if (historyRef.current.length <= 1) return;
+    const current = historyRef.current.pop()!;
+    futureRef.current.push(current);
+    const prev = historyRef.current[historyRef.current.length - 1];
+    if (prev) {
+      isRestoringRef.current = true;
+      updateState(JSON.parse(prev));
+    }
+    setCanUndo(historyRef.current.length > 1);
+    setCanRedo(futureRef.current.length > 0);
+  };
+
+  const handleRedo = () => {
+    if (futureRef.current.length === 0) return;
+    const next = futureRef.current.pop()!;
+    historyRef.current.push(next);
+    isRestoringRef.current = true;
+    updateState(JSON.parse(next));
+    setCanUndo(historyRef.current.length > 1);
+    setCanRedo(futureRef.current.length > 0);
+  };
 
   const [isPlaying, setIsPlaying] = useState(false);
 
@@ -190,7 +242,7 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
         .replace(/[ًٌٍَُِّْ]/g, "");
       return cleanName.includes(cleanSearch);
     });
-  }, [reciterSearch]);
+  }, [reciterSearch, isAdmin]);
 
   const [maxVerses, setMaxVerses] = useState(7);
   useEffect(() => {
@@ -343,122 +395,129 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
   ];
 
   return (
-    <div className="flex flex-col w-full h-full bg-[#08090c] text-foreground font-arabic overflow-hidden select-none">
+    <div className="flex flex-col w-full h-full bg-background text-foreground font-arabic overflow-hidden select-none transition-colors duration-300">
       <AyahSearchModal isOpen={isAyahSearchOpen} onClose={() => setIsAyahSearchOpen(false)} />
       
-      {/* ── TOP CONTROL BAR ── */}
-      <header className="h-16 shrink-0 bg-[#0c0d12] border-b border-white/5 flex items-center justify-between px-6 z-[100]">
+      {/* ── TOP STUDIO CONTROL BAR (Spiritual Sanctuary Workstation) ── */}
+      <header className="h-14 shrink-0 bg-card/95 backdrop-blur-xl border-b border-border flex items-center justify-between px-4 xl:px-6 z-[100] gap-3">
         
-        {/* Left Info / Auto Save */}
-        <div className="flex items-center gap-6">
+        {/* Right Info / Auto Save / Undo-Redo */}
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-black shadow-lg shadow-primary/20">
-              <span className="font-black text-sm">يقين</span>
+            <span className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
+              <span className="font-black text-xs">يقين</span>
             </span>
-            <div className="text-right">
-              <div className="flex items-center gap-1.5 cursor-pointer group">
-                <span className="text-xs font-bold text-white group-hover:text-primary transition-colors font-arabic">مشروع جديد</span>
-                <ChevronDown className="w-3.5 h-3.5 text-white/40 group-hover:text-white transition-colors" />
-              </div>
+            <div className="text-right hidden xl:block">
+              <span className="text-xs font-black text-foreground font-arabic block leading-tight">استوديو الفيديو</span>
+              <span className="text-[10px] font-bold text-muted-foreground flex items-center gap-1">
+                <Cloud className="w-3 h-3 text-primary" />
+                تم الحفظ تلقائياً
+              </span>
             </div>
           </div>
           
-          <div className="h-4 w-px bg-white/10" />
-          
-          <div className="flex items-center gap-2 text-white/40">
-            <Cloud className="w-4 h-4 text-primary" />
-            <span className="text-[10px] font-bold">تم الحفظ</span>
-          </div>
+          <div className="h-4 w-px bg-border" />
 
-          <div className="h-4 w-px bg-white/10" />
-
-          {/* Undo/Redo */}
-          <div className="flex items-center gap-3">
-            <button className="p-2 hover:bg-white/5 hover:text-white rounded-lg text-white/40 active:scale-95 transition-all">
+          {/* Wired Undo/Redo */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              title="تراجع"
+              className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all"
+            >
               <RotateCcw className="w-4 h-4" />
             </button>
-            <button className="p-2 hover:bg-white/5 hover:text-white rounded-lg text-white/40 active:scale-95 transition-all">
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              title="إعادة"
+              className="p-2 rounded-lg text-foreground/70 hover:text-foreground hover:bg-secondary disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all"
+            >
               <RotateCw className="w-4 h-4" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsAyahSearchOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-bold text-foreground transition-all active:scale-95"
+            title="البحث النصي داخل آيات القرآن الكريم"
+          >
+            <Search className="w-3.5 h-3.5 text-primary" />
+            <span className="hidden xl:inline">بحث بالآية</span>
+          </button>
         </div>
 
-        {/* Center Title or Indicator */}
-        <div className="hidden md:flex items-center gap-2.5">
-          <div className="flex items-center gap-2 bg-white/5 px-3.5 py-1.5 rounded-full border border-white/5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black text-white/80 tracking-widest">منصة التصميم الاحترافي</span>
-          </div>
-
-          <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/5 text-[10px]">
+        {/* Center Live Shorts Duration Pill */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 bg-secondary/80 px-3 py-1.5 rounded-full border border-border text-[11px]">
             <Clock className="w-3.5 h-3.5 text-primary" />
-            <span className="font-mono font-black text-white/95">{formatDurationClock(totalDurationSeconds)}</span>
-            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
+            <span className="font-mono font-black text-foreground">{formatDurationClock(totalDurationSeconds)}</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
               isOverThreeMinutes 
-                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' 
-                : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35' 
+                : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35'
             }`}>
-              {isOverThreeMinutes ? '⚠️ فيديو طويل (>3د)' : '⚡ Shorts (≤3د)'}
+              {isOverThreeMinutes ? 'فيديو طويل (>3د)' : 'Shorts (≤3د)'}
             </span>
           </div>
         </div>
 
-        {/* Right Tools / Action Buttons */}
-        <div className="flex items-center gap-4">
-          <button 
+        {/* Left Tools / Preview / Export / Theme */}
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
             onClick={() => window.dispatchEvent(new CustomEvent("toggle_preview_play"))}
-            className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/5 rounded-xl text-xs font-bold text-white transition-all active:scale-95"
+            className="flex items-center gap-2 px-3.5 py-2 bg-secondary hover:bg-secondary/80 border border-border rounded-xl text-xs font-bold text-foreground transition-all active:scale-95"
           >
             {isPlaying ? (
               <>
-                <Pause className="w-3.5 h-3.5 fill-current" />
-                <span>إيقاف مؤقت</span>
+                <Pause className="w-3.5 h-3.5 fill-current text-primary" />
+                <span>إيقاف</span>
               </>
             ) : (
               <>
-                <Play className="w-3.5 h-3.5 fill-current" />
+                <Play className="w-3.5 h-3.5 fill-current text-primary" />
                 <span>معاينة</span>
               </>
             )}
           </button>
           
-          <button 
+          <button
+            type="button"
             onClick={onOpenRender}
-            className="flex items-center gap-2 px-5 py-2 bg-primary hover:bg-primary/95 text-black rounded-xl text-xs font-black shadow-lg shadow-primary/10 hover:scale-[1.02] active:scale-95 transition-all"
+            className="flex items-center gap-2 px-4 py-2 bg-primary hover:brightness-110 text-primary-foreground rounded-xl text-xs font-black shadow-sm active:scale-95 transition-all"
           >
             <Download className="w-4 h-4" />
-            <span>تصدير</span>
+            <span>تصدير الفيديو</span>
           </button>
 
-          <div className="h-4 w-px bg-white/10" />
-
-          {/* Utility Icons */}
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={toggleTheme}
-              className="p-2 hover:bg-white/5 hover:text-white rounded-lg text-white/40 transition-colors"
-              title={theme === "dark" ? "الوضع المضيء" : "الوضع المظلم"}
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button className="p-2 hover:bg-white/5 hover:text-white rounded-lg text-white/40 transition-colors ml-1 border border-white/5 bg-white/5" title="مساحة العمل">
-              <Briefcase className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground transition-colors"
+            title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
+          >
+            {theme === "dark" ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
+          </button>
         </div>
       </header>
 
-      {/* ── MAIN WORKSPACE CONTAINER ── */}
+      {/* ── MAIN WORKSPACE CONTAINER (Scrollable Icon Rail + Responsive Sidebars) ── */}
       <div className="flex-1 flex w-full overflow-hidden relative">
 
-        {/* 1. LEFT ICON SIDEBAR (TABS) */}
-        <aside className="w-20 shrink-0 bg-[#0a0b0f] border-l border-white/5 flex flex-col items-center py-4 gap-3 z-40">
+        {/* 1. ICON RAIL SIDEBAR (Scrollable so bottom tabs NEVER clip on laptops!) */}
+        <aside className="w-[68px] shrink-0 bg-card/90 border-l border-border flex flex-col items-center py-3 gap-2 z-40 overflow-y-auto no-scrollbar">
           {leftTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeLeftTab === tab.id;
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => {
                   if (tab.id === "donation") {
                     onOpenSubscription();
@@ -466,32 +525,30 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
                     setActiveLeftTab(tab.id);
                   }
                 }}
-                className={`w-16 h-16 rounded-2xl flex flex-col items-center justify-center gap-1.5 transition-all ${
+                className={`w-14 h-14 shrink-0 rounded-2xl flex flex-col items-center justify-center gap-1 transition-all ${
                   isActive 
-                    ? "bg-primary text-primary-foreground shadow-md scale-[1.02]" 
-                    : "text-white/30 hover:text-white hover:bg-white/5"
+                    ? "bg-primary text-primary-foreground shadow-sm scale-[1.02]" 
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                 }`}
                 title={tab.label}
               >
-                <Icon className="w-6 h-6" />
-                <span className="text-[10px] font-black">{tab.label}</span>
+                <Icon className="w-5 h-5" />
+                <span className="text-[9px] font-black leading-none">{tab.label}</span>
               </button>
             );
           })}
         </aside>
 
         {/* 2. INNER ASSETS DRAWER PANEL */}
-        <div className="w-[300px] shrink-0 bg-[#0e0f14] border-l border-white/5 flex flex-col overflow-hidden relative z-30">
-          <div className="absolute inset-0 islamic-pattern opacity-[0.02] pointer-events-none" />
-          
-          <div className="flex-1 overflow-y-auto no-scrollbar p-5 relative z-10 flex flex-col gap-6">
+        <div className="w-[255px] xl:w-[290px] shrink-0 bg-card/85 border-l border-border flex flex-col overflow-hidden relative z-30">
+          <div className="flex-1 overflow-y-auto no-scrollbar p-4 relative z-10 flex flex-col gap-5">
             
             {/* Header of assets drawer */}
-            <div className="flex items-center justify-between pb-3 border-b border-white/5">
-              <h3 className="text-sm font-black text-white">
+            <div className="flex items-center justify-between pb-2.5 border-b border-border">
+              <h3 className="text-sm font-black text-foreground">
                 {leftTabs.find(t => t.id === activeLeftTab)?.label || "العناصر"}
               </h3>
-              <span className="text-[9px] text-primary font-bold tracking-widest uppercase">مكتبة يقين</span>
+              <span className="text-[10px] text-accent font-black">مكتبة يقين</span>
             </div>
 
             {/* TAB CONTENT: استوديو الإدمن الحصري (Admin Safe Reciters & Multi-Video Backgrounds) */}
@@ -1208,55 +1265,54 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
           </div>
         </div>
 
-        {/* 3. CENTER VIEWPORT AREA */}
-        <div className="flex-1 flex flex-col h-full bg-[#0a0b0f] overflow-hidden relative">
+        {/* 3. CENTER VIEWPORT STAGE (Spacious, Centered, Oud-Amber Rim Atmosphere) */}
+        <div className="flex-1 min-w-0 flex flex-col h-full bg-background/60 overflow-hidden relative">
           
           {/* Main Visual Preview Window wrapper */}
-          <div className="flex-1 flex flex-col items-center justify-center p-6 relative">
+          <div className="flex-1 flex flex-col items-center justify-center p-4 xl:p-6 relative min-h-0">
             
             {/* Aspect Ratio Display and Time */}
-            <div className="w-full max-w-[400px] flex items-center justify-between mb-3 text-[10px] text-white/40 font-bold px-2">
-              <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 bg-white/5 border border-white/10 rounded text-[9px]">FHD</span>
-                <span>{state.aspectRatio === "16:9" ? "1920 × 1080 (16:9)" : "1080 × 1920 (9:16)"}</span>
+            <div className="w-full max-w-[460px] flex items-center justify-between mb-2 text-[10px] text-muted-foreground font-bold px-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-1.5 py-0.5 bg-card border border-border rounded text-[9px] text-foreground">
+                  {state.aspectRatio === "16:9" ? "1920 × 1080" : "720 × 1280"}
+                </span>
                 <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
                   isOverThreeMinutes 
-                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' 
-                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35' 
+                    : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35'
                 }`}>
-                  ⏱️ {formatDurationClock(totalDurationSeconds)} • {isOverThreeMinutes ? 'فيديو طويل (>3د)' : 'Shorts (≤3د)'}
+                  {formatDurationClock(totalDurationSeconds)} · {isOverThreeMinutes ? 'فيديو طويل (>3د)' : 'Shorts (≤3د)'}
                 </span>
               </div>
-              <span>معاينة فورية للتعديل</span>
+              <span className="hidden xl:inline">معاينة حية</span>
             </div>
 
             {/* Video preview render container */}
-            <div className="w-full flex-1 flex items-center justify-center relative min-h-0 -translate-y-3">
+            <div className="w-full flex-1 flex items-center justify-center relative min-h-0">
               <VideoPreview />
             </div>
 
           </div>
-
-
-
         </div>
 
-        {/* 4. RIGHT PROPERTIES PANEL */}
-        <aside className="w-[320px] shrink-0 bg-[#0c0d12] border-r border-white/5 flex flex-col overflow-hidden relative z-40">
+        {/* 4. INSPECTOR PROPERTIES PANEL */}
+        <aside className="w-[265px] xl:w-[300px] shrink-0 bg-card/95 border-r border-border flex flex-col overflow-hidden relative z-40">
           
           {/* Tabs at the top */}
-          <div className="h-12 shrink-0 border-b border-white/5 flex bg-[#0e0f14] p-1 gap-1">
+          <div className="h-11 shrink-0 border-b border-border flex bg-secondary/60 p-1 gap-1">
             {[
               { id: "settings", label: "الإعدادات" },
               { id: "project", label: "المشروع" }
             ].map((tab) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveRightTab(tab.id)}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-black transition-all ${
+                className={`flex-1 py-1 rounded-lg text-xs font-black transition-all ${
                   activeRightTab === tab.id 
-                    ? "bg-white/5 text-primary border-b border-primary shadow-sm" 
-                    : "text-white/40 hover:text-white"
+                    ? "bg-card text-primary border border-border shadow-2xs" 
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {tab.label}
@@ -1264,8 +1320,8 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
             ))}
           </div>
 
-          {/* Properties content area with padding bottom to avoid navigation overlay */}
-          <div className="flex-1 overflow-y-auto no-scrollbar p-5 pb-32 flex flex-col gap-4">
+          {/* Properties content area */}
+          <div className="flex-1 overflow-y-auto no-scrollbar p-4 pb-16 flex flex-col gap-3.5">
             
             {activeRightTab === "settings" && (
               <div className="flex flex-col gap-3">
@@ -1721,28 +1777,31 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
               </div>
             )}
 
-            {/* Bottom Templates Showcase ("عرض الكل") */}
-            <div className="mt-6 pt-4 border-t border-white/5 space-y-3">
+            {/* Bottom Templates Showcase (Clean 2-Column Sanctuary Grid) */}
+            <div className="mt-4 pt-4 border-t border-border space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black text-white/40 uppercase">عرض القوالب السريعة</span>
-                <button 
+                <span className="text-[11px] font-black text-muted-foreground">القوالب السريعة</span>
+                <button
+                  type="button"
                   onClick={() => setActiveLeftTab("templates")}
-                  className="text-[9px] text-primary font-black uppercase hover:underline"
+                  className="text-[10px] text-primary font-black hover:underline"
                 >
                   عرض الكل
                 </button>
               </div>
               
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: "brainrot_detox", name: "علاج التعفن الدماغي", active: state.videoTemplate === "brainrot_detox", img: "https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=200&h=150&q=80" },
-                  { id: "minshawi_player", name: "تصميم زياد", active: state.videoTemplate === "minshawi_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782848606/%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_filgf2.jpg" },
-                  { id: "dossary_player", name: "تصميم 2", active: state.videoTemplate === "dossary_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782863138/Sheikh_Yasser_Al_Dosari_qm0gsf.jpg" },
+                  { id: "minshawi_player", name: "تصميم المنشاوي", active: state.videoTemplate === "minshawi_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782848606/%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_filgf2.jpg" },
+                  { id: "dossary_player", name: "تصميم الدوسري", active: state.videoTemplate === "dossary_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782863138/Sheikh_Yasser_Al_Dosari_qm0gsf.jpg" },
+                  { id: "basit_player", name: "تصميم عبد الباسط", active: state.videoTemplate === "basit_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782848606/%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_filgf2.jpg" },
                   { id: "youssef_player", name: "تصميم يوسف", active: state.videoTemplate === "youssef_player", img: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1783004228/Untitled_design_zawi7h.png" },
                   { id: "default", name: "كلاسيك", active: state.videoTemplate === "default" || !state.videoTemplate, img: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=200&h=150&q=80" }
                 ].map((temp) => (
                   <button
                     key={temp.id}
+                    type="button"
                     onClick={() => {
                       if (temp.id === "brainrot_detox") {
                         updateState({
@@ -1772,6 +1831,15 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
                           overlay: "none",
                           backgroundUrl: state.backgroundUrl || "",
                         });
+                      } else if (temp.id === "basit_player") {
+                        updateState({
+                          videoTemplate: "basit_player",
+                          textColor: "#ffffff",
+                          fontFamily: "Noto Naskh Arabic",
+                          filter: "none",
+                          overlay: "none",
+                          backgroundUrl: state.backgroundUrl || "",
+                        });
                       } else if (temp.id === "youssef_player") {
                         updateState({
                           videoTemplate: "youssef_player",
@@ -1788,20 +1856,19 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
                           backgroundUrl: state.backgroundUrl || "/mushaf-bg.jpg.png",
                         });
                       }
-
                     }}
-                    className={`group relative h-20 rounded-xl overflow-hidden border transition-all ${
+                    className={`force-dark group relative h-16 rounded-xl overflow-hidden border transition-all ${
                       temp.active 
-                        ? "border-primary shadow-lg shadow-primary/10" 
-                        : "border-white/5 hover:border-white/20"
+                        ? "border-accent ring-1 ring-accent/50 shadow-sm" 
+                        : "border-border hover:border-accent/50"
                     }`}
                   >
-                    <img src={temp.img} alt="" className="w-full h-full object-cover" />
+                    <img src={temp.img} alt={temp.name} className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-black/60 group-hover:bg-black/45 transition-colors" />
-                    <span className="absolute bottom-2 right-2 text-[9px] font-black text-white">{temp.name}</span>
+                    <span className="absolute bottom-1.5 right-2 left-2 text-[10px] font-black text-white text-right truncate">{temp.name}</span>
                     {temp.active && (
-                      <div className="absolute top-2 right-2 w-3.5 h-3.5 rounded-full bg-primary flex items-center justify-center text-black">
-                        <Check className="w-2.5 h-2.5 stroke-[4px]" />
+                      <div className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+                        <Check className="w-2.5 h-2.5 stroke-[3.5px]" />
                       </div>
                     )}
                   </button>
@@ -1811,19 +1878,19 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
 
             {/* Brainrot Detox Options in Timeline Editor */}
             {state.videoTemplate === "brainrot_detox" && (
-              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4 mt-3 space-y-3">
-                <div className="flex items-center justify-between pb-1 border-b border-emerald-500/20">
-                  <span className="text-[11px] font-black text-emerald-400 font-arabic">خيارات علاج التعفن الدماغي</span>
+              <div className="bg-primary/8 border border-primary/25 rounded-2xl p-3.5 mt-2 space-y-3">
+                <div className="flex items-center justify-between pb-1.5 border-b border-primary/20">
+                  <span className="text-[11px] font-black text-primary font-arabic">خيارات علاج التعفن الدماغي</span>
                 </div>
 
                 {/* 1. Toggle Title */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-white/90 font-arabic">إظهار كلمة (علاج التعفن الدماغي)</span>
+                    <span className="text-[11px] text-foreground font-arabic">إظهار كلمة (علاج التعفن الدماغي)</span>
                     <button
                       type="button"
                       onClick={() => updateState({ showDetoxTitle: state.showDetoxTitle === false ? true : false })}
-                      className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxTitle !== false ? 'bg-emerald-500 justify-end' : 'bg-white/20 justify-start'}`}
+                      className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxTitle !== false ? 'bg-primary justify-end' : 'bg-secondary border border-border justify-start'}`}
                     >
                       <div className="w-3.5 h-3.5 rounded-full bg-white shadow-sm" />
                     </button>
@@ -1833,42 +1900,42 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
                       type="text"
                       value={state.detoxTitleText || "علاج التعفن الدماغي"}
                       onChange={(e) => updateState({ detoxTitleText: e.target.value })}
-                      className="w-full bg-black/50 border border-white/10 rounded-lg px-2.5 py-1 text-[11px] text-white font-arabic outline-none focus:border-emerald-500"
+                      className="w-full bg-background border border-border rounded-lg px-2.5 py-1.5 text-[11px] text-foreground font-arabic outline-none focus:border-primary"
                     />
                   )}
                 </div>
 
                 {/* 2. Toggle Timer */}
-                <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                  <span className="text-[11px] text-white/90 font-arabic">إظهار العدّاد التنازلي بالثواني</span>
+                <div className="flex items-center justify-between pt-1.5 border-t border-border/60">
+                  <span className="text-[11px] text-foreground font-arabic">إظهار العدّاد التنازلي بالثواني</span>
                   <button
                     type="button"
                     onClick={() => updateState({ showDetoxTimer: state.showDetoxTimer === false ? true : false })}
-                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxTimer !== false ? 'bg-emerald-500 justify-end' : 'bg-white/20 justify-start'}`}
+                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxTimer !== false ? 'bg-primary justify-end' : 'bg-secondary border border-border justify-start'}`}
                   >
                     <div className="w-3.5 h-3.5 rounded-full bg-white shadow-sm" />
                   </button>
                 </div>
 
                 {/* 3. Toggle Progress Bar */}
-                <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                  <span className="text-[11px] text-white/90 font-arabic">إظهار شريط تقدم الوقت</span>
+                <div className="flex items-center justify-between pt-1.5 border-t border-border/60">
+                  <span className="text-[11px] text-foreground font-arabic">إظهار شريط تقدم الوقت</span>
                   <button
                     type="button"
                     onClick={() => updateState({ showDetoxProgressBar: state.showDetoxProgressBar === false ? true : false })}
-                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxProgressBar !== false ? 'bg-emerald-500 justify-end' : 'bg-white/20 justify-start'}`}
+                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showDetoxProgressBar !== false ? 'bg-primary justify-end' : 'bg-secondary border border-border justify-start'}`}
                   >
                     <div className="w-3.5 h-3.5 rounded-full bg-white shadow-sm" />
                   </button>
                 </div>
 
                 {/* 4. Toggle Verses */}
-                <div className="flex items-center justify-between pt-1 border-t border-white/5">
-                  <span className="text-[11px] text-white/90 font-arabic">إظهار نص الآيات القرآني بالأسفل</span>
+                <div className="flex items-center justify-between pt-1.5 border-t border-border/60">
+                  <span className="text-[11px] text-foreground font-arabic">إظهار نص الآيات القرآني بالأسفل</span>
                   <button
                     type="button"
                     onClick={() => updateState({ showVerseText: state.showVerseText ? false : true })}
-                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showVerseText ? 'bg-emerald-500 justify-end' : 'bg-white/20 justify-start'}`}
+                    className={`w-10 h-5 rounded-full transition-colors p-0.5 flex items-center ${state.showVerseText ? 'bg-primary justify-end' : 'bg-secondary border border-border justify-start'}`}
                   >
                     <div className="w-3.5 h-3.5 rounded-full bg-white shadow-sm" />
                   </button>
@@ -1876,34 +1943,39 @@ export function TimelineVideoEditor({ onOpenSubscription, onOpenRender }: Timeli
               </div>
             )}
 
-            {/* Export Details & Trigger Button */}
-            <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-4 mt-4 space-y-4">
-              <span className="text-[10px] font-black text-white/40 block border-b border-white/5 pb-1">معلومات التصدير</span>
+            {/* Live Export Details & Primary Export CTA */}
+            <div className="bg-secondary/60 border border-border rounded-2xl p-4 mt-3 space-y-3.5">
+              <span className="text-[11px] font-black text-muted-foreground block border-b border-border pb-1.5">معلومات التصدير الفعلية</span>
               
-              <div className="grid grid-cols-2 gap-y-2.5 text-[10px] text-white/60">
+              <div className="grid grid-cols-2 gap-y-2 text-[11px] text-muted-foreground">
                 <div className="flex justify-between pl-2">
                   <span>المدة:</span>
-                  <span className="font-bold text-white font-mono">02:35</span>
+                  <span className="font-bold text-foreground font-mono">{formatDurationClock(totalDurationSeconds)}</span>
                 </div>
-                <div className="flex justify-between pr-2 border-r border-white/5">
+                <div className="flex justify-between pr-2 border-r border-border">
                   <span>الدقة:</span>
-                  <span className="font-bold text-white font-mono">1080p FHD</span>
+                  <span className="font-bold text-foreground font-mono">
+                    {state.aspectRatio === "16:9" ? "1920×1080" : "720×1280"}
+                  </span>
                 </div>
                 <div className="flex justify-between pl-2">
                   <span>الإطارات:</span>
-                  <span className="font-bold text-white font-mono">30 FPS</span>
+                  <span className="font-bold text-foreground font-mono">30 FPS</span>
                 </div>
-                <div className="flex justify-between pr-2 border-r border-white/5">
-                  <span>الحجم المتوقع:</span>
-                  <span className="font-bold text-primary font-mono">~ 52 MB</span>
+                <div className="flex justify-between pr-2 border-r border-border">
+                  <span>الحجم التقريبي:</span>
+                  <span className="font-bold text-primary font-mono">
+                    ~ {Math.max(3, Math.round(totalDurationSeconds * 0.35))} MB
+                  </span>
                 </div>
               </div>
 
-              <button 
+              <button
+                type="button"
                 onClick={onOpenRender}
-                className="w-full py-4 bg-primary hover:bg-primary/95 text-black font-black text-xs rounded-xl shadow-lg shadow-primary/10 flex items-center justify-center gap-2 group transition-all duration-300"
+                className="w-full py-3.5 bg-primary hover:brightness-110 text-primary-foreground font-black text-xs rounded-xl shadow-sm flex items-center justify-center gap-2 transition-all active:scale-95"
               >
-                <Download className="w-4 h-4 group-hover:animate-bounce" />
+                <Download className="w-4 h-4" />
                 <span>بدء تصدير الفيديو</span>
               </button>
             </div>

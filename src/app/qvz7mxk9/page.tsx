@@ -3,8 +3,10 @@
 import React, { useState, useEffect } from "react";
 import nextDynamic from "next/dynamic";
 import { useEditor } from "@/store/useEditor";
-import { Settings, Download, X } from "lucide-react";
+import { Settings, Download, X, Sun, Moon, Monitor, Smartphone } from "lucide-react";
 import { YaqeenLogo } from "@/components/YaqeenLogo";
+import { useTheme } from "@/components/ThemeProvider";
+import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
 
 const ComponentLoader = () => (
   <div className="flex h-full w-full items-center justify-center p-8">
@@ -35,6 +37,7 @@ const SubscriptionModal = nextDynamic(
 
 export default function WideStudioFullPage() {
   const { state, updateState } = useEditor();
+  const { theme, toggleTheme } = useTheme();
   const [isRenderOpen, setIsRenderOpen] = useState(false);
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
   const [isMobileControlsOpen, setIsMobileControlsOpen] = useState(false);
@@ -47,35 +50,37 @@ export default function WideStudioFullPage() {
 
   if (!isClient) {
     return (
-      <div className="fixed inset-0 bg-[#0a0a0a] flex items-center justify-center">
-        <div className="w-10 h-10 border-2 border-red-500/20 border-t-red-500 rounded-full animate-spin" />
+      <div className="fixed inset-0 bg-background flex items-center justify-center">
+        <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 text-foreground flex flex-col w-full h-[100dvh] font-arabic overflow-hidden bg-background" dir="rtl">
+    <div className="fixed inset-0 text-foreground flex flex-col w-full h-[100dvh] font-arabic overflow-hidden bg-background transition-colors duration-300" dir="rtl">
+      <BakhoorAtmosphere subtle />
+
       {/* ── Studio Header Bar ── */}
-      <header className="h-16 shrink-0 bg-card/90 dark:bg-black/90 backdrop-blur-xl border-b border-border/70 px-4 md:px-8 flex items-center justify-between z-[100]">
+      <header className="h-16 shrink-0 bg-card/90 dark:bg-card/85 backdrop-blur-xl border-b border-border/80 px-4 md:px-8 flex items-center justify-between z-[100]">
         <div className="flex items-center gap-3">
           <YaqeenLogo size="md" variant="full" />
-          <div className="hidden sm:flex items-center gap-2 mr-2 px-3 py-1 rounded-full bg-red-600/10 border border-red-600/20 text-red-500 text-xs font-black">
+          <div className="hidden sm:flex items-center gap-2 mr-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-black">
             <span>استوديو يوتيوب وتيك توك</span>
-            <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
           </div>
         </div>
 
         {/* Aspect Ratio Switcher (طولي / عرضي) */}
-        <div className="flex items-center gap-1 bg-foreground/5 dark:bg-white/5 p-1 rounded-2xl border border-border/60">
+        <div className="flex items-center gap-1 bg-secondary p-1 rounded-2xl border border-border">
           <button
             onClick={() => updateState({ aspectRatio: "9:16" })}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
               state.aspectRatio !== "16:9"
-                ? "bg-[#fbbf24] text-black font-black shadow-sm"
-                : "text-foreground/60 hover:text-foreground"
+                ? "bg-accent text-accent-foreground font-black shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <span>📱</span>
+            <Smartphone className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">طولي (9:16)</span>
             <span className="sm:hidden">9:16</span>
           </button>
@@ -83,20 +88,27 @@ export default function WideStudioFullPage() {
             onClick={() => updateState({ aspectRatio: "16:9" })}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
               state.aspectRatio === "16:9"
-                ? "bg-red-600 text-white font-black shadow-sm shadow-red-600/30"
-                : "text-foreground/60 hover:text-foreground"
+                ? "bg-primary text-primary-foreground font-black shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            <span>🖥️</span>
+            <Monitor className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">عرضي (16:9)</span>
             <span className="sm:hidden">16:9</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={toggleTheme}
+            className="p-2.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground transition-all active:scale-95"
+            title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
+          >
+            {theme === "dark" ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
+          </button>
           <button
             onClick={() => setIsRenderOpen(true)}
-            className="flex items-center gap-2 px-5 py-2.5 bg-red-600 hover:bg-red-500 text-white rounded-xl font-black text-xs active:scale-95 transition-all shadow-lg shadow-red-600/30"
+            className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:brightness-110 text-primary-foreground rounded-xl font-black text-xs active:scale-95 transition-all shadow-sm"
           >
             <Download className="w-4 h-4" />
             <span>رندرة وتصدير الفيديو</span>
@@ -105,42 +117,42 @@ export default function WideStudioFullPage() {
       </header>
 
       {/* ── Main Studio Work Area ── */}
-      <main className="flex-1 flex flex-col overflow-hidden relative">
+      <main className="flex-1 flex flex-col overflow-hidden relative z-10">
         {/* Desktop View: 3-column Studio (Surah Selector + Preview + Controls) */}
-        <div className="hidden lg:grid grid-cols-[340px_1fr_380px] xl:grid-cols-[360px_1fr_400px] h-full w-full overflow-hidden">
+        <div className="hidden lg:grid grid-cols-[310px_1fr_340px] xl:grid-cols-[340px_1fr_380px] h-full w-full overflow-hidden">
           {/* Right Column: Surahs & Verses */}
-          <div className="border-l border-border bg-card/20 backdrop-blur-md overflow-y-auto no-scrollbar p-5">
+          <div className="border-l border-border bg-card/75 backdrop-blur-md overflow-y-auto no-scrollbar p-4">
             <SurahSelector />
           </div>
 
           {/* Middle Column: Interactive Video Preview (Spacious & Big) */}
-          <div className="flex flex-col items-center justify-center p-2 lg:p-4 bg-[#0c0d10] force-dark relative overflow-hidden h-full w-full">
+          <div className="flex flex-col items-center justify-center p-4 bg-background/70 relative overflow-hidden h-full w-full">
             <div className="w-full h-full flex flex-col items-center justify-center transition-all duration-300 gpu-layer">
-              <VideoPreview />
+              <VideoPreview hideAspectToggle />
             </div>
           </div>
 
           {/* Left Column: Backgrounds, Reciters & Styling */}
-          <div className="border-r border-border bg-card/20 backdrop-blur-md overflow-y-auto no-scrollbar p-5">
+          <div className="border-r border-border bg-card/75 backdrop-blur-md overflow-y-auto no-scrollbar p-4">
             <Controls onOpenSubscription={() => setIsSubscriptionOpen(true)} />
           </div>
         </div>
 
         {/* Mobile / Tablet View */}
-        <div className="lg:hidden flex flex-col h-full w-full bg-[#0c0d10] force-dark overflow-hidden">
+        <div className="lg:hidden flex flex-col h-full w-full bg-background overflow-hidden">
           {/* Mobile Header Controls */}
-          <div className="flex items-center justify-between px-6 pt-4 pb-2 shrink-0 relative z-50">
+          <div className="flex items-center justify-between px-4 py-3 shrink-0 border-b border-border bg-card/80 relative z-50">
             <button
               onClick={() => setIsMobileControlsOpen(true)}
-              className="flex items-center gap-2.5 px-5 py-3 bg-black/40 backdrop-blur-xl border border-white/10 rounded-2xl active:scale-95 transition-all text-xs font-black text-primary"
+              className="flex items-center gap-2 px-4 py-2.5 bg-secondary border border-border rounded-xl active:scale-95 transition-all text-xs font-black text-foreground"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4 text-primary" />
               <span>إعدادات التصميم والقارئ</span>
             </button>
 
             <button
               onClick={() => setIsRenderOpen(true)}
-              className="flex items-center gap-2 px-5 py-3 bg-red-600 text-white rounded-2xl font-black text-xs active:scale-95 transition-all shadow-md"
+              className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-black text-xs active:scale-95 transition-all shadow-sm"
             >
               <Download className="w-4 h-4" />
               <span>تصدير ونشر</span>
@@ -148,9 +160,9 @@ export default function WideStudioFullPage() {
           </div>
 
           {/* Mobile Preview Area */}
-          <div className="flex-1 flex items-center justify-center p-2 relative z-10 min-h-0">
-            <div className="scale-[0.72] md:scale-[0.85] h-full flex items-center justify-center transition-all duration-300 gpu-layer">
-              <VideoPreview />
+          <div className="flex-1 flex items-center justify-center p-3 relative z-10 min-h-0 overflow-hidden">
+            <div className="w-full h-full flex items-center justify-center gpu-layer">
+              <VideoPreview hideAspectToggle />
             </div>
           </div>
         </div>
@@ -158,23 +170,23 @@ export default function WideStudioFullPage() {
 
       {/* Mobile Controls Drawer */}
       {isMobileControlsOpen && (
-        <div className="fixed inset-0 z-[300] lg:hidden">
+        <div className="fixed inset-0 z-[1100] lg:hidden">
           <div
-            className="absolute inset-0 bg-black/90 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setIsMobileControlsOpen(false)}
           />
           <div className="absolute inset-0 bg-background flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-card shrink-0">
               <button
                 onClick={() => setIsMobileControlsOpen(false)}
-                className="p-2.5 bg-foreground/5 rounded-full"
+                className="p-2 bg-secondary rounded-xl text-foreground"
               >
-                <X className="w-5 h-5 text-foreground/50" />
+                <X className="w-5 h-5" />
               </button>
-              <h2 className="text-base font-black font-arabic">إعدادات الفيديو</h2>
-              <div className="w-10" />
+              <h2 className="text-base font-black font-arabic text-foreground">إعدادات الفيديو</h2>
+              <div className="w-9" />
             </div>
-            <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 pt-2">
+            <div className="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-6 pt-3">
               <SurahSelector />
               <div className="h-4" />
               <Controls onOpenSubscription={() => setIsSubscriptionOpen(true)} />

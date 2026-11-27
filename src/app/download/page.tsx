@@ -7,10 +7,12 @@ import {
   ArrowRight, BookOpen, Volume2, Compass, Bell,
   Sun, Moon, Share2, HelpCircle
 } from "lucide-react";
+import { useTheme } from "@/components/ThemeProvider";
 
 export default function DownloadPage() {
   const [activeTab, setActiveTab] = useState<"android" | "ios" | "pc">("android");
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const isDarkMode = theme === "dark";
   const [detectedOS, setDetectedOS] = useState<string>("جاري الفحص...");
 
   useEffect(() => {
@@ -30,28 +32,10 @@ export default function DownloadPage() {
       setDetectedOS("كمبيوتر / سطح المكتب");
       setActiveTab("pc");
     }
-
-    // Default to White Mode, but check saved preference if any
-    const saved = localStorage.getItem("yaqeen_dl_theme");
-    if (saved === "dark") {
-      setIsDarkMode(true);
-    } else {
-      setIsDarkMode(false);
-    }
   }, []);
 
-  const toggleTheme = () => {
-    const next = !isDarkMode;
-    setIsDarkMode(next);
-    localStorage.setItem("yaqeen_dl_theme", next ? "dark" : "light");
-  };
-
   return (
-    <div className={`min-h-screen font-arabic transition-colors duration-300 ${
-      isDarkMode 
-        ? "bg-[#090b10] text-slate-100" 
-        : "bg-[#f8fafc] text-slate-800"
-    }`}>
+    <div className="min-h-screen font-arabic transition-colors duration-300 bg-background text-foreground">
 
       {/* Ambient background glow */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">

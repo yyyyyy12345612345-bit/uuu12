@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { isVerifiedAdminToken } from "@/lib/adminAuth";
 
 export async function GET(request: Request) {
   try {
@@ -19,12 +20,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: `Invalid session token: ${e.message}` }, { status: 401 });
     }
 
-    const emailLower = decodedToken.email?.toLowerCase() || "";
-    if (
-      emailLower !== "youssefosama@gmail.com" &&
-      emailLower !== "youssef@yaqeen.app" &&
-      !emailLower.includes("youssef")
-    ) {
+    if (!isVerifiedAdminToken(decodedToken)) {
       return NextResponse.json({ error: "Forbidden: Admin access only" }, { status: 403 });
     }
 

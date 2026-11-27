@@ -121,7 +121,10 @@ export const metadata: Metadata = {
 
 
 export const viewport: Viewport = {
-  themeColor: "#050505",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F8F6F1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A0D0B" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -154,6 +157,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Synchronous Anti-FOUC Theme Boot Script (runs before first paint) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('app-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}var r=document.documentElement;if(t==='dark'){r.classList.add('dark');r.classList.remove('light');}else{r.classList.remove('dark');r.classList.add('light');}r.dataset.theme=t;r.style.colorScheme=t;}catch(e){}})();`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link href="https://fonts.googleapis.com/css2?family=Badeen+Display&family=Oi&display=swap" rel="stylesheet" />

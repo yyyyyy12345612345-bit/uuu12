@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 import * as fs from "fs";
 import * as path from "path";
+import { verifyAdminRequest } from "@/lib/adminAuth";
 
 export async function POST(req: Request) {
   try {
+    // 🔒 Require verified Admin Firebase ID Token
+    const authCheck = await verifyAdminRequest(req);
+    if (!authCheck.ok) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
+    }
+
     const body = await req.json();
     const { name, mp3quranServer, everyAyahFolder, customId } = body;
 

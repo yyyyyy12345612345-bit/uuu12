@@ -103,7 +103,7 @@ export function VerseDetailsModal({ verseKey, onClose, surahName }: VerseDetails
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-xl transition-all font-bold text-xs md:text-sm border ${
                 activeTab === tab.id 
-                  ? 'bg-primary border-primary text-black shadow-md shadow-primary/20' 
+                  ? 'bg-primary border-primary text-primary-foreground shadow-md shadow-primary/20' 
                   : 'bg-card border-border text-foreground/50 hover:bg-foreground/5 hover:text-foreground'
               }`}
             >

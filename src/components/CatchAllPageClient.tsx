@@ -9,6 +9,7 @@ import { useInstantPathname, getViewFromPathname, navigateInstantly } from "@/li
 import { Settings, X, Download, Menu, User, Sun, Moon } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { YaqeenLogo } from "@/components/YaqeenLogo";
+import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
 import { db, auth } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 
@@ -73,8 +74,8 @@ class CatchAllErrorBoundary extends React.Component<{ children: React.ReactNode 
             <div className="w-16 h-16 mx-auto bg-red-500/10 rounded-full flex items-center justify-center border border-red-500/20 mb-6">
               <span className="text-3xl">⚠️</span>
             </div>
-            <h1 className="text-2xl font-black text-white mb-3">خطأ في التحميل</h1>
-            <p className="text-white/50 font-bold text-sm mb-6">
+            <h1 className="text-2xl font-black text-foreground mb-3">خطأ في التحميل</h1>
+            <p className="text-muted-foreground font-bold text-sm mb-6">
               {this.state.error?.message || "حدث خطأ أثناء تحميل الصفحة"}
             </p>
             <button
@@ -206,11 +207,13 @@ function CatchAllContent() {
   if (!isClient || !state.isHydrated) return <LoadingShell />;
 
   return (
-    <div className={`fixed inset-0 text-foreground flex flex-col w-full h-[100dvh] font-arabic overflow-hidden bg-background`}>
-      
+    <div className="fixed inset-0 text-foreground flex flex-col w-full h-[100dvh] font-arabic overflow-hidden bg-background transition-colors duration-300">
+      {/* 🕊️ Spiritual Bakhoor & Oud Sanctuary Atmosphere */}
+      <BakhoorAtmosphere subtle={activeView === "video" || activeView === "mushaf-full" || activeView === "mushaf-tafseer"} />
+
       {/* ── Global Theme Background Images for specific views ── */}
       {(activeView === 'daily' || activeView === 'feed' || activeView === 'rank') && (
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-25 dark:opacity-35">
           {/* Light Mode Background Image */}
           <div 
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-500 opacity-100 dark:opacity-0"
@@ -221,12 +224,12 @@ function CatchAllContent() {
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-500 opacity-0 dark:opacity-100"
             style={{ backgroundImage: "url('https://res.cloudinary.com/dwxrjggkj/image/upload/v1782144599/dark.jpg_jeabil.png')" }}
           />
-          <div className="absolute inset-0 bg-black/[0.01] dark:bg-black/25 transition-colors duration-300" />
+          <div className="absolute inset-0 bg-background/60 dark:bg-background/65 transition-colors duration-300" />
         </div>
       )}
 
       {activeView === 'library' && (
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-25 dark:opacity-35">
           {/* Light Mode Background Image */}
           <div 
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-500 opacity-100 dark:opacity-0"
@@ -237,8 +240,7 @@ function CatchAllContent() {
             className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-500 opacity-0 dark:opacity-100"
             style={{ backgroundImage: "url('https://res.cloudinary.com/dwxrjggkj/image/upload/v1782144746/4_usgepb.png')" }}
           />
-          <div className="absolute inset-0 bg-black/[0.01] dark:bg-black/25 transition-colors duration-300" />
-          <div className="absolute inset-0 islamic-pattern opacity-[0.01] dark:opacity-[0.02] scale-110" />
+          <div className="absolute inset-0 bg-background/60 dark:bg-background/65 transition-colors duration-300" />
         </div>
       )}
 
@@ -355,30 +357,39 @@ function CatchAllContent() {
                 />
              </div>
 
-             {/* Mobile View: Classic Layout */}
-             <div className="lg:hidden flex flex-col h-full w-full bg-[#0c0d10] force-dark overflow-hidden">
-                {/* Mobile Header Controls */}
-                <div className="flex items-center justify-between px-6 pt-6 pb-4 shrink-0 relative z-50">
+             {/* Mobile View: Spiritual Sanctuary Layout (Supports BOTH Light & Dark Modes) */}
+             <div className="lg:hidden flex flex-col h-full w-full bg-background overflow-hidden">
+                {/* Mobile Studio Toolbar */}
+                <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2.5 shrink-0 border-b border-border/70 bg-card/85 backdrop-blur-md relative z-50">
                    <button 
                       onClick={() => setIsMobileControlsOpen(true)}
-                      className="flex items-center gap-3 px-6 py-3.5 bg-black/40 backdrop-blur-xl border border-white/10 rounded-[1.5rem] active:scale-95 transition-all group"
+                      className="flex items-center gap-2 px-4 py-2.5 bg-secondary hover:bg-secondary/80 border border-border rounded-xl active:scale-95 transition-all group"
                    >
-                      <Settings className="w-5 h-5 text-primary group-hover:rotate-90 transition-transform duration-500" />
-                      <span className="text-[10px] font-black font-arabic text-primary uppercase tracking-widest">إعدادات التصميم</span>
+                      <Settings className="w-4 h-4 text-primary group-hover:rotate-90 transition-transform duration-500" />
+                      <span className="text-xs font-black font-arabic text-foreground">إعدادات التصميم</span>
                    </button>
                    
-                   <button 
-                      onClick={() => setIsRenderOpen(true)}
-                      className="flex items-center gap-3 px-6 py-3.5 bg-primary text-primary-foreground rounded-[1.5rem] font-black text-[10px] active:scale-95 transition-all shadow-md uppercase tracking-widest"
-                   >
-                      <Download className="w-5 h-5" />
-                      <span className="font-arabic">تصدير الفيديو</span>
-                   </button>
+                   <div className="flex items-center gap-2">
+                     <button
+                       onClick={toggleTheme}
+                       className="p-2.5 rounded-xl bg-secondary border border-border text-foreground active:scale-95 transition-all"
+                       title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
+                     >
+                       {theme === "dark" ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
+                     </button>
+                     <button 
+                        onClick={() => setIsRenderOpen(true)}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-black text-xs active:scale-95 transition-all shadow-sm"
+                     >
+                        <Download className="w-4 h-4" />
+                        <span className="font-arabic">تصدير الفيديو</span>
+                     </button>
+                   </div>
                 </div>
                 
-                {/* Main Preview Area */}
-                <div className="flex-1 flex items-center justify-center p-2 relative z-10 min-h-0 -translate-y-3">
-                   <div className="scale-[0.72] md:scale-[0.82] h-full flex items-center justify-center transition-all duration-300 gpu-layer">
+                {/* Main Preview Area — Clean Responsive Fit */}
+                <div className="flex-1 flex items-center justify-center p-3 relative z-10 min-h-0 overflow-hidden">
+                   <div className="w-full h-full flex items-center justify-center gpu-layer">
                      <VideoPreview />
                    </div>
                 </div>
@@ -390,17 +401,22 @@ function CatchAllContent() {
       <Navigation />
 
       {isMobileControlsOpen && (
-        <div className="fixed inset-0 z-[300] lg:hidden">
-            <div className="absolute inset-0 bg-black/90 backdrop-blur-sm" onClick={() => setIsMobileControlsOpen(false)} />
+        <div className="fixed inset-0 z-[1100] lg:hidden">
+            <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setIsMobileControlsOpen(false)} />
             <div className="absolute inset-0 bg-background flex flex-col overflow-hidden">
                 {/* Full-page header */}
-                <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
-                    <button onClick={() => setIsMobileControlsOpen(false)} className="p-2.5 bg-foreground/5 rounded-full"><X className="w-5 h-5 text-foreground/50" /></button>
-                    <h2 className="text-base font-black font-arabic">إعدادات الفيديو</h2>
-                    <div className="w-10" />
+                <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-card shrink-0">
+                    <button onClick={() => setIsMobileControlsOpen(false)} className="p-2 bg-secondary hover:bg-secondary/80 rounded-xl text-foreground"><X className="w-5 h-5" /></button>
+                    <h2 className="text-base font-black font-arabic text-foreground">إعدادات الفيديو</h2>
+                    <button
+                      onClick={() => { setIsMobileControlsOpen(false); setIsRenderOpen(true); }}
+                      className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-black font-arabic"
+                    >
+                      تصدير
+                    </button>
                 </div>
                 {/* Scrollable content — full height */}
-                <div className="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 pt-2">
+                <div className="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-8 pt-3">
                     <SurahSelector />
                     <div className="h-4" />
                     <Controls onOpenSubscription={() => setIsSubscriptionOpen(true)} />
@@ -482,11 +498,9 @@ function CatchAllContent() {
         <DirectChatModal partnerId={chatPartnerId} onClose={() => setChatPartnerId(null)} />
       )}
       
-      {/* Global AI ChatBot */}
-      {activeView !== 'chat' && <ChatBot />}
-
-      {/* Floating Complaints/Feedback Button */}
-      <FeedbackButton />
+      {/* Global AI ChatBot & Feedback (Hidden on Video Studio to prevent overlapping studio panels) */}
+      {activeView !== 'chat' && activeView !== 'video' && <ChatBot />}
+      {activeView !== 'video' && <FeedbackButton />}
     </div>
   );
 }

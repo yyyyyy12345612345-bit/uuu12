@@ -1,14 +1,25 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { getAdminApp } from "@/lib/firebaseAdmin";
 import admin from "firebase-admin";
 
 const EXPECTED_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID ? Number(process.env.TELEGRAM_CHANNEL_ID) : -1004363174660; // معرف قناة أو جروب مخزن فيديوهات يقين
-const ALLOWED_CATEGORIES = ["مساجد", "بحار", "جبال", "غابات", "الثلج", "غروب", "سماء", "طبيعة"];
+const TG_FILE_ID_RE = /^[A-Za-z0-9_-]{10,250}$/;
 
 export async function POST(request: Request) {
   try {
+    // 🔒 Verify Telegram Webhook Secret Token when configured
+    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const provided = request.headers.get("x-telegram-bot-api-secret-token") || "";
+      const a = Buffer.from(provided);
+      const b = Buffer.from(webhookSecret);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return NextResponse.json({ error: "Unauthorized webhook" }, { status: 401 });
+      }
+    }
+
     const body = await request.json();
-    console.log("[Telegram Webhook] Received update:", JSON.stringify(body));
 
     // استخراج منشور القناة أو الجروب (سواء جديد أو معدل)
     const post = body.channel_post || body.edited_channel_post || body.message || body.edited_message;
@@ -19,14 +30,14 @@ export async function POST(request: Request) {
     // التحقق من أن المنشور قادم من القناة أو الجروب المحدد فقط لحماية البيانات
     const chatId = post.chat?.id;
     if (EXPECTED_CHANNEL_ID && chatId !== EXPECTED_CHANNEL_ID) {
-      console.warn(`[Telegram Webhook] Ignored post from chat ID: ${chatId} (Expected: ${EXPECTED_CHANNEL_ID})`);
+      console.warn(`[Telegram Webhook] Ignored post from chat ID: ${chatId}`);
       return NextResponse.json({ success: true, message: "Ignored unauthorized chat" });
     }
 
     // التحقق من وجود فيديو في المنشور (سواء فيديو عادي أو ملف فيديو document)
     const video = post.video || (post.document && post.document.mime_type?.startsWith("video/") ? post.document : null);
-    if (!video || !video.file_id) {
-      return NextResponse.json({ success: true, message: "Post does not contain a video" });
+    if (!video || !video.file_id || !TG_FILE_ID_RE.test(String(video.file_id))) {
+      return NextResponse.json({ success: true, message: "Post does not contain a valid video" });
     }
 
     const fileId = video.file_id;

@@ -9,8 +9,10 @@ service cloud.firestore {
     function isAdmin() {
       return request.auth != null && (
         request.auth.token.admin == true || 
-        request.auth.token.email == "youssefosama@gmail.com" ||
-        request.auth.token.email == "youssef@yaqeen.app"
+        (request.auth.token.email_verified == true && (
+          request.auth.token.email == "youssefosama@gmail.com" ||
+          request.auth.token.email == "youssef@yaqeen.app"
+        ))
       );
     }
     
@@ -31,8 +33,12 @@ service cloud.firestore {
     // Users and their subcollections (Private data: emails, phones, passwords)
     match /users/{userId} {
       allow read: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId);
-      allow update, delete: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && !request.resource.data.keys().hasAny(['isBanned', 'role']);
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isBanned', 'role'])
+      );
+      allow delete: if isAdmin();
       
       // Subcollections inside users (completed_quests, completed_surahs, etc.)
       match /{subCollection}/{document=**} {
@@ -90,17 +96,17 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // Support Tickets
+    // Support Tickets (create only for users; update/delete strictly admin!)
     match /support_tickets/{document=**} {
       allow read: if isAdmin();
-      allow write: if isAuthenticated();
+      allow create: if isAuthenticated();
       allow update, delete: if isAdmin();
     }
 
-    // Subscription Requests
+    // Subscription Requests (create only for users; approval/update/delete strictly admin!)
     match /subscription_requests/{document=**} {
-      allow read: if isAdmin();
-      allow write: if isAuthenticated();
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
@@ -134,9 +140,9 @@ service cloud.firestore {
       }
     }
 
-    // Friend Requests
+    // Friend Requests (scoped strictly to sender/receiver)
     match /friend_requests/{requestId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId || isAdmin());
       allow create: if isAuthenticated() && request.auth.uid == request.resource.data.senderId
                     && (
                       !('blockedUsers' in get(/databases/$(database)/documents/users/$(request.resource.data.receiverId)).data)
@@ -146,9 +152,9 @@ service cloud.firestore {
       allow delete: if isAuthenticated() && (request.auth.uid == resource.data.senderId || request.auth.uid == resource.data.receiverId);
     }
 
-    // Friendships
+    // Friendships (scoped strictly to participating users)
     match /friendships/{friendshipId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (request.auth.uid in resource.data.users || isAdmin());
       allow create: if isAuthenticated() && request.auth.uid in request.resource.data.users;
       allow delete: if isAuthenticated() && request.auth.uid in resource.data.users;
     }

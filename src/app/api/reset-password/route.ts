@@ -35,11 +35,11 @@ export async function POST(request: Request) {
     const adminAuth = getAdminAuth();
     await adminAuth.updateUser(uid, { password: newPassword });
 
-    // Update the Firestore users collection (encP field)
+    // Update user's lastActive timestamp only (NEVER store plaintext/Base64 password in Firestore!)
     const db = admin.firestore();
     const userRef = db.collection("users").doc(uid);
     await userRef.update({
-      encP: btoa(newPassword),
+      encP: admin.firestore.FieldValue.delete(),
       lastActive: new Date().toISOString()
     });
 

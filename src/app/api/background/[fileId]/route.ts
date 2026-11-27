@@ -24,6 +24,11 @@ export async function GET(
     const returnJson = searchParams.get("json") === "true";
     const cleanFileId = fileId.replace(/\.mp4$/, "");
 
+    // 🔒 Validate Telegram fileId strictly before hitting Telegram API
+    if (!/^[A-Za-z0-9_-]{10,250}$/.test(cleanFileId)) {
+      return NextResponse.json({ error: "Invalid fileId format" }, { status: 400 });
+    }
+
     const token = process.env.TELEGRAM_BOT_TOKEN;
     if (!token) {
       console.error("[Telegram API] TELEGRAM_BOT_TOKEN is not defined in env variables.");
@@ -39,13 +44,12 @@ export async function GET(
       directDownloadUrl = cached.url;
     } else {
       // طلب مسار الملف من تليجرام
-      const getFileUrl = `https://api.telegram.org/bot${token}/getFile?file_id=${cleanFileId}`;
+      const getFileUrl = `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(cleanFileId)}`;
       const fileRes = await fetch(getFileUrl, { next: { revalidate: 0 } });
       
       if (!fileRes.ok) {
-        const errText = await fileRes.text();
-        console.error(`[Telegram API] getFile failed: status ${fileRes.status}`, errText);
-        return NextResponse.json({ error: "Failed to get file from Telegram", telegramError: errText }, { status: fileRes.status });
+        console.error(`[Telegram API] getFile failed: status ${fileRes.status}`);
+        return NextResponse.json({ error: "Failed to get file from Telegram" }, { status: fileRes.status });
       }
 
       const fileData = await fileRes.json();

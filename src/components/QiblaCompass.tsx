@@ -140,8 +140,8 @@ export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoadin
     setLastAligned(isAligned);
   }, [isAligned, lastAligned]);
 
-  const CARD_BG = "bg-[#0c0f19]/80 backdrop-blur-xl border border-white/[0.06] rounded-[2rem]";
-  const LABEL = "text-[10px] font-black text-[#d4af37] uppercase tracking-widest";
+  const CARD_BG = "bg-card/90 backdrop-blur-xl border border-border rounded-[2rem]";
+  const LABEL = "text-[10px] font-black text-accent uppercase tracking-widest";
 
   return (
     <div className="w-full flex flex-col items-center gap-8 animate-premium-in">
