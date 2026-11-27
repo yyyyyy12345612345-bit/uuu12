@@ -1991,7 +1991,7 @@ export function AdminPanel() {
         <aside className={`fixed lg:sticky top-0 right-0 h-full z-50 w-64 shrink-0 border-l border-border bg-card overflow-y-auto no-scrollbar transition-transform duration-300 flex flex-col ${sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
           <div className="p-5 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img src="/logo/logo.png" className="w-9 h-9 rounded-xl border border-accent/35" alt="" />
+              <img src="/logo/yaqeen-official.png" className="w-9 h-9 rounded-xl border border-accent/35 object-cover" alt="" />
               <div>
                 <p className="text-sm font-black text-foreground">التحكم</p>
                 <p className="text-[9px] text-accent font-bold uppercase tracking-widest">Admin Sanctuary</p>
@@ -2073,7 +2073,7 @@ export function AdminPanel() {
                 <MenuIcon className="w-5 h-5" />
               </button>
               <div className="flex items-center gap-2">
-                <img src="/logo/logo.png" className="w-7 h-7 rounded-lg border border-accent/35" alt="" />
+                <img src="/logo/yaqeen-official.png" className="w-7 h-7 rounded-lg border border-accent/35 object-cover" alt="" />
                 <span className="text-sm font-black text-foreground">التحكم</span>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">

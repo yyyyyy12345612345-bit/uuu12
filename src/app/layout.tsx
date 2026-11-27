@@ -72,7 +72,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/logo/logo.png",
+        url: "/logo/yaqeen-official.png",
         width: 512,
         height: 512,
         alt: "شعار يقين القران",
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "يقين القران | Yaqeen AlQuran - القرآن الكريم",
     description: "رفيقك اليومي للقرآن والعبادة",
-    images: ["/logo/logo.png"],
+    images: ["/logo/yaqeen-official.png"],
   },
   manifest: "/manifest.json",
   appleWebApp: {
@@ -93,12 +93,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/logo/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/logo/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=26", sizes: "any" },
+      { url: "/logo/yaqeen-official.png", sizes: "512x512", type: "image/png" },
+      { url: "/logo/icon-192.png?v=26", sizes: "192x192", type: "image/png" },
     ],
-    shortcut: "/favicon.ico",
-    apple: "/logo/icon-192.png",
+    shortcut: "/favicon.ico?v=26",
+    apple: "/logo/yaqeen-official.png",
   },
   verification: {
     google: "your-google-verification-code",

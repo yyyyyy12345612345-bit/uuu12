@@ -774,7 +774,7 @@ export function AuthGate({ children }: AuthGateProps) {
                     >
                       <div className="absolute -inset-4 rounded-3xl sanctuary-canopy-glow opacity-80" />
                       <div className="relative w-16 h-16 rounded-2xl p-3 border border-accent/35 bg-primary/10 shadow-sm">
-                        <img src="/logo/logo.png" alt="Logo" className="w-full h-full object-contain" />
+                        <img src="/logo/yaqeen-official.png" alt="Logo" className="w-full h-full object-cover" />
                       </div>
                     </motion.div>
                   </div>

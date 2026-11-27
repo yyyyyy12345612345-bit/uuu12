@@ -1294,7 +1294,7 @@ export function SocialFeed() {
           </div>
           <div className="w-9 h-9 rounded-xl border border-accent/35 p-1 bg-card flex items-center justify-center shrink-0 shadow-sm">
             <img
-              src="/logo/logo.png?v=25"
+              src="/logo/yaqeen-official.png"
               alt="Yaqeen Logo"
               className="w-full h-full object-contain rounded-lg"
             />

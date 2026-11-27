@@ -52,7 +52,7 @@ export function YaqeenLogo({
         className={`inline-flex items-center justify-center overflow-hidden border border-accent/45 shadow-sm shrink-0 bg-[#2B2421] ${config.img} ${className}`}
       >
         <img
-          src="/logo/logo.png"
+          src="/logo/yaqeen-official.png"
           alt="شعار يقين القرآن"
           className="w-full h-full object-cover"
         />
@@ -68,7 +68,7 @@ export function YaqeenLogo({
           className={`overflow-hidden border border-accent/45 shadow-xs shrink-0 bg-[#2B2421] ring-1 ring-primary/15 ${config.img}`}
         >
           <img
-            src="/logo/logo.png"
+            src="/logo/yaqeen-official.png"
             alt="يقين القرآن"
             className="w-full h-full object-cover"
           />
