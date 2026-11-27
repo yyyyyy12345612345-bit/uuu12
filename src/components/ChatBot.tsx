@@ -1,53 +1,12 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { X, Send, Loader2 } from "lucide-react";
+import { X, Send, Loader2, MessageCircleMore } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { auth, db } from "../lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 import { motion } from "framer-motion";
-
-function SanctuaryAssistantEmblem({ className = "w-7 h-7" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 40 40"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Subtle geometric Mihrab dome halo */}
-      <path
-        d="M20 5.5C14.5 9.2 10.5 13.8 10.5 19.6V25.5C10.5 27.9853 12.5147 30 15 30H22.2L27.2 33.8C27.85 34.3 28.8 33.84 28.8 33.02V29.85C29.25 28.95 29.5 27.9 29.5 26.75V19.6C29.5 13.8 25.5 9.2 20 5.5Z"
-        fill="url(#yaqeenChatBg)"
-        stroke="#E8C37D"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      {/* Open Quran / Knowledge pages inside the speech mihrab */}
-      <path
-        d="M14.5 19.2C16.2 18.4 18.4 18.6 20 19.8C21.6 18.6 23.8 18.4 25.5 19.2V25.2C23.8 24.4 21.6 24.6 20 25.8C18.4 24.6 16.2 24.4 14.5 25.2V19.2Z"
-        stroke="#F8F4EC"
-        strokeWidth="1.65"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M20 19.8V25.8" stroke="#E8C37D" strokeWidth="1.4" strokeLinecap="round" />
-      {/* Subtle crescent finial above the book */}
-      <path
-        d="M21.9 12.6C21.45 13.65 20.4 14.35 19.2 14.25C17.85 14.12 16.85 12.95 16.98 11.6C17.07 10.65 17.68 9.86 18.52 9.52C18.18 10.42 18.48 11.48 19.28 12.05C20.06 12.6 21.1 12.62 21.9 12.6Z"
-        fill="#E8C37D"
-      />
-      <defs>
-        <linearGradient id="yaqeenChatBg" x1="11" y1="6" x2="29" y2="33" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#21B07C" stopOpacity="0.28" />
-          <stop offset="1" stopColor="#08362B" stopOpacity="0.65" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
 
 interface Message {
   id: string;
@@ -505,19 +464,8 @@ export function ChatBot() {
           title="اسحبني لأي مكان أو انقر للتحدث مع رفيق يقين المعرفي"
           style={{ touchAction: "none", userSelect: "none" }}
         >
-          <div className="relative w-14 h-14 md:w-[60px] md:h-[60px] rounded-full select-none pointer-events-none flex items-center justify-center">
-            {/* Soft Sanctuary Bakhoor & Oud breathing aura */}
-            <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-primary/40 via-accent/30 to-primary/25 blur-md opacity-80 group-hover:opacity-100 transition-opacity duration-300" />
-            {/* Main circular emerald & oud-gold orb */}
-            <div className="relative w-full h-full rounded-full bg-gradient-to-br from-[#0F6E59] via-[#0B5041] to-[#062C23] border-[1.5px] border-accent/75 shadow-[0_14px_30px_-8px_rgba(13,92,75,0.55)] flex items-center justify-center overflow-hidden transition-all duration-300 group-hover:border-accent">
-              {/* Top specular highlight */}
-              <div className="absolute inset-x-2 top-0.5 h-5 rounded-full bg-gradient-to-b from-white/25 to-transparent pointer-events-none" />
-              {/* Inner gold hairline ring */}
-              <div className="absolute inset-1 rounded-full border border-accent/25 pointer-events-none" />
-              <SanctuaryAssistantEmblem className="relative z-10 w-8 h-8 md:w-9 md:h-9 drop-shadow-sm" />
-            </div>
-            {/* Live status indicator */}
-            <span className="absolute top-0.5 right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-background shadow-sm" />
+          <div className="relative w-12 h-12 md:w-14 md:h-14 rounded-full bg-primary text-primary-foreground border border-accent/45 shadow-[0_10px_28px_-6px_rgba(13,92,75,0.5)] flex items-center justify-center select-none pointer-events-none transition-all duration-300 group-hover:shadow-[0_14px_32px_-6px_rgba(13,92,75,0.65)] group-hover:border-accent/80">
+            <MessageCircleMore className="w-6 h-6 md:w-[26px] md:h-[26px]" strokeWidth={1.9} />
           </div>
         </motion.button>
       )}
@@ -558,8 +506,8 @@ export function ChatBot() {
         {/* Header */}
         <div className="sanctuary-header-bar flex items-center justify-between px-4 py-3.5 shrink-0 select-none">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#0F6E59] via-[#0B5041] to-[#062C23] border border-accent/65 flex items-center justify-center shadow-sm overflow-hidden shrink-0">
-              <SanctuaryAssistantEmblem className="w-7 h-7" />
+            <div className="w-10 h-10 rounded-full bg-primary text-primary-foreground border border-accent/45 flex items-center justify-center shadow-sm shrink-0">
+              <MessageCircleMore className="w-5 h-5" strokeWidth={1.9} />
             </div>
             <div className="min-w-0">
               <h3 className="font-black text-foreground text-sm truncate">
