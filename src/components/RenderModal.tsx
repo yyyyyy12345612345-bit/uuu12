@@ -35,13 +35,14 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
 
-  // Admin check
+  // Admin check (exact allowlist)
   const isAdmin = React.useMemo(() => {
     const email = auth?.currentUser?.email?.toLowerCase() || "";
     return (
       email === "youssefosama@gmail.com" ||
       email === "youssef@yaqeen.app" ||
-      email.includes("youssef")
+      email === "admin@yaqeen.app" ||
+      email === "yaqeenalquran@gmail.com"
     );
   }, [auth?.currentUser]);
 
@@ -507,13 +508,13 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         else if (plan === "premium" || plan === "vip") cooldownMinutes = cooldownPremium;
 
         const totalPoints = data.totalPoints || 0;
-        const username = data.username || "";
-        const email = data.email || user.email || "";
-        const displayName = data.displayName || user.displayName || "";
-        const isBypassedUser = 
-          username.toLowerCase() === "youssef" || 
-          email.toLowerCase().includes("youssef") ||
-          displayName.toLowerCase() === "youssef";
+        const email = (user.email || data.email || "").toLowerCase();
+        const isBypassedUser =
+          email === "youssefosama@gmail.com" ||
+          email === "youssef@yaqeen.app" ||
+          email === "admin@yaqeen.app" ||
+          email === "yaqeenalquran@gmail.com" ||
+          data.role === "admin";
 
         if (isBypassedUser || totalPoints >= 10000) {
           setIsLimitReached(false);

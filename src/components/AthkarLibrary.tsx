@@ -109,13 +109,15 @@ export function AthkarLibrary() {
                 <span>العودة للمكتبة</span>
             </button>
 
-            <div className="relative bg-[#0c0d10] border border-primary/30 rounded-[3rem] p-10 text-white shadow-2xl overflow-hidden">
-                <div className="absolute inset-0 islamic-pattern opacity-10" />
+            <div className="sanctuary-card relative rounded-[2.25rem] p-8 md:p-10 shadow-xl overflow-hidden">
+                <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
+                <div className="sanctuary-canopy-glow" />
+                <div className="absolute inset-0 islamic-pattern opacity-[0.04] pointer-events-none" />
                 <div className="relative z-10 flex flex-col items-center text-center">
-                    <h3 className="text-4xl font-black mb-4 drop-shadow-lg">{selectedCategory.TITLE}</h3>
-                    <div className="flex items-center gap-2 text-primary font-black uppercase tracking-widest text-xs">
-                        <span>حصن المسلم الشريف</span>
-                    </div>
+                    <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-accent/10 border border-accent/25 text-accent font-black text-[11px] mb-3">
+                        حصن المسلم الشريف
+                    </span>
+                    <h3 className="text-3xl md:text-4xl font-black text-foreground">{selectedCategory.TITLE}</h3>
                 </div>
             </div>
         </div>
@@ -123,36 +125,37 @@ export function AthkarLibrary() {
         {loading ? (
             <div className="flex justify-center py-20"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
         ) : (
-            <div className="space-y-6">
+            <div className="space-y-5">
                 {athkar.map((t, idx) => (
                     <div 
                       key={idx} 
                       data-thikr-id={`${selectedCategory.ID}-${idx}`}
-                      className="bg-card border border-border rounded-[3rem] p-8 md:p-12 shadow-xl hover:shadow-2xl transition-all relative group overflow-hidden"
+                      className="sanctuary-card rounded-[2rem] p-7 md:p-10 transition-all relative group overflow-hidden"
                     >
-                        <div className="absolute top-0 left-0 p-8 opacity-[0.03] group-hover:opacity-[0.05] transition-opacity">
-                            <BookOpen className="w-40 h-40" />
+                        <div className="sanctuary-gold-hairline absolute top-0 inset-x-0 opacity-60" />
+                        <div className="absolute top-0 left-0 p-8 opacity-[0.03] group-hover:opacity-[0.06] transition-opacity pointer-events-none">
+                            <BookOpen className="w-36 h-36 text-primary" />
                         </div>
-                        <div className="flex items-center justify-between mb-8 relative z-10">
-                            <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em] bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20">الذكر {idx + 1}</span>
+                        <div className="flex items-center justify-between mb-7 relative z-10">
+                            <span className="text-[11px] font-black text-primary bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20">الذكر {idx + 1}</span>
                             <div className="flex gap-2">
-                                <button className="p-3 rounded-2xl bg-foreground/5 text-foreground/40 hover:text-primary transition-all"><Copy className="w-5 h-5" /></button>
-                                <button className="p-3 rounded-2xl bg-foreground/5 text-foreground/40 hover:text-primary transition-all"><Share2 className="w-5 h-5" /></button>
+                                <button onClick={() => navigator.clipboard?.writeText(t.ARABIC_TEXT)} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="نسخ الذكر"><Copy className="w-4 h-4" /></button>
+                                <button onClick={() => navigator.share?.({ title: selectedCategory.TITLE, text: t.ARABIC_TEXT }).catch(() => {})} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="مشاركة"><Share2 className="w-4 h-4" /></button>
                             </div>
                         </div>
-                        <p className="text-3xl md:text-5xl font-black leading-[1.8] md:leading-[2] text-foreground text-center mb-10 relative z-10 font-arabic">
+                        <p className="text-2xl md:text-4xl font-black leading-[1.9] md:leading-[2.1] text-foreground text-center mb-8 relative z-10 font-arabic">
                             {t.ARABIC_TEXT}
                         </p>
-                        <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-border/50 relative z-10">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-5 pt-7 border-t border-border/60 relative z-10">
                              <div className="flex items-center gap-4">
-                                <div className="w-20 h-20 rounded-[1.5rem] bg-[#0c0d10] flex flex-col items-center justify-center text-white border-2 border-primary shadow-xl">
-                                    <span className="text-[8px] font-black uppercase opacity-60">تكرار</span>
-                                    <span className="text-3xl font-black">{t.REPEAT || "١"}</span>
+                                <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/25 flex flex-col items-center justify-center text-primary shadow-sm">
+                                    <span className="text-[9px] font-black uppercase text-accent">تكرار</span>
+                                    <span className="text-2xl font-black font-mono">{t.REPEAT || "١"}</span>
                                 </div>
-                                {t.TRANSLATED_TEXT && <p className="text-sm text-foreground/40 italic font-bold max-w-xs">{t.TRANSLATED_TEXT}</p>}
+                                {t.TRANSLATED_TEXT && <p className="text-xs md:text-sm text-muted-foreground font-medium max-w-sm leading-relaxed">{t.TRANSLATED_TEXT}</p>}
                              </div>
-                             <button className="flex items-center gap-3 px-8 py-4 bg-primary text-primary-foreground rounded-2xl font-black hover:scale-105 active:scale-95 transition-all shadow-lg">
-                                <Bookmark className="w-5 h-5" />
+                             <button className="sanctuary-btn-primary flex items-center gap-2.5 px-7 py-3.5 rounded-2xl font-black text-sm">
+                                <Bookmark className="w-4 h-4" />
                                 <span>تم القراءة</span>
                              </button>
                         </div>
@@ -165,20 +168,23 @@ export function AthkarLibrary() {
   }
 
   return (
-    <div className="space-y-12 animate-in fade-in duration-1000 font-arabic pb-40">
+    <div className="space-y-10 animate-in fade-in duration-700 font-arabic pb-40">
       {/* Search Header */}
-      <div className="flex flex-col items-center gap-8 text-center max-w-2xl mx-auto">
-          <div className="space-y-4">
-              <h2 className="text-5xl font-black text-foreground">المكتبة الشاملة</h2>
-              <p className="text-foreground/40 font-bold text-lg leading-relaxed">ابحث في كنوز الأذكار والأدعية اليومية من صحيح السنة النبوية</p>
+      <div className="flex flex-col items-center gap-6 text-center max-w-2xl mx-auto">
+          <div className="space-y-2.5">
+              <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-accent/10 border border-accent/25 text-accent text-[11px] font-black">
+                حصن المسلم · صحيح السنة النبوية
+              </span>
+              <h2 className="text-3xl md:text-4xl font-black text-foreground">مكتبة الأذكار الشاملة</h2>
+              <p className="text-muted-foreground font-medium text-sm md:text-base leading-relaxed">ابحث في كنوز الأذكار والأدعية اليومية لراحة القلب وطمأنينة الروح</p>
           </div>
           <div className="relative w-full group">
-              <Search className="absolute right-6 top-1/2 -translate-y-1/2 text-foreground/20 group-focus-within:text-primary transition-colors" />
+              <Search className="w-5 h-5 absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" />
               <input 
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="ابحث عن موضوع أو ذكر..."
-                className="w-full bg-card border border-border rounded-[2rem] py-6 pr-16 pl-8 text-xl text-foreground outline-none focus:border-primary/40 focus:shadow-2xl transition-all font-black shadow-lg"
+                className="sanctuary-input w-full rounded-2xl py-4.5 pr-14 pl-6 text-base md:text-lg font-bold"
               />
           </div>
       </div>
@@ -187,23 +193,23 @@ export function AthkarLibrary() {
         <div className="flex justify-center py-20"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredCategories.slice(0, 100).map((c, idx) => (
+          {filteredCategories.slice(0, 100).map((c) => (
             <button 
               key={c.ID}
               onClick={() => { setSelectedCategory(c); fetchAthkar(c.ID); }}
-              className="flex items-center justify-between p-8 rounded-[2.5rem] bg-card border border-border hover:border-primary/40 hover:bg-primary/[0.03] transition-all group text-right shadow-sm active:scale-[0.98]"
+              className="sanctuary-card flex items-center justify-between p-5 md:p-6 rounded-2xl hover:border-primary/40 transition-all group text-right active:scale-[0.985]"
             >
-              <div className="flex items-center gap-6">
-                 <div className="w-16 h-16 rounded-[1.5rem] bg-foreground/5 flex items-center justify-center group-hover:bg-primary transition-all border border-border group-hover:border-primary/20">
-                    <BookOpen className="w-7 h-7 text-foreground/20 group-hover:text-primary-foreground transition-all" />
+              <div className="flex items-center gap-4">
+                 <div className="w-13 h-13 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center group-hover:bg-primary transition-all shrink-0">
+                    <BookOpen className="w-6 h-6 text-primary group-hover:text-primary-foreground transition-all" />
                  </div>
                  <div className="text-right">
-                    <h3 className="text-xl font-black text-foreground group-hover:text-primary transition-colors mb-1">{c.TITLE}</h3>
-                    <p className="text-xs text-foreground/30 font-bold uppercase tracking-widest">{CATEGORY_DESCRIPTIONS[c.ID] || "حصن المسلم الشريف"}</p>
+                    <h3 className="text-base md:text-lg font-black text-foreground group-hover:text-primary transition-colors mb-0.5">{c.TITLE}</h3>
+                    <p className="text-xs text-muted-foreground font-medium">{CATEGORY_DESCRIPTIONS[c.ID] || "حصن المسلم الشريف"}</p>
                  </div>
               </div>
-              <div className="w-10 h-10 rounded-full bg-foreground/5 flex items-center justify-center group-hover:bg-primary/10 transition-all">
-                <ChevronRight className="w-6 h-6 text-foreground/10 group-hover:text-primary transition-all" />
+              <div className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center group-hover:bg-primary/15 transition-all shrink-0">
+                <ChevronLeft className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-all" />
               </div>
             </button>
           ))}

@@ -6,7 +6,8 @@ import {
   Play, Pause, SkipBack, SkipForward, Search,
   Headphones, Repeat, Shuffle,
   Disc, X, Heart, Volume2, VolumeX,
-  Clock, ChevronDown, ListMusic, Share2, Download, Crown, Timer, Gauge
+  Clock, ChevronDown, ListMusic, Share2, Download, Crown, Timer, Gauge,
+  BookOpen, Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { setupMediaSession, setPlaybackState } from "@/lib/mediaSession";
@@ -291,6 +292,15 @@ const getReciterAvatar = (id: string, name: string) => {
   return `https://www.mp3quran.net/ar/images/profile/${code}.jpg`;
 };
 
+const getReciterRiwayah = (reciter: { id?: string; name?: string }) => {
+  const n = (reciter.name || "") + " " + (reciter.id || "");
+  if (/مجود|mujawwad/i.test(n)) return "مجود";
+  if (/ورش|warsh/i.test(n)) return "ورش";
+  if (/قالون|qalun/i.test(n)) return "قالون";
+  if (/معلم|teacher/i.test(n)) return "المعلم";
+  return "حفص عن عاصم";
+};
+
 const ReciterAvatar = ({ src, name, className }: { src: string; name: string; className?: string }) => {
   const [error, setError] = useState(false);
 
@@ -309,7 +319,7 @@ const ReciterAvatar = ({ src, name, className }: { src: string; name: string; cl
 
   if (error || isImgur || !src) {
     return (
-      <div className={`flex items-center justify-center bg-gradient-to-br from-[#e2b43b]/20 to-[#e2b43b]/5 text-[#e2b43b] font-black text-xs select-none ${className}`}>
+      <div className={`flex items-center justify-center bg-gradient-to-br from-primary/15 via-accent/15 to-secondary text-primary font-black text-xs select-none ${className}`}>
         {initials}
       </div>
     );
@@ -347,6 +357,7 @@ export function AudioLibrary() {
   const [search, setSearch] = useState("");
   const [showReciters, setShowReciters] = useState(false);
   const [reciterSearch, setReciterSearch] = useState("");
+  const [reciterFilter, setReciterFilter] = useState<"all" | "popular" | "mujawwad" | "warsh">("all");
   const [favorites, setFavorites] = useState<number[]>([]);
   const [user, setUser] = useState<any>(null);
   const [recentlyPlayed, setRecentlyPlayed] = useState<number[]>([]);
@@ -528,10 +539,19 @@ export function AudioLibrary() {
   }, [search, activeTab, favorites, recentlyPlayed, sortOrder]);
 
   const filteredReciters = useMemo(() => {
-    if (!reciterSearch.trim()) return RECITERS;
+    let base = RECITERS;
+    if (reciterFilter === "popular") {
+      const popIds = new Set(POPULAR_RECITERS.map(p => p.id));
+      base = base.filter(r => popIds.has(r.id));
+    } else if (reciterFilter === "mujawwad") {
+      base = base.filter(r => /مجود|mujawwad/i.test(r.name + " " + r.id));
+    } else if (reciterFilter === "warsh") {
+      base = base.filter(r => /ورش|warsh|قالون|qalun/i.test(r.name + " " + r.id));
+    }
+    if (!reciterSearch.trim()) return base;
     const queryNormalized = normalizeArabic(reciterSearch);
     const queryWords = queryNormalized.split(" ").filter(Boolean);
-    return RECITERS.filter(r => {
+    return base.filter(r => {
       const reciterNameNormalized = normalizeArabic(r.name);
       return queryWords.every(word => {
         if (reciterNameNormalized.includes(word)) return true;
@@ -540,7 +560,7 @@ export function AudioLibrary() {
         return reciterNoSpaces.includes(wordNoSpaces);
       });
     });
-  }, [reciterSearch]);
+  }, [reciterSearch, reciterFilter]);
 
   /* ── Audio Source ── */
   useEffect(() => {
@@ -701,7 +721,7 @@ export function AudioLibrary() {
   return (
     <div
       dir="rtl"
-      className="h-full w-full flex flex-col font-['Tajawal'] overflow-hidden text-slate-800 dark:text-foreground relative bg-transparent"
+      className="h-full w-full flex flex-col font-['Tajawal'] overflow-hidden text-foreground relative bg-transparent"
     >
       <audio
         ref={audioRef}
@@ -721,658 +741,872 @@ export function AudioLibrary() {
       />
 
       {/* ══════════════════════════════════════════
-          MAIN 3-COLUMN LAYOUT (Tightened gap-4)
+          CALM ARCHITECTURAL HEADER
       ══════════════════════════════════════════ */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[250px_1fr_280px] gap-2 lg:gap-4 p-2 lg:p-4 overflow-hidden h-full">
+      <header className="sanctuary-header-bar shrink-0 px-3 sm:px-5 py-3 z-20">
+        <div className="max-w-[1440px] mx-auto flex flex-col gap-2.5">
+          {/* Top Row: Hall Title + Active Reciter Trigger + Search */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-primary/10 border border-accent/35 flex items-center justify-center text-primary shrink-0">
+                <Headphones className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base sm:text-lg font-black font-arabic text-foreground leading-tight truncate">
+                    قاعة الاستماع القرآني
+                  </h1>
+                  <span className="hidden sm:inline-flex items-center sanctuary-pill px-2.5 py-0.5 text-[10px] font-black text-accent border-accent/35">
+                    {RECITERS.length} قارئاً
+                  </span>
+                </div>
+                <p className="text-[11px] font-bold text-muted-foreground truncate">
+                  تلاوات خاشعة بصوت نخبة قراء العالم الإسلامي
+                </p>
+              </div>
+            </div>
 
-        {/* ── COLUMN 1: LEFT SIDEBAR (الشيوخ) ── */}
-        <aside className="hidden lg:flex flex-col gap-3 p-3 rounded-2xl bg-white/40 dark:bg-black/30 backdrop-blur-md border border-slate-200/50 dark:border-white/5 h-full overflow-hidden shadow-sm dark:shadow-none">
-          {/* Header */}
-          <div className="flex items-center justify-between py-0.5 relative shrink-0">
-            <div className="absolute right-0 left-0 top-1/2 h-px bg-slate-200/30 dark:bg-white/5 -z-10" />
-            <div className="bg-[#f8fafc]/50 dark:bg-[#0f1015]/50 px-3 mx-auto flex items-center gap-1.5 text-slate-500 dark:text-white/60">
-              <span className="text-[10px] font-black tracking-wider font-arabic">الشيوخ</span>
-              <Headphones className="w-3 h-3 text-[#e2b43b]" />
+            {/* Search & Quick Reciter Switcher */}
+            <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end min-w-[220px]">
+              <div className="relative flex-1 sm:w-64 md:w-72">
+                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="ابحث عن سورة..."
+                  className="sanctuary-input w-full py-2 pr-9 pl-8 text-xs font-bold text-right placeholder:text-muted-foreground/65"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    aria-label="مسح البحث"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                onClick={() => setShowReciters(true)}
+                className="sanctuary-pill px-3 py-2 flex items-center gap-2 border-accent/35 hover:border-primary/50 transition-all shrink-0"
+              >
+                <ReciterAvatar
+                  src={getReciterAvatar(selectedReciter.id, selectedReciter.name)}
+                  name={selectedReciter.name}
+                  className="w-5 h-5 rounded-full border border-accent/40 shrink-0"
+                />
+                <span className="text-[11px] font-black text-foreground max-w-[110px] sm:max-w-[150px] truncate">
+                  {selectedReciter.name.split(" ").slice(0, 3).join(" ")}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 text-accent shrink-0" />
+              </button>
             </div>
           </div>
 
-          {/* Search Input for Reciters */}
+          {/* Filter Pills Row */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {[
+              { key: "all", label: "جميع السور" },
+              { key: "meccan", label: "مكية" },
+              { key: "medinan", label: "مدنية" },
+              { key: "favorites", label: `المفضلة (${favorites.length})` },
+              { key: "recent", label: "الأخيرة" },
+            ].map(({ key, label }) => {
+              const isAct = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  onClick={() => setActiveTab(key as any)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-black whitespace-nowrap transition-all border ${
+                    isAct
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "sanctuary-pill text-muted-foreground hover:text-foreground hover:border-accent/40"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+
+            <div className="h-4 w-px bg-border mx-1 shrink-0" />
+
+            <button
+              onClick={() => setSortOrder(sortOrder === "alphabetical" ? "default" : "alphabetical")}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-black whitespace-nowrap transition-all border ${
+                sortOrder === "alphabetical"
+                  ? "bg-accent/15 border-accent/40 text-accent"
+                  : "sanctuary-pill text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              ترتيب أبجدي
+            </button>
+
+            <button
+              onClick={() => setSortOrder(sortOrder === "verses" ? "default" : "verses")}
+              className={`px-3 py-1.5 rounded-full text-[11px] font-black whitespace-nowrap transition-all border ${
+                sortOrder === "verses"
+                  ? "bg-accent/15 border-accent/40 text-accent"
+                  : "sanctuary-pill text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              الأطول آيات
+            </button>
+
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("open_subscription_modal"))}
+              className="mr-auto px-3 py-1.5 rounded-full text-[11px] font-black whitespace-nowrap bg-accent/12 border border-accent/35 text-accent hover:bg-accent/20 transition-all shrink-0 flex items-center gap-1.5"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              <span>ادعم يقين</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* ══════════════════════════════════════════
+          MAIN LISTENING HALL WORKSPACE
+      ══════════════════════════════════════════ */}
+      <div className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 sm:gap-4 p-2.5 sm:p-4 pb-2 overflow-hidden">
+
+        {/* ── RECITERS SANCTUARY PANEL (DESKTOP SIDEBAR) ── */}
+        <aside className="hidden lg:flex flex-col sanctuary-panel p-3.5 h-full min-h-0 overflow-hidden gap-3">
+          <div className="flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-primary" />
+              <h2 className="text-sm font-black font-arabic text-foreground">نخبة القراء</h2>
+            </div>
+            <span className="sanctuary-pill px-2.5 py-0.5 text-[10px] font-black text-accent border-accent/35 tabular-nums">
+              {filteredReciters.length}
+            </span>
+          </div>
+
+          <div className="sanctuary-gold-hairline shrink-0" />
+
+          {/* Reciter Search */}
           <div className="relative shrink-0">
-            <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 dark:text-white/20 pointer-events-none" />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
             <input
               type="text"
               value={reciterSearch}
               onChange={e => setReciterSearch(e.target.value)}
-              placeholder="ابحث عن قارئ..."
-              className="w-full bg-slate-100/50 dark:bg-[#121318]/30 backdrop-blur-sm border border-slate-200/50 dark:border-white/5 rounded-lg py-1.5 pr-8 pl-3 text-[10px] outline-none focus:border-[#e2b43b]/40 focus:bg-white/80 dark:focus:bg-[#121318]/60 transition-all placeholder:text-slate-400 dark:placeholder:text-white/20 text-slate-800 dark:text-white font-bold text-right"
+              placeholder="ابحث عن قارئ بالاسم..."
+              className="sanctuary-input w-full py-2 pr-9 pl-8 text-xs font-bold text-right placeholder:text-muted-foreground/65"
             />
             {reciterSearch && (
-              <button onClick={() => setReciterSearch("")} className="absolute left-2.5 top-1/2 -translate-y-1/2">
-                <X className="w-3 h-3 text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white" />
+              <button
+                onClick={() => setReciterSearch("")}
+                aria-label="مسح بحث القارئ"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Scrollable Reciters List */}
-          <div className="flex-1 overflow-y-auto no-scrollbar flex flex-col gap-1.5 pr-0.5">
+          {/* Riwayah & Category Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+            {[
+              { id: "all", label: "الكل" },
+              { id: "popular", label: "الأشهر" },
+              { id: "mujawwad", label: "مجود" },
+              { id: "warsh", label: "ورش وقالون" },
+            ].map(f => (
+              <button
+                key={f.id}
+                onClick={() => setReciterFilter(f.id as any)}
+                className={`px-2.5 py-1 rounded-full text-[10px] font-black whitespace-nowrap transition-all border ${
+                  reciterFilter === f.id
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "sanctuary-pill text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Scrollable Reciters Cards */}
+          <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col gap-2 pr-0.5">
             {filteredReciters.map((rec) => {
               const isActive = selectedReciter.id === rec.id;
               const popular = POPULAR_RECITERS.find(p => p.id === rec.id);
-              const listens = popular ? popular.listens : "مخصص";
+              const riwayah = getReciterRiwayah(rec);
               return (
-                <div
+                <button
                   key={rec.id}
-                  onClick={() => {
-                    setSelectedReciter(rec);
-                  }}
-                  className={`group flex items-center justify-between p-2 rounded-xl cursor-pointer transition-all duration-300 ${
+                  type="button"
+                  onClick={() => setSelectedReciter(rec)}
+                  className={`group w-full text-right rounded-2xl p-2.5 flex items-center justify-between gap-2.5 transition-all cursor-pointer ${
                     isActive
-                      ? "bg-gradient-to-r from-[#e2b43b]/10 to-transparent border border-[#e2b43b]/20 shadow-[0_4px_20px_rgba(226,180,59,0.03)]"
-                      : "hover:bg-slate-100 dark:hover:bg-white/[0.01] border border-transparent"
+                      ? "sanctuary-card border-accent/55 bg-primary/[0.06]"
+                      : "bg-background/60 hover:bg-secondary/70 border border-border/70 hover:border-accent/40"
                   }`}
                 >
-                  <div className="flex items-center gap-2">
-                    {/* Avatar */}
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <ReciterAvatar
                       src={getReciterAvatar(rec.id, rec.name)}
                       name={rec.name}
-                      className={`w-8.5 h-8.5 rounded-full border transition-all ${
-                        isActive ? "border-[#e2b43b] scale-105" : "border-slate-200 dark:border-white/10 group-hover:border-slate-300 dark:group-hover:border-white/20"
+                      className={`w-10 h-10 rounded-xl border shrink-0 transition-transform ${
+                        isActive
+                          ? "border-primary ring-2 ring-accent/35 scale-105"
+                          : "border-border group-hover:border-accent/45"
                       }`}
                     />
-
-                    {/* Meta */}
-                    <div className="text-right">
-                      <p className={`text-[11px] font-black transition-colors ${isActive ? "text-[#e2b43b]" : "text-slate-700 dark:text-white/80 group-hover:text-slate-900 dark:group-hover:text-white"}`}>
+                    <div className="min-w-0">
+                      <p className={`text-xs font-black truncate transition-colors ${isActive ? "text-primary" : "text-foreground"}`}>
                         {rec.name.split(" ").slice(0, 3).join(" ")}
                       </p>
-                      {popular && (
-                        <p className="text-[9px] text-slate-400 dark:text-white/25 font-bold mt-0.5">استماع {listens}</p>
-                      )}
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <span className="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-accent/12 text-accent border border-accent/25">
+                          {riwayah}
+                        </span>
+                        {popular && (
+                          <span className="text-[9px] font-bold text-muted-foreground tabular-nums">
+                            {popular.listens}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Play Button */}
-                  <button className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
-                    isActive
-                      ? "bg-[#e2b43b] text-black shadow-lg shadow-[#e2b43b]/15 scale-105"
-                      : "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-white/40 group-hover:bg-slate-200 dark:group-hover:bg-white/10 group-hover:text-slate-700 dark:group-hover:text-white"
-                  }`}>
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                      isActive
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "bg-secondary text-muted-foreground group-hover:bg-primary/15 group-hover:text-primary"
+                    }`}
+                  >
                     {isActive && isPlaying ? (
                       <Pause className="w-3 h-3 fill-current" />
                     ) : (
                       <Play className="w-3 h-3 fill-current translate-x-[0.5px]" />
                     )}
-                  </button>
-                </div>
+                  </span>
+                </button>
               );
             })}
+
+            {filteredReciters.length === 0 && (
+              <div className="flex flex-col items-center justify-center py-12 text-center gap-2">
+                <Search className="w-6 h-6 text-muted-foreground/40" />
+                <p className="text-xs font-bold text-muted-foreground">لا يوجد قراء بهذا الاسم</p>
+              </div>
+            )}
           </div>
         </aside>
 
-        {/* ── COLUMN 2: CENTER PANEL (المشغل وقائمة السور) ── */}
-        <div className="flex flex-col gap-2 sm:gap-4 overflow-hidden min-w-0">
+        {/* ── CENTER STAGE: FEATURED RECITERS STRIP (MOBILE) + SURAH HALL ── */}
+        <div className="flex flex-col gap-3 min-h-0 min-w-0 overflow-hidden">
 
-          {/* 1. Sticky Player, Search & Filters Section */}
-          <div className="relative z-30 bg-transparent pb-0.5 pt-0.5 flex flex-col gap-2 sm:gap-3 shadow-sm dark:shadow-none shrink-0">
-            {/* Large Main Player Widget */}
-            <div className="relative rounded-2xl bg-white/40 dark:bg-black/30 backdrop-blur-md border border-slate-200/50 dark:border-white/5 p-2.5 sm:p-5 overflow-hidden shadow-md dark:shadow-2xl flex flex-col sm:flex-row items-center gap-2.5 sm:gap-4">
-              {/* Background pattern */}
-              <div className="absolute inset-0 islamic-pattern opacity-[0.01] pointer-events-none" />
-
-              {/* Album image on the right (RTL) */}
-              <div className="hidden sm:block relative w-16 h-16 lg:w-24 lg:h-24 rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-2xl shrink-0 group">
-                <img
-                  src="/quran_3d_hero.png"
-                  alt="Quran"
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                  onError={(e) => {
-                    e.currentTarget.src = "/logo/logo.png";
-                  }}
-                />
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  <Disc className={`w-6 h-6 text-[#e2b43b] ${isPlaying ? "animate-spin-slow" : ""}`} />
-                </div>
-              </div>
-
-              {/* Content info & Waveform player */}
-              <div className="flex-1 w-full text-center sm:text-right flex flex-col gap-2 sm:gap-3">
-                {/* Mobile compact title/reciter row */}
-                <div className="flex sm:hidden items-center justify-between w-full">
-                  <div className="text-right">
-                    <h2 className="text-sm font-black font-arabic text-slate-800 dark:text-white leading-none">
-                      سورة {currentSurah.name}
-                    </h2>
-                    <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-1">
-                      {currentSurah.total_verses} آية
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setShowReciters(true)}
-                    className="flex items-center gap-1 text-[#e2b43b] hover:text-[#c99f33] font-black bg-[#e2b43b]/10 dark:bg-[#e2b43b]/5 px-2 py-1 rounded-lg border border-[#e2b43b]/20 transition-all active:scale-95 shrink-0 text-[10px]"
-                  >
-                    <Headphones className="w-2.5 h-2.5" />
-                    <span>{selectedReciter.name.split(" ").slice(0, 2).join(" ")}</span>
-                    <ChevronDown className="w-3 h-3" />
-                  </button>
-                </div>
-
-                {/* Desktop detailed block */}
-                <div className="hidden sm:block">
-                  <p className="text-[9px] font-black uppercase tracking-[0.25em] text-slate-400 dark:text-white/20 mb-0.5">جاري الاستماع الآن</p>
-                  <h2 className="text-lg lg:text-xl font-black font-arabic text-slate-800 dark:text-white mb-1.5 leading-none">
-                    سورة {currentSurah.name}
-                  </h2>
-                  <div className="flex items-center justify-center sm:justify-start gap-1.5 text-slate-500 dark:text-white/40 text-[10px] font-bold">
-                    <button
-                      onClick={() => setShowReciters(true)}
-                      className="flex items-center gap-1 text-[#e2b43b] hover:text-[#c99f33] font-black bg-[#e2b43b]/10 dark:bg-[#e2b43b]/5 px-2.5 py-1 rounded-full border border-[#e2b43b]/20 transition-all active:scale-95 shrink-0"
-                    >
-                      <Headphones className="w-3 h-3" />
-                      <span>{selectedReciter.name}</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    </button>
-                    <span>•</span>
-                    <span>{currentSurah.total_verses} آية</span>
-                  </div>
-                </div>
-
-                {/* Progress Slider & Waveform */}
-                <div className="space-y-1 sm:space-y-2">
-                  {/* Waveform Visualization (Dense and Decorative) */}
-                  <div className="hidden sm:flex items-end justify-center gap-[2.5px] h-6 w-full opacity-60 pointer-events-none" dir="ltr">
-                    {Array.from({ length: waveBarCount }).map((_, i) => {
-                      const isActive = (i / waveBarCount) * 100 <= progress;
-                      const height = 6 + Math.sin(i * 0.45) * 8 + (i % 4 === 0 ? 4 : 0);
-                      return (
-                        <div
-                          key={i}
-                          className={`w-[2.5px] rounded-full transition-all duration-300 ${
-                            isActive
-                              ? "bg-[#e2b43b]"
-                              : "bg-slate-200 dark:bg-white/10"
-                          }`}
-                          style={{ height: `${height}px` }}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  {/* Seek Bar / Progress Slider - Inline on Mobile */}
-                  <div className="flex items-center gap-2 w-full mt-1 sm:mt-0">
-                    <span className="text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-white/25 tabular-nums shrink-0">{fmt(currentTime)}</span>
-                    <div className="relative flex-1 h-3 flex items-center group/slider">
-                      {/* Background track */}
-                      <div className="w-full h-1 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden relative">
-                        {/* Active progress track */}
-                        <div
-                          className="absolute inset-y-0 right-0 bg-[#e2b43b] rounded-full"
-                          style={{ width: `${localProgress}%` }}
-                        />
-                      </div>
-                      {/* Drag thumb/handle */}
-                      <div
-                        className="absolute w-2.5 h-2.5 rounded-full bg-white border border-[#e2b43b] shadow-md transition-transform scale-100 sm:scale-0 group-hover/slider:scale-100 focus-within:scale-100"
-                        style={{ right: `calc(${localProgress}% - 5px)` }}
-                      />
-                      {/* Native slider input for interaction */}
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        step="0.1"
-                        value={localProgress}
-                        onChange={handleSliderChange}
-                        onMouseDown={() => setIsDragging(true)}
-                        onTouchStart={() => setIsDragging(true)}
-                        onMouseUp={handleSliderRelease}
-                        onTouchEnd={handleSliderRelease}
-                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                      />
-                    </div>
-                    <span className="text-[9px] sm:text-[10px] font-black text-slate-400 dark:text-white/25 tabular-nums shrink-0">{fmt(duration)}</span>
-                  </div>
-                </div>
-
-                {/* Actions row */}
-                <div className="flex flex-col gap-2 sm:gap-0 sm:flex-row items-center justify-between mt-1 sm:mt-0.5 border-t border-slate-100 dark:border-white/5 pt-2 w-full overflow-hidden">
-                  {/* Playback Controls & Volume */}
-                  <div className="flex items-center justify-between w-full sm:w-auto gap-2 sm:gap-3 shrink-0">
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => setIsPlaying(!isPlaying)}
-                        className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-[#e2b43b] text-black flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md shrink-0"
-                      >
-                        {isPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current translate-x-[0.5px]" />}
-                      </button>
-                      <button onClick={handlePrev} className="p-1 sm:p-2 text-slate-400 hover:text-slate-800 dark:text-white/40 dark:hover:text-white rounded-full transition-all active:scale-95"><SkipForward className="w-3.5 h-3.5 fill-current" /></button>
-                      <button onClick={handleNext} className="p-1 sm:p-2 text-slate-400 hover:text-slate-800 dark:text-white/40 dark:hover:text-white rounded-full transition-all active:scale-95"><SkipBack className="w-3.5 h-3.5 fill-current" /></button>
-                      
-                      {/* Shuffle & Repeat are only visible on desktop here; on mobile they go to the scrollable row */}
-                      <button onClick={() => setIsShuffle(!isShuffle)} className={`hidden sm:block p-1.5 sm:p-2 rounded-full transition-all ${isShuffle ? "text-[#e2b43b] bg-[#e2b43b]/10" : "text-slate-400 hover:text-slate-700 dark:text-white/30 dark:hover:text-white"}`}><Shuffle className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => setIsRepeat(!isRepeat)} className={`hidden sm:block p-1.5 sm:p-2 rounded-full transition-all ${isRepeat ? "text-[#e2b43b] bg-[#e2b43b]/10" : "text-slate-400 hover:text-slate-700 dark:text-white/30 dark:hover:text-white"}`}><Repeat className="w-3.5 h-3.5" /></button>
-                    </div>
-
-                    {/* Volume Slider - Fixed width and non-overlapping */}
-                    <div className="flex items-center gap-1.5 w-24 sm:w-28 shrink-0">
-                      <button onClick={() => setIsMuted(!isMuted)} className="text-slate-400 hover:text-slate-700 dark:text-white/40 dark:hover:text-white p-1 shrink-0">
-                        {isMuted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 text-red-500" /> : <Volume2 className="w-3.5 h-3.5" />}
-                      </button>
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={isMuted ? 0 : volume}
-                        onChange={(e) => {
-                          setVolume(parseFloat(e.target.value));
-                          if (isMuted) setIsMuted(false);
-                        }}
-                        className="w-full h-1 bg-slate-200 dark:bg-white/10 rounded-full cursor-pointer accent-[#e2b43b]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Divider (Desktop only) */}
-                  <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-white/5 mx-1" />
-
-                  {/* Extra Actions Scrollable Row */}
-                  <div className="w-full sm:flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 justify-start -mx-2 px-2 sm:mx-0 sm:px-0">
-                    {/* Shuffle & Repeat added on mobile here */}
-                    <button
-                      onClick={() => setIsShuffle(!isShuffle)}
-                      className={`block sm:hidden px-2.5 py-1 rounded-lg text-[9px] font-black transition-all border shrink-0 ${
-                        isShuffle
-                          ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                          : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-white/60"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1">
-                        <Shuffle className="w-3 h-3" />
-                        <span>عشوائي</span>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() => setIsRepeat(!isRepeat)}
-                      className={`block sm:hidden px-2.5 py-1 rounded-lg text-[9px] font-black transition-all border shrink-0 ${
-                        isRepeat
-                          ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                          : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-white/60"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1">
-                        <Repeat className="w-3 h-3" />
-                        <span>تكرار</span>
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={handleShare}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white/60 hover:text-slate-800 dark:hover:text-white text-[9px] font-black transition-all flex items-center gap-1 border border-slate-200 dark:border-white/5 shrink-0"
-                    >
-                      <Share2 className="w-3.5 h-3.5" />
-                      <span>مشاركة</span>
-                    </button>
-
-                    <button
-                      onClick={() => toggleFavorite(currentSurah.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 border shrink-0 ${
-                        favorites.includes(currentSurah.id)
-                          ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                          : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-white/60 hover:text-slate-800 dark:hover:text-white"
-                      }`}
-                    >
-                      <Heart className={`w-3.5 h-3.5 ${favorites.includes(currentSurah.id) ? "fill-current" : ""}`} />
-                      <span>المفضلة</span>
-                    </button>
-
-                    <button
-                      onClick={downloadSurah}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white/60 hover:text-slate-800 dark:hover:text-white text-[9px] font-black transition-all flex items-center gap-1 border border-slate-200 dark:border-white/5 shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>تحميل</span>
-                    </button>
-
-                    <button
-                      onClick={toggleSleepTimer}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 border shrink-0 ${
-                        sleepTimeLeft !== null
-                          ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                          : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-white/60 hover:text-slate-800 dark:hover:text-white"
-                      }`}
-                    >
-                      <Timer className="w-3.5 h-3.5" />
-                      <span>{sleepTimeLeft !== null ? fmt(sleepTimeLeft) : "موقت إيقاف"}</span>
-                    </button>
-
-                    <button
-                      onClick={togglePlaybackSpeed}
-                      className={`px-2.5 py-1 rounded-lg text-[9px] font-black transition-all flex items-center gap-1 border shrink-0 ${
-                        playbackSpeed !== 1.0
-                          ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                          : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/5 text-slate-600 dark:text-white/60 hover:text-slate-800 dark:hover:text-white"
-                      }`}
-                    >
-                      <Gauge className="w-3.5 h-3.5" />
-                      <span>{playbackSpeed.toFixed(2)}x</span>
-                    </button>
-
-                    {/* HQ Indicator */}
-                    <div className="mr-auto flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#e2b43b]/10 border border-[#e2b43b]/20 text-[#e2b43b] text-[9px] font-black tracking-wider shrink-0">
-                      <span>HQ</span>
-                      <ChevronDown className="w-2.5 h-2.5" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Search and Filters row */}
-            <div className="sticky top-0 z-20 lg:relative lg:top-auto lg:z-auto bg-[#f8fafc]/80 dark:bg-[#0c0d10]/80 backdrop-blur-md py-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100/50 dark:border-white/5 lg:border-none">
-              {/* Search Bar */}
-              <div className="relative flex-1">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-white/20 pointer-events-none" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder="ابحث عن سورة أو شيخ..."
-                  className="w-full bg-white/50 dark:bg-[#121318]/30 backdrop-blur-sm border border-slate-200/50 dark:border-white/5 rounded-xl py-2 pr-9 pl-3 text-xs outline-none focus:border-[#e2b43b]/40 focus:bg-white/80 dark:focus:bg-[#121318]/60 transition-all placeholder:text-slate-400 dark:placeholder:text-white/20 text-slate-800 dark:text-white font-bold text-right"
-                />
-                {search && (
-                  <button onClick={() => setSearch("")} className="absolute left-3.5 top-1/2 -translate-y-1/2">
-                    <X className="w-3.5 h-3.5 text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white" />
-                  </button>
-                )}
-              </div>
-
-              {/* Tabs list */}
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 w-full">
-                {[
-                  { key: "all", label: "الكل" },
-                  { key: "meccan", label: "سور مكية" },
-                  { key: "medinan", label: "سور مدنية" },
-                  { key: "favorites", label: "المفضلة" },
-                  { key: "recent", label: "الأكثر استماعاً" },
-                ].map(({ key, label }) => (
-                  <button
-                    key={key}
-                    onClick={() => setActiveTab(key as any)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black whitespace-nowrap transition-all ${
-                      activeTab === key
-                        ? "bg-[#e2b43b] text-black shadow-md shadow-[#e2b43b]/10"
-                        : "bg-white/40 dark:bg-[#121318]/30 border border-slate-200/50 dark:border-white/5 text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/50"
+          {/* Mobile/Tablet Quick Reciters Cards Strip */}
+          <div className="lg:hidden shrink-0 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {recitersToShow.map((rec) => {
+              const isActive = selectedReciter.id === rec.id;
+              const fullRec = RECITERS.find(r => r.id === rec.id) || selectedReciter;
+              return (
+                <button
+                  key={rec.id}
+                  onClick={() => setSelectedReciter(fullRec)}
+                  className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-2xl transition-all border ${
+                    isActive
+                      ? "sanctuary-card border-accent/55 bg-primary/[0.08]"
+                      : "bg-card border-border hover:border-accent/40"
+                  }`}
+                >
+                  <ReciterAvatar
+                    src={rec.avatar}
+                    name={rec.name}
+                    className={`w-8 h-8 rounded-full border shrink-0 ${
+                      isActive ? "border-primary" : "border-border"
                     }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+                  />
+                  <div className="text-right">
+                    <p className={`text-[11px] font-black whitespace-nowrap ${isActive ? "text-primary" : "text-foreground"}`}>
+                      {rec.name.split(" ").slice(0, 2).join(" ")}
+                    </p>
+                    <p className="text-[9px] font-bold text-accent">{getReciterRiwayah(fullRec)}</p>
+                  </div>
+                </button>
+              );
+            })}
 
-                {/* Sort Order Toggles */}
-                <button
-                  onClick={() => setSortOrder(sortOrder === "alphabetical" ? "default" : "alphabetical")}
-                  className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black whitespace-nowrap transition-all border ${
-                    sortOrder === "alphabetical"
-                      ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                      : "bg-white/40 dark:bg-[#121318]/30 border border-slate-200/50 dark:border-white/5 text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
-                  }`}
-                >
-                  الفهرسات
-                </button>
-                <button
-                  onClick={() => setSortOrder(sortOrder === "verses" ? "default" : "verses")}
-                  className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black whitespace-nowrap transition-all border ${
-                    sortOrder === "verses"
-                      ? "bg-[#e2b43b]/10 border-[#e2b43b]/20 text-[#e2b43b]"
-                      : "bg-white/40 dark:bg-[#121318]/30 border border-slate-200/50 dark:border-white/5 text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
-                  }`}
-                >
-                  ترتيب السور
-                </button>
-
-                {/* Support Yaqeen Button */}
-                <button
-                  onClick={() => window.dispatchEvent(new CustomEvent('open_subscription_modal'))}
-                  className="px-2.5 py-1.5 rounded-lg text-[9px] font-black whitespace-nowrap bg-[#e2b43b]/10 border border-[#e2b43b]/20 text-[#e2b43b] hover:bg-[#e2b43b]/20 transition-all shrink-0 mr-auto flex items-center gap-1"
-                >
-                  <Crown className="w-3 h-3 text-[#e2b43b]" />
-                  <span>ادعم يقين</span>
-                </button>
-              </div>
-            </div>
+            <button
+              onClick={() => setShowReciters(true)}
+              className="shrink-0 px-3.5 py-2.5 rounded-2xl bg-secondary border border-accent/35 text-xs font-black text-foreground hover:border-primary/50 transition-all whitespace-nowrap"
+            >
+              كل القراء ({RECITERS.length})
+            </button>
           </div>
 
-          {/* 2. Surah Table */}
-          <div className="flex flex-col gap-2 flex-1 min-h-0">
-            {/* Surah List Table (tightened paddings py-2.5) */}
-            <div className="rounded-2xl bg-white/40 dark:bg-[#121318]/15 backdrop-blur-md border border-slate-200/50 dark:border-white/5 overflow-hidden shadow-sm dark:shadow-none flex flex-col h-full">
-              {/* Header */}
-              <div className="flex items-center px-4 py-2.5 text-[9px] font-black text-slate-400 dark:text-white/20 uppercase tracking-[0.2em] border-b border-slate-100 dark:border-white/5">
-                <div className="w-8 text-center">#</div>
-                <div className="flex-1 text-right">السورة</div>
-                <div className="hidden sm:block w-16 text-center">آيات</div>
-                <div className="hidden md:block w-24 text-center">مدة الاستماع</div>
-                <div className="w-10" />
-              </div>
+          {/* Clean Numbered Surah Table */}
+          <div className="sanctuary-panel flex-1 min-h-0 flex flex-col overflow-hidden">
+            {/* Table Column Header */}
+            <div className="flex items-center px-4 py-2.5 bg-secondary/45 border-b border-border text-[10px] font-black text-muted-foreground tracking-wider shrink-0">
+              <div className="w-10 text-center">#</div>
+              <div className="flex-1 text-right pr-2">السورة المباركة</div>
+              <div className="hidden sm:block w-20 text-center">النزول</div>
+              <div className="hidden sm:block w-16 text-center">الآيات</div>
+              <div className="hidden md:block w-24 text-center">المدة</div>
+              <div className="w-16 text-center">إجراء</div>
+            </div>
 
-              {/* Rows */}
-              <div className="divide-y divide-slate-100 dark:divide-white/5 overflow-y-auto flex-1 no-scrollbar">
-                {allFiltered.map((surah) => {
-                  const isCurrent = surah.id === currentSurah.id;
-                  const isFav = favorites.includes(surah.id);
-                  return (
-                    <div
-                      key={surah.id}
-                      onClick={() => handleSurahSelect(surah)}
-                      className={`group flex items-center px-4 py-2 cursor-pointer transition-all duration-300 ${
-                        isCurrent
-                          ? "bg-gradient-to-r from-[#e2b43b]/10 via-[#e2b43b]/5 to-transparent text-[#e2b43b]"
-                          : "hover:bg-slate-50 dark:hover:bg-white/[0.01]"
-                      }`}
-                    >
-                      {/* Index / Play status */}
-                      <div className="w-8 text-center flex items-center justify-center shrink-0">
+            {/* Scrollable Surah Rows */}
+            <div className="divide-y divide-border/70 overflow-y-auto flex-1 no-scrollbar">
+              {allFiltered.map((surah) => {
+                const isCurrent = surah.id === currentSurah.id;
+                const isFav = favorites.includes(surah.id);
+                const isMeccan = surah.type === "meccan";
+                return (
+                  <div
+                    key={surah.id}
+                    onClick={() => handleSurahSelect(surah)}
+                    className={`group flex items-center px-4 py-2.5 cursor-pointer transition-all duration-200 ${
+                      isCurrent
+                        ? "bg-primary/[0.08] border-r-[3px] border-r-primary"
+                        : "hover:bg-secondary/45 border-r-[3px] border-r-transparent"
+                    }`}
+                  >
+                    {/* Number Medallion / Equalizer */}
+                    <div className="w-10 flex items-center justify-center shrink-0">
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center transition-all border ${
+                          isCurrent
+                            ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                            : "bg-secondary/80 text-muted-foreground border-border/70 group-hover:border-accent/45 group-hover:text-foreground"
+                        }`}
+                      >
                         {isCurrent && isPlaying ? (
                           <div className="flex items-end justify-center gap-[2px] h-3">
-                            <div className="w-[2.5px] rounded-sm bg-[#e2b43b] animate-music-bar" style={{ animationDelay: "0ms" }} />
-                            <div className="w-[2.5px] rounded-sm bg-[#e2b43b] animate-music-bar" style={{ animationDelay: "150ms" }} />
-                            <div className="w-[2.5px] rounded-sm bg-[#e2b43b] animate-music-bar" style={{ animationDelay: "300ms" }} />
+                            <div className="w-[2.5px] rounded-sm bg-primary-foreground animate-music-bar" style={{ animationDelay: "0ms" }} />
+                            <div className="w-[2.5px] rounded-sm bg-primary-foreground animate-music-bar" style={{ animationDelay: "150ms" }} />
+                            <div className="w-[2.5px] rounded-sm bg-primary-foreground animate-music-bar" style={{ animationDelay: "300ms" }} />
                           </div>
                         ) : (
-                          <span className={`text-[11px] font-black tabular-nums transition-colors ${isCurrent ? "text-[#e2b43b]" : "text-slate-300 dark:text-white/20 group-hover:text-slate-500 dark:group-hover:text-white/50"}`}>
-                            {surah.id}
+                          <span className="text-[11px] font-black tabular-nums">{surah.id}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Surah Name & Meta */}
+                    <div className="flex-1 text-right min-w-0 px-3">
+                      <div className="flex items-center gap-2">
+                        <p className={`text-sm font-black font-arabic leading-snug truncate ${isCurrent ? "text-primary" : "text-foreground"}`}>
+                          سورة {surah.name}
+                        </p>
+                        {isCurrent && (
+                          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black bg-accent/15 text-accent border border-accent/35">
+                            {isPlaying ? "قيد التشغيل" : "متوقفة مؤقتاً"}
                           </span>
                         )}
                       </div>
-
-                      {/* Name */}
-                      <div className="flex-1 text-right min-w-0 px-2.5">
-                        <p className={`text-xs font-black font-arabic leading-tight ${isCurrent ? "text-[#e2b43b]" : "text-slate-800 dark:text-white"}`}>
-                          {surah.name}
-                        </p>
-                        <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-slate-400 dark:text-white/25 font-bold">
-                          <span className="truncate">{surah.transliteration}</span>
-                          <span className="sm:hidden">•</span>
-                          <span className="sm:hidden">{surah.total_verses} آية</span>
-                          <span className="md:hidden">•</span>
-                          <span className="md:hidden">{getSurahDuration(surah.id, surah.total_verses)}</span>
-                        </div>
-                      </div>
-
-                      {/* Verses */}
-                      <div className="hidden sm:block w-16 text-center font-bold text-[11px] text-slate-400 dark:text-white/30 group-hover:text-slate-600 dark:group-hover:text-white/50">
-                        {surah.total_verses}
-                      </div>
-
-                      {/* Mock Duration */}
-                      <div className="hidden md:block w-24 text-center font-black text-[11px] text-slate-400 dark:text-white/30 group-hover:text-slate-600 dark:group-hover:text-white/50 tabular-nums">
-                        {getSurahDuration(surah.id, surah.total_verses)}
-                      </div>
-
-                      {/* Favorite button */}
-                      <div className="w-10 flex items-center justify-center shrink-0">
-                        <button
-                          onClick={e => {
-                            e.stopPropagation();
-                            toggleFavorite(surah.id);
-                          }}
-                          className={`p-1.5 rounded-full transition-all ${
-                            isFav
-                              ? "text-[#e2b43b]"
-                              : "text-slate-300 dark:text-white/10 opacity-0 group-hover:opacity-100 hover:text-slate-500 dark:hover:text-white/50"
-                          }`}
-                        >
-                          <Heart className={`w-3.5 h-3.5 ${isFav ? "fill-current" : ""}`} />
-                        </button>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-muted-foreground font-bold">
+                        <span className="truncate">{surah.transliteration}</span>
+                        <span className="sm:hidden">•</span>
+                        <span className="sm:hidden">{isMeccan ? "مكية" : "مدنية"}</span>
+                        <span className="sm:hidden">•</span>
+                        <span className="sm:hidden">{surah.total_verses} آية</span>
                       </div>
                     </div>
+
+                    {/* Revelation Type Pill */}
+                    <div className="hidden sm:flex w-20 justify-center">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                          isMeccan
+                            ? "bg-accent/10 text-accent border-accent/30"
+                            : "bg-primary/10 text-primary border-primary/25"
+                        }`}
+                      >
+                        {isMeccan ? "مكية" : "مدنية"}
+                      </span>
+                    </div>
+
+                    {/* Verses Count */}
+                    <div className="hidden sm:block w-16 text-center font-bold text-xs text-muted-foreground tabular-nums">
+                      {surah.total_verses}
+                    </div>
+
+                    {/* Duration */}
+                    <div className="hidden md:block w-24 text-center font-bold text-xs text-muted-foreground tabular-nums">
+                      {getSurahDuration(surah.id, surah.total_verses)}
+                    </div>
+
+                    {/* Favorite Action */}
+                    <div className="w-16 flex items-center justify-center shrink-0">
+                      <button
+                        type="button"
+                        aria-label="إضافة للمفضلة"
+                        onClick={e => {
+                          e.stopPropagation();
+                          toggleFavorite(surah.id);
+                        }}
+                        className={`p-2 rounded-full transition-all ${
+                          isFav
+                            ? "text-accent bg-accent/12"
+                            : "text-muted-foreground/50 hover:text-accent hover:bg-secondary"
+                        }`}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${isFav ? "fill-current" : ""}`} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {allFiltered.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-secondary border border-border flex items-center justify-center text-muted-foreground">
+                    <Search className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs text-muted-foreground font-bold">لا توجد سور مطابقة لبحثك</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ══════════════════════════════════════════
+          ELEVATED FLOATING SANCTUARY AUDIO PLAYER BAR
+      ══════════════════════════════════════════ */}
+      <div className="shrink-0 w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 pb-2.5 sm:pb-3.5 pt-1 z-30">
+        <div className="sanctuary-surface border-accent/35 rounded-2xl sm:rounded-3xl p-3 sm:px-5 sm:py-3.5 flex flex-col gap-2.5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 sanctuary-gold-hairline pointer-events-none" />
+
+          {/* Warm Oud-Gold Progress Seek Bar */}
+          <div className="flex items-center gap-2.5 w-full">
+            <span className="text-[10px] font-black text-muted-foreground tabular-nums shrink-0 w-9 text-right">
+              {fmt(currentTime)}
+            </span>
+
+            <div className="relative flex-1 h-4 flex items-center group/slider">
+              {/* Subtle Decorative Waveform on Large Screens */}
+              <div className="hidden xl:flex items-center justify-between gap-[2px] w-full h-3.5 opacity-25 pointer-events-none absolute inset-0" dir="ltr">
+                {Array.from({ length: waveBarCount }).map((_, i) => {
+                  const isActiveBar = (i / waveBarCount) * 100 <= localProgress;
+                  const height = 4 + Math.abs(Math.sin(i * 0.55)) * 8;
+                  return (
+                    <div
+                      key={i}
+                      className={`w-[2px] rounded-full transition-colors ${isActiveBar ? "bg-accent" : "bg-muted-foreground/35"}`}
+                      style={{ height: `${height}px` }}
+                    />
                   );
                 })}
+              </div>
 
-                {allFiltered.length === 0 && (
-                  <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
-                    <Search className="w-8 h-8 text-slate-200 dark:text-white/5" />
-                    <p className="text-xs text-slate-400 dark:text-white/25 font-bold">لا توجد سور مطابقة لبحثك</p>
+              {/* Base Track */}
+              <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden relative border border-border/60">
+                {/* Warm Gold Fill */}
+                <div
+                  className="absolute inset-y-0 right-0 bg-gradient-to-l from-accent via-accent to-primary rounded-full transition-[width] duration-75"
+                  style={{ width: `${localProgress}%` }}
+                />
+              </div>
+
+              {/* Thumb */}
+              <div
+                className="absolute w-3.5 h-3.5 rounded-full bg-card border-2 border-accent shadow-md transition-transform scale-100 sm:scale-90 group-hover/slider:scale-110 pointer-events-none"
+                style={{ right: `calc(${localProgress}% - 7px)` }}
+              />
+
+              {/* Native Range Input */}
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="0.1"
+                value={localProgress}
+                onChange={handleSliderChange}
+                onMouseDown={() => setIsDragging(true)}
+                onTouchStart={() => setIsDragging(true)}
+                onMouseUp={handleSliderRelease}
+                onTouchEnd={handleSliderRelease}
+                aria-label="تقدم التلاوة"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              />
+            </div>
+
+            <span className="text-[10px] font-black text-muted-foreground tabular-nums shrink-0 w-9 text-left">
+              {fmt(duration)}
+            </span>
+          </div>
+
+          {/* Controls & Track Meta Row */}
+          <div className="flex flex-col md:flex-row items-center justify-between gap-2.5 md:gap-4">
+            {/* Active Track & Reciter Info */}
+            <div className="flex items-center justify-between md:justify-start gap-3 w-full md:w-auto md:min-w-[230px]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative w-11 h-11 rounded-xl overflow-hidden border border-accent/35 bg-secondary shrink-0">
+                  <img
+                    src="/quran_3d_hero.png"
+                    alt="Quran"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.src = "/logo/logo.png";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-primary/25 flex items-center justify-center">
+                    <Disc className={`w-4 h-4 text-primary-foreground ${isPlaying ? "animate-spin-slow" : ""}`} />
                   </div>
+                </div>
+                <div className="text-right min-w-0">
+                  <h2 className="text-sm font-black font-arabic text-foreground leading-tight truncate">
+                    سورة {currentSurah.name}
+                  </h2>
+                  <button
+                    onClick={() => setShowReciters(true)}
+                    className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-accent hover:text-primary transition-colors max-w-[180px] truncate"
+                  >
+                    <span className="truncate">{selectedReciter.name}</span>
+                    <ChevronDown className="w-3 h-3 shrink-0" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Compact Mobile Play Cluster */}
+              <div className="flex md:hidden items-center gap-1 shrink-0">
+                <button
+                  onClick={handlePrev}
+                  aria-label="السورة السابقة"
+                  className="p-2 text-muted-foreground hover:text-foreground rounded-full transition-colors"
+                >
+                  <SkipForward className="w-4 h-4 fill-current" />
+                </button>
+                <button
+                  onClick={() => setIsPlaying(!isPlaying)}
+                  aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                  className="sanctuary-btn-primary w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-4 h-4 fill-current" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-current translate-x-[0.5px]" />
+                  )}
+                </button>
+                <button
+                  onClick={handleNext}
+                  aria-label="السورة التالية"
+                  className="p-2 text-muted-foreground hover:text-foreground rounded-full transition-colors"
+                >
+                  <SkipBack className="w-4 h-4 fill-current" />
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop Center Playback Controls */}
+            <div className="hidden md:flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => setIsShuffle(!isShuffle)}
+                title="تشغيل عشوائي"
+                className={`p-2 rounded-full transition-all ${
+                  isShuffle
+                    ? "bg-accent/15 text-accent border border-accent/35"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                }`}
+              >
+                <Shuffle className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={handlePrev}
+                title="السورة السابقة"
+                className="p-2 text-foreground/80 hover:text-primary hover:bg-secondary rounded-full transition-all"
+              >
+                <SkipForward className="w-4 h-4 fill-current" />
+              </button>
+
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
+                className="sanctuary-btn-primary w-11 h-11 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-all"
+              >
+                {isPlaying ? (
+                  <Pause className="w-4 h-4 fill-current" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current translate-x-[1px]" />
                 )}
+              </button>
+
+              <button
+                onClick={handleNext}
+                title="السورة التالية"
+                className="p-2 text-foreground/80 hover:text-primary hover:bg-secondary rounded-full transition-all"
+              >
+                <SkipBack className="w-4 h-4 fill-current" />
+              </button>
+
+              <button
+                onClick={() => setIsRepeat(!isRepeat)}
+                title="تكرار السورة"
+                className={`p-2 rounded-full transition-all ${
+                  isRepeat
+                    ? "bg-accent/15 text-accent border border-accent/35"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                }`}
+              >
+                <Repeat className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Utility Controls & Volume */}
+            <div className="w-full md:w-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar justify-start md:justify-end">
+              {/* Mobile Shuffle & Repeat */}
+              <button
+                onClick={() => setIsShuffle(!isShuffle)}
+                className={`md:hidden px-2.5 py-1.5 rounded-xl text-[10px] font-black border shrink-0 flex items-center gap-1 ${
+                  isShuffle
+                    ? "bg-accent/15 border-accent/35 text-accent"
+                    : "sanctuary-pill text-muted-foreground"
+                }`}
+              >
+                <Shuffle className="w-3 h-3" />
+                <span>عشوائي</span>
+              </button>
+
+              <button
+                onClick={() => setIsRepeat(!isRepeat)}
+                className={`md:hidden px-2.5 py-1.5 rounded-xl text-[10px] font-black border shrink-0 flex items-center gap-1 ${
+                  isRepeat
+                    ? "bg-accent/15 border-accent/35 text-accent"
+                    : "sanctuary-pill text-muted-foreground"
+                }`}
+              >
+                <Repeat className="w-3 h-3" />
+                <span>تكرار</span>
+              </button>
+
+              <button
+                onClick={togglePlaybackSpeed}
+                title="سرعة التلاوة"
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black border shrink-0 flex items-center gap-1 transition-all ${
+                  playbackSpeed !== 1.0
+                    ? "bg-accent/15 border-accent/35 text-accent"
+                    : "sanctuary-pill text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Gauge className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{playbackSpeed.toFixed(2)}x</span>
+              </button>
+
+              <button
+                onClick={toggleSleepTimer}
+                title="مؤقت النوم"
+                className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black border shrink-0 flex items-center gap-1 transition-all ${
+                  sleepTimeLeft !== null
+                    ? "bg-accent/15 border-accent/35 text-accent"
+                    : "sanctuary-pill text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Timer className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{sleepTimeLeft !== null ? fmt(sleepTimeLeft) : "مؤقت"}</span>
+              </button>
+
+              <button
+                onClick={() => toggleFavorite(currentSurah.id)}
+                title="المفضلة"
+                className={`p-2 rounded-xl border shrink-0 transition-all ${
+                  favorites.includes(currentSurah.id)
+                    ? "bg-accent/15 border-accent/35 text-accent"
+                    : "sanctuary-pill text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${favorites.includes(currentSurah.id) ? "fill-current" : ""}`} />
+              </button>
+
+              <button
+                onClick={downloadSurah}
+                title="تحميل MP3"
+                className="p-2 rounded-xl sanctuary-pill text-muted-foreground hover:text-primary hover:border-primary/40 shrink-0 transition-all"
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={handleShare}
+                title="مشاركة"
+                className="p-2 rounded-xl sanctuary-pill text-muted-foreground hover:text-primary hover:border-primary/40 shrink-0 transition-all"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Volume Control */}
+              <div className="hidden sm:flex items-center gap-1.5 pr-1.5 border-r border-border shrink-0 w-28">
+                <button
+                  onClick={() => setIsMuted(!isMuted)}
+                  aria-label={isMuted ? "إلغاء كتم الصوت" : "كتم الصوت"}
+                  className="text-muted-foreground hover:text-foreground p-1 shrink-0"
+                >
+                  {isMuted || volume === 0 ? (
+                    <VolumeX className="w-3.5 h-3.5 text-destructive" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={isMuted ? 0 : volume}
+                  onChange={(e) => {
+                    setVolume(parseFloat(e.target.value));
+                    if (isMuted) setIsMuted(false);
+                  }}
+                  aria-label="مستوى الصوت"
+                  className="w-full h-1 bg-secondary rounded-full cursor-pointer accent-primary"
+                />
               </div>
             </div>
           </div>
         </div>
-
-        {/* ── COLUMN 3: RIGHT COLUMN (التنقل والدعم والمصغر) ── */}
-        <aside className="hidden lg:flex flex-col gap-4 overflow-y-auto no-scrollbar">
-
-          {/* 1. Navigation / Filters Card */}
-          <div className="rounded-2xl bg-white/40 dark:bg-black/30 backdrop-blur-md border border-slate-200/50 dark:border-white/5 p-3 flex flex-col gap-0.5 shadow-xl">
-            <div className="flex items-center justify-end gap-2 px-2 py-0.5 text-slate-400 dark:text-white/40 mb-0.5 border-b border-slate-100 dark:border-white/5 pb-1.5">
-              <span className="text-[10px] font-black font-arabic">صوتيات القرآن</span>
-              <Headphones className="w-3 h-3 text-[#e2b43b]" />
-            </div>
-
-            {[
-              { key: "all", label: "جميع السور", icon: ListMusic },
-              { key: "meccan", label: "السور المكية", icon: Disc },
-              { key: "medinan", label: "السور المدنية", icon: Disc },
-              { key: "favorites", label: "المفضلة", icon: Heart },
-              { key: "recent", label: "آخر استماع", icon: Clock },
-              { key: "download", label: "التنزيلات", icon: Download, action: downloadSurah },
-              { key: "playlist", label: "قائمة التشغيل", icon: ListMusic },
-              { key: "support", label: "ادعم يقين 👑", icon: Crown, action: () => window.dispatchEvent(new CustomEvent('open_subscription_modal')) },
-            ].map(({ key, label, icon: Icon, action }) => {
-              const active = activeTab === key || (key === "playlist" && activeTab === "all");
-              return (
-                <button
-                  key={key}
-                  onClick={() => {
-                    if (action) action();
-                    else if (key !== "playlist") setActiveTab(key as any);
-                  }}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-black transition-all text-right ${
-                    active
-                      ? "bg-[#e2b43b] text-black shadow-md shadow-[#e2b43b]/10"
-                      : "text-slate-500 dark:text-white/50 hover:text-slate-800 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.01]"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Icon className="w-3 h-3 shrink-0" />
-                    <span>{label}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </aside>
       </div>
 
-
-
       {/* ══════════════════════════════════════════
-          FULL SCREEN RECITER PICKER DRAWER
+          SANCTUARY RECITER PICKER MODAL (197 RECITERS)
       ══════════════════════════════════════════ */}
       <AnimatePresence>
         {showReciters && (
-          <div className="fixed inset-0 z-[2000] flex items-end justify-center">
+          <div className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center sm:p-4">
             <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               onClick={() => setShowReciters(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              className="absolute inset-0 bg-foreground/35 dark:bg-black/75 backdrop-blur-md"
             />
             <motion.div
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+              initial={{ y: "100%", opacity: 0.7 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: "100%", opacity: 0.7 }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="relative w-full max-w-md bg-white dark:bg-[#121318] rounded-t-3xl border-t border-slate-200 dark:border-t-white/10 overflow-hidden flex flex-col shadow-2xl"
-              style={{ maxHeight: "75dvh" }}
+              className="relative w-full max-w-2xl sanctuary-modal rounded-b-none sm:rounded-[1.75rem] overflow-hidden flex flex-col"
+              style={{ maxHeight: "82dvh" }}
             >
-              {/* Handle bar */}
-              <div className="flex justify-center pt-3 pb-1 shrink-0">
-                <div className="w-8 h-1 bg-slate-200 dark:bg-white/10 rounded-full" />
+              {/* Mobile Handle Bar */}
+              <div className="flex sm:hidden justify-center pt-3 pb-1 shrink-0">
+                <div className="w-10 h-1 bg-border rounded-full" />
               </div>
 
-              {/* Header */}
-              <div className="px-5 pb-3 pt-1 flex items-center justify-between shrink-0 border-b border-slate-100 dark:border-white/5">
+              {/* Modal Header */}
+              <div className="px-5 py-3.5 flex items-center justify-between shrink-0 border-b border-border">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-accent/35 flex items-center justify-center text-primary">
+                    <Headphones className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-foreground font-arabic">
+                      اختر القارئ
+                    </h3>
+                    <p className="text-[10px] font-bold text-muted-foreground">
+                      {filteredReciters.length} من {RECITERS.length} قارئ متاح
+                    </p>
+                  </div>
+                </div>
                 <button
                   onClick={() => setShowReciters(false)}
-                  className="p-1.5 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors"
+                  aria-label="إغلاق"
+                  className="p-2 rounded-xl bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  <X className="w-4 h-4 text-slate-400 dark:text-white/40" />
+                  <X className="w-4 h-4" />
                 </button>
-                <h3 className="text-sm font-black text-slate-800 dark:text-white font-arabic">اختر القارئ</h3>
-                <div className="w-8" />
               </div>
 
-              {/* Search input inside drawer */}
-              <div className="px-4 py-3 shrink-0 border-b border-slate-100 dark:border-white/5">
+              {/* Search & Riwayah Filter inside Modal */}
+              <div className="px-5 py-3 shrink-0 border-b border-border space-y-2.5 bg-secondary/25">
                 <div className="relative">
-                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-white/20 pointer-events-none" />
+                  <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
                   <input
                     type="text"
                     value={reciterSearch}
                     onChange={e => setReciterSearch(e.target.value)}
-                    placeholder="ابحث عن قارئ..."
-                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 pr-9 pl-9 text-xs outline-none focus:border-[#e2b43b]/40 focus:bg-slate-200 dark:focus:bg-white/[0.07] transition-all placeholder:text-slate-400 dark:placeholder:text-white/20 font-bold text-right text-slate-800 dark:text-white"
+                    placeholder="ابحث عن قارئ من بين 197 قارئاً..."
+                    className="sanctuary-input w-full py-2.5 pr-10 pl-9 text-xs font-bold text-right placeholder:text-muted-foreground/65"
                   />
                   {reciterSearch && (
-                    <button onClick={() => setReciterSearch("")} className="absolute left-3 top-1/2 -translate-y-1/2">
-                      <X className="w-4 h-4 text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white" />
+                    <button
+                      onClick={() => setReciterSearch("")}
+                      aria-label="مسح البحث"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="w-4 h-4" />
                     </button>
                   )}
                 </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {[
+                    { id: "all", label: `الكل (${RECITERS.length})` },
+                    { id: "popular", label: "الأكثر استماعاً" },
+                    { id: "mujawwad", label: "المصحف المجود" },
+                    { id: "warsh", label: "ورش وقالون" },
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => setReciterFilter(f.id as any)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-black whitespace-nowrap transition-all border ${
+                        reciterFilter === f.id
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "sanctuary-pill text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Scrollable Reciters list with actual photos */}
-              <div className="flex-1 overflow-y-auto no-scrollbar p-2 space-y-0.5">
+              {/* Scrollable Reciters Grid */}
+              <div className="flex-1 overflow-y-auto no-scrollbar p-4">
                 {filteredReciters.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16 text-center gap-3">
-                    <Search className="w-8 h-8 text-slate-300 dark:text-white/10" />
-                    <p className="text-xs text-slate-400 dark:text-white/30 font-bold">لا يوجد قراء بهذا الاسم</p>
+                    <Search className="w-8 h-8 text-muted-foreground/40" />
+                    <p className="text-xs text-muted-foreground font-bold">لا يوجد قراء بهذا الاسم</p>
                   </div>
                 ) : (
-                  filteredReciters.map(rec => {
-                    const isSel = selectedReciter.id === rec.id;
-                    return (
-                      <button
-                        key={rec.id}
-                        onClick={() => { setSelectedReciter(rec); setShowReciters(false); }}
-                        className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all text-right ${
-                          isSel ? "bg-[#e2b43b]/10 text-[#e2b43b]" : "hover:bg-slate-50 dark:hover:bg-white/[0.01] text-slate-700 dark:text-white/70 hover:text-slate-900 dark:hover:text-white"
-                        }`}
-                      >
-                        {/* Sheikh photo/avatar in the selection drawer */}
-                        <ReciterAvatar
-                          src={getReciterAvatar(rec.id, rec.name)}
-                          name={rec.name}
-                          className={`w-8 h-8 rounded-full border shrink-0 ${
-                            isSel ? "border-[#e2b43b]" : "border-slate-200 dark:border-white/10"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {filteredReciters.map(rec => {
+                      const isSel = selectedReciter.id === rec.id;
+                      const riwayah = getReciterRiwayah(rec);
+                      return (
+                        <button
+                          key={rec.id}
+                          onClick={() => {
+                            setSelectedReciter(rec);
+                            setShowReciters(false);
+                          }}
+                          className={`w-full flex items-center gap-3 p-3 rounded-2xl transition-all text-right ${
+                            isSel
+                              ? "sanctuary-card border-accent/55 bg-primary/[0.08]"
+                              : "bg-background/70 border border-border hover:border-accent/40 hover:bg-secondary/60"
                           }`}
-                        />
-                        <span className="text-xs font-black flex-1 truncate">{rec.name}</span>
-                        {isSel && <div className="w-2 h-2 rounded-full bg-[#e2b43b] shrink-0" />}
-                      </button>
-                    );
-                  })
+                        >
+                          <ReciterAvatar
+                            src={getReciterAvatar(rec.id, rec.name)}
+                            name={rec.name}
+                            className={`w-10 h-10 rounded-xl border shrink-0 ${
+                              isSel ? "border-primary" : "border-border"
+                            }`}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-xs font-black truncate ${isSel ? "text-primary" : "text-foreground"}`}>
+                              {rec.name}
+                            </p>
+                            <span className="inline-block mt-1 text-[9px] font-black px-2 py-0.5 rounded-md bg-accent/12 text-accent border border-accent/25">
+                              {riwayah}
+                            </span>
+                          </div>
+                          {isSel && (
+                            <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                              <Check className="w-3.5 h-3.5" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </motion.div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { LayoutDashboard, BellRing, Activity, UserCircle, CreditCard, Swords, Settings, GalleryHorizontalEnd, BarChart3, History, HeadphonesIcon, Megaphone, AlertCircle, BookOpen, FlaskConical, Package, ShieldCheck, Loader2, X, MenuIcon, Users, UserCheck, Mail, TrendingUp, RefreshCw, Bell, Trophy, Ban, CheckCircle, Phone, AlertTriangle, Trash2, Copy, KeyRound, MessageSquare, Volume2, Play, Pause, Database, SkipForward, Image as ImageIcon, Video, Plus } from "lucide-react";
+import { LayoutDashboard, BellRing, Activity, UserCircle, CreditCard, Swords, Settings, GalleryHorizontalEnd, BarChart3, History, HeadphonesIcon, Megaphone, AlertCircle, BookOpen, FlaskConical, Package, ShieldCheck, Loader2, X, MenuIcon, Users, UserCheck, Mail, TrendingUp, RefreshCw, Bell, Trophy, Ban, CheckCircle, Phone, AlertTriangle, Trash2, Copy, KeyRound, MessageSquare, Volume2, Play, Pause, Database, SkipForward, Image as ImageIcon, Video, Plus, Sun, Moon } from "lucide-react";
 import { gsap } from "gsap";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -16,6 +16,8 @@ import { checkAndAwardBadges } from "@/lib/badges";
 import { RECITERS } from "@/data/reciters";
 import TasksManagerPanel from "./admin/tasks/TasksManagerPanel";
 import { PushNotificationSender } from "./admin/tasks/PushNotificationSender";
+import { useTheme } from "@/components/ThemeProvider";
+import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
 
 const SocialManagerPanel = dynamic(() => import("./admin/social/SocialManagerPanel"), { ssr: false });
 
@@ -62,16 +64,18 @@ interface MaintenanceMode {
   duration: string;
 }
 
-const STAT_CARD_CLASS = "admin-stagger-card rounded-2xl border border-white/[0.06] bg-[rgba(255,255,255,0.02)] p-5 text-center hover:border-white/[0.12] transition cursor-default";
-const CARD_CLASS = "admin-stagger-card rounded-2xl border border-white/[0.06] bg-[rgba(255,255,255,0.02)] p-5";
-const INPUT_CLASS = "w-full bg-white/[0.04] border border-white/[0.06] rounded-xl p-3.5 text-sm text-white outline-none resize-none placeholder:text-white/20 text-right focus:border-[#fbbf24]/40 transition";
-const BTN_GOLD = "w-full py-3 bg-[#fbbf24] text-black rounded-xl font-black text-sm hover:brightness-110 transition disabled:opacity-50";
-const BTN_GRADIENT = "rounded-2xl bg-gradient-to-r from-sky-400 to-violet-500 px-5 py-3.5 text-black font-black transition hover:shadow-xl hover:shadow-sky-500/20 text-sm";
-const BTN_GHOST = "rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white/70 hover:bg-white/10 transition font-bold";
-const LABEL = "text-xs font-black uppercase tracking-[0.18em] text-white/30";
-const GOLD = "#fbbf24";
+const STAT_CARD_CLASS = "admin-stagger-card sanctuary-card rounded-2xl p-5 text-center transition cursor-default";
+const CARD_CLASS = "admin-stagger-card sanctuary-panel p-5";
+const INPUT_CLASS = "sanctuary-input w-full p-3.5 text-sm resize-none placeholder:text-muted-foreground/60 text-right";
+const BTN_GOLD = "sanctuary-btn-primary w-full py-3 rounded-xl font-black text-sm transition disabled:opacity-50";
+const BTN_GRADIENT = "sanctuary-btn-primary rounded-2xl px-5 py-3.5 font-black transition text-sm";
+const BTN_GHOST = "rounded-2xl border border-border bg-secondary/70 px-4 py-2.5 text-sm text-foreground hover:bg-secondary transition font-bold";
+const LABEL = "text-xs font-black uppercase tracking-[0.18em] text-muted-foreground";
+const GOLD = "hsl(var(--accent))";
 
 export function AdminPanel() {
+  const { theme, toggleTheme } = useTheme();
+  const isDarkMode = theme === "dark";
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -522,12 +526,10 @@ export function AdminPanel() {
       try {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
           const email = user?.email?.toLowerCase() || "";
-          // Removed displayName check
+          // Strict verified admin email allowlist
           if (user && (
             email === "youssefosama@gmail.com" ||
-            email === "youssef@yaqeen.app" ||
-            email.includes("youssef") ||
-            email.includes("admin")
+            email === "youssef@yaqeen.app"
           )) {
             setIsAdmin(true);
             // Only fetch stats on mount (other tabs lazy-load when activated)
@@ -1825,50 +1827,33 @@ export function AdminPanel() {
   // ==============================
   if (!isAdmin) {
     return (
-      <div className="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-slate-100 admin-light-mode font-['Tajawal']">
-        <style>{`
-          .admin-light-mode {
-            background-color: #f8fafc !important;
-            color: #0f172a !important;
-          }
-          .admin-light-mode form {
-            background-color: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05) !important;
-          }
-          .admin-light-mode h2 {
-            color: #0f172a !important;
-          }
-          .admin-light-mode p {
-            color: #64748b !important;
-          }
-          .admin-light-mode input {
-            background-color: #ffffff !important;
-            border: 1px solid #cbd5e1 !important;
-            color: #0f172a !important;
-          }
-          .admin-light-mode input:focus {
-            border-color: #fbbf24 !important;
-          }
-        `}</style>
-        <div className="absolute top-1/4 -left-1/4 w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(245,158,11,0.06)_0%,transparent_70%)] rounded-full pointer-events-none" />
-        <div className="absolute bottom-1/4 -right-1/4 w-[400px] h-[400px] bg-[radial-gradient(circle,rgba(20,184,166,0.04)_0%,transparent_70%)] rounded-full pointer-events-none" />
-        <form onSubmit={handleAdminLogin} className="relative w-full max-w-sm space-y-5 rounded-3xl p-8 text-center">
-          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#fbbf24]/10 flex items-center justify-center border border-[#fbbf24]/20">
-            <ShieldCheck className="w-8 h-8 text-[#fbbf24]" />
+      <div className="fixed inset-0 z-[500] flex items-center justify-center p-4 bg-background text-foreground font-['Tajawal'] transition-colors">
+        <BakhoorAtmosphere subtle />
+        <button
+          onClick={toggleTheme}
+          className="fixed top-5 left-5 z-20 w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center text-foreground hover:border-accent/50 transition-all shadow-sm"
+          title="تبديل المظهر"
+          aria-label="تبديل المظهر"
+        >
+          {isDarkMode ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
+        </button>
+        <form onSubmit={handleAdminLogin} className="sanctuary-modal relative z-10 w-full max-w-sm space-y-5 p-8 text-center">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 flex items-center justify-center border border-accent/35 text-primary">
+            <ShieldCheck className="w-8 h-8" />
           </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-black">مركز التحكم</h2>
-            <p className="text-xs font-bold">سجل دخول بحساب الإدارة</p>
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-black text-foreground">مركز التحكم</h2>
+            <p className="text-xs font-bold text-muted-foreground">سجل دخول بحساب الإدارة المعتمد</p>
           </div>
+          <div className="sanctuary-gold-hairline" />
           <div className="space-y-3 text-right">
-            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full p-3.5 rounded-2xl outline-none text-sm text-right" placeholder="البريد الإلكتروني" />
-            <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full p-3.5 rounded-2xl outline-none text-sm text-right" placeholder="كلمة المرور" />
+            <input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="sanctuary-input w-full p-3.5 text-sm text-right" placeholder="البريد الإلكتروني" />
+            <input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="sanctuary-input w-full p-3.5 text-sm text-right" placeholder="كلمة المرور" />
           </div>
-          <button type="submit" disabled={isLoggingIn} className="w-full py-3.5 bg-[#fbbf24] text-black rounded-2xl font-black text-sm hover:brightness-110 transition shadow-lg shadow-[#fbbf24]/20 disabled:opacity-50">
+          <button type="submit" disabled={isLoggingIn} className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-sm transition disabled:opacity-50">
             {isLoggingIn ? <Loader2 className="inline-block w-5 h-5 animate-spin" /> : 'دخول'}
           </button>
-          {loginError && <p className="text-xs text-red-400 font-bold">{loginError}</p>}
+          {loginError && <p className="text-xs text-destructive font-bold">{loginError}</p>}
         </form>
       </div>
     );
@@ -1878,207 +1863,155 @@ export function AdminPanel() {
   // MAIN LAYOUT
   // ==============================
   return (
-    <div className="relative min-h-screen w-full bg-slate-50 text-slate-800 font-arabic overflow-hidden admin-light-mode font-['Tajawal']">
+    <div className="relative min-h-screen w-full bg-background text-foreground font-arabic overflow-hidden admin-sanctuary font-['Tajawal'] transition-colors">
       <style>{`
-        /* --- Root Light Mode Overrides --- */
-        .admin-light-mode {
-          background-color: #f8fafc !important; /* bg-slate-50 */
-          color: #0f172a !important; /* text-slate-900 */
-        }
-        
-        /* Sidebar Styling */
-        .admin-light-mode aside {
-          background-color: #ffffff !important;
-          border-left: 1px solid #e2e8f0 !important;
-          box-shadow: -2px 0 10px rgba(0, 0, 0, 0.02) !important;
-        }
-        .admin-light-mode aside * {
-          color: #334155 !important;
-        }
-        .admin-light-mode aside div {
-          border-color: #e2e8f0 !important;
-        }
-        .admin-light-mode aside button:hover {
-          background-color: #f1f5f9 !important;
-        }
-        .admin-light-mode aside button.bg-white\\/5 {
-          background-color: #f1f5f9 !important;
-          color: #0f172a !important;
-        }
-        /* Active nav item */
-        .admin-light-mode aside button.bg-\\[\\#fbbf24\\]\\/10 {
-          background-color: #fbbf24 !important;
-          color: #000000 !important;
-        }
-        .admin-light-mode aside button.bg-\\[\\#fbbf24\\]\\/10 * {
-          color: #000000 !important;
+        /* Sanctuary Adaptive Dual-Mode Bridge for All Admin Sub-Tabs */
+        .admin-sanctuary {
+          background-color: hsl(var(--background));
+          color: hsl(var(--foreground));
         }
 
-        /* Cards & Container Modules */
-        .admin-light-mode .admin-stagger-card,
-        .admin-light-mode .rounded-2xl,
-        .admin-light-mode .rounded-3xl,
-        .admin-light-mode .bg-\\[rgba\\(255\\,255\\,255\\,0\\.02\\)\\] {
-          background-color: #ffffff !important;
-          border-color: #e2e8f0 !important;
-          color: #1e293b !important;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05) !important;
+        /* Legacy translucent containers -> Sanctuary Card & Border */
+        .admin-sanctuary [class*="bg-[rgba(255,255,255,0.02)]"],
+        .admin-sanctuary .bg-white\\/\\[0\\.02\\],
+        .admin-sanctuary .bg-white\\/\\[0\\.01\\],
+        .admin-sanctuary .bg-white\\/\\[0\\.03\\],
+        .admin-sanctuary .bg-white\\/\\[0\\.04\\] {
+          background-color: hsl(var(--card)) !important;
+          border-color: hsl(var(--border)) !important;
+          color: hsl(var(--foreground));
+        }
+        .admin-sanctuary .bg-white\\/5,
+        .admin-sanctuary .bg-white\\/10 {
+          background-color: hsl(var(--secondary) / 0.72) !important;
+          border-color: hsl(var(--border)) !important;
+        }
+        .admin-sanctuary .border-white\\/5,
+        .admin-sanctuary .border-white\\/10,
+        .admin-sanctuary .border-white\\/20,
+        .admin-sanctuary .border-white\\/\\[0\\.06\\],
+        .admin-sanctuary .border-white\\/\\[0\\.04\\],
+        .admin-sanctuary .border-white\\/\\[0\\.03\\] {
+          border-color: hsl(var(--border)) !important;
+        }
+        .admin-sanctuary .divide-white\\/5 > :not([hidden]) ~ :not([hidden]),
+        .admin-sanctuary .divide-white\\/10 > :not([hidden]) ~ :not([hidden]) {
+          border-color: hsl(var(--border)) !important;
         }
 
-        /* Sub-tab navigation bar */
-        .admin-light-mode .bg-white\\/\\[0\\.02\\] {
-          background-color: #f1f5f9 !important;
-          border-color: #cbd5e1 !important;
+        /* Adaptive Legacy Typography (Light & Dark Safe) */
+        .admin-sanctuary .text-white:not(.bg-red-600):not(.bg-red-500):not(.bg-emerald-600):not(.bg-emerald-500):not(.bg-primary):not(.sanctuary-btn-primary):not([class*="from-violet"]),
+        .admin-sanctuary .text-white\\/90,
+        .admin-sanctuary .text-white\\/80,
+        .admin-sanctuary .text-white\\/70 {
+          color: hsl(var(--foreground)) !important;
         }
-        .admin-light-mode .bg-white\\/\\[0\\.02\\] button {
-          color: #475569 !important;
-        }
-        .admin-light-mode .bg-white\\/\\[0\\.02\\] button.bg-\\[\\#fbbf24\\] {
-          background-color: #fbbf24 !important;
-          color: #000000 !important;
-        }
-
-        /* Typographic elements */
-        .admin-light-mode h2,
-        .admin-light-mode h3,
-        .admin-light-mode h4,
-        .admin-light-mode th {
-          color: #0f172a !important;
-        }
-        .admin-light-mode p,
-        .admin-light-mode span,
-        .admin-light-mode td,
-        .admin-light-mode label {
-          color: #334155 !important;
-        }
-        .admin-light-mode .text-white,
-        .admin-light-mode .text-white\\/90,
-        .admin-light-mode .text-white\\/80,
-        .admin-light-mode .text-white\\/70,
-        .admin-light-mode .text-white\\/60 {
-          color: #1e293b !important;
-        }
-        .admin-light-mode .text-white\\/40,
-        .admin-light-mode .text-white\\/30,
-        .admin-light-mode .text-white\\/20 {
-          color: #64748b !important; /* Slate-500 */
-        }
-        .admin-light-mode .text-emerald-400 {
-          color: #059669 !important; /* Emerald-600 */
-        }
-        .admin-light-mode .text-red-400 {
-          color: #dc2626 !important; /* Red-600 */
-        }
-        .admin-light-mode .text-sky-400 {
-          color: #0284c7 !important; /* Sky-600 */
-        }
-        .admin-light-mode .text-purple-400 {
-          color: #7c3aed !important; /* Purple-600 */
+        .admin-sanctuary .text-white\\/60,
+        .admin-sanctuary .text-white\\/50,
+        .admin-sanctuary .text-white\\/40,
+        .admin-sanctuary .text-white\\/30,
+        .admin-sanctuary .text-white\\/20 {
+          color: hsl(var(--muted-foreground)) !important;
         }
 
-        /* Inputs, selects, and textareas */
-        .admin-light-mode input,
-        .admin-light-mode textarea,
-        .admin-light-mode select {
-          background-color: #ffffff !important;
-          border: 1px solid #cbd5e1 !important;
-          color: #0f172a !important;
+        /* Inputs, Selects & Textareas */
+        .admin-sanctuary input:not([type="checkbox"]):not([type="radio"]),
+        .admin-sanctuary textarea,
+        .admin-sanctuary select {
+          background-color: hsl(var(--background)) !important;
+          border-color: hsl(var(--border)) !important;
+          color: hsl(var(--foreground)) !important;
         }
-        .admin-light-mode input::placeholder,
-        .admin-light-mode textarea::placeholder {
-          color: #94a3b8 !important;
+        .admin-sanctuary input::placeholder,
+        .admin-sanctuary textarea::placeholder {
+          color: hsl(var(--muted-foreground) / 0.7) !important;
         }
-        .admin-light-mode input:focus,
-        .admin-light-mode textarea:focus,
-        .admin-light-mode select:focus {
-          border-color: #fbbf24 !important;
-        }
-
-        /* Specialized card content */
-        .admin-light-mode .bg-white\\/\\[0\\.01\\],
-        .admin-light-mode .bg-white\\/5 {
-          background-color: #f8fafc !important;
-          border-color: #e2e8f0 !important;
-        }
-        .admin-light-mode .border-white\\/5,
-        .admin-light-mode .border-white\\/10,
-        .admin-light-mode .border-white\\/\\[0\\.06\\],
-        .admin-light-mode .border-white\\/\\[0\\.04\\],
-        .admin-light-mode .border-white\\/\\[0\\.03\\] {
-          border-color: #e2e8f0 !important;
-        }
-        .admin-light-mode .divide-white\\/5 > :not([hidden]) ~ :not([hidden]) {
-          border-color: #e2e8f0 !important;
+        .admin-sanctuary input:focus,
+        .admin-sanctuary textarea:focus,
+        .admin-sanctuary select:focus {
+          border-color: hsl(var(--primary)) !important;
         }
 
-        /* Tables & Lists */
-        .admin-light-mode table {
-          background-color: #ffffff !important;
+        /* Tables */
+        .admin-sanctuary table {
+          background-color: transparent;
         }
-        .admin-light-mode tr:hover {
-          background-color: #f8fafc !important;
+        .admin-sanctuary tr {
+          border-color: hsl(var(--border));
         }
-        .admin-light-mode tr {
-          border-color: #e2e8f0 !important;
-        }
-
-        /* Modals and overlay dialogs */
-        .admin-light-mode .bg-\\[\\#0c0d10\\],
-        .admin-light-mode .bg-\\[\\#0d111d\\],
-        .admin-light-mode .bg-black\\/80,
-        .admin-light-mode .bg-black\\/90 {
-          background-color: rgba(255, 255, 255, 0.95) !important;
-          border-color: #cbd5e1 !important;
-          color: #0f172a !important;
+        .admin-sanctuary tbody tr:hover {
+          background-color: hsl(var(--secondary) / 0.45) !important;
         }
 
-        /* Badges */
-        .admin-light-mode .bg-purple-500\\/5 {
-          background-color: #faf5ff !important;
-          border-color: #f3e8ff !important;
-        }
-        .admin-light-mode .bg-\\[\\#fbbf24\\]\\/5 {
-          background-color: #fffbeb !important;
-          border-color: #fef3c7 !important;
-        }
-        .admin-light-mode .bg-sky-500\\/5 {
-          background-color: #f0f9ff !important;
-          border-color: #e0f2fe !important;
+        /* Modals inside legacy tabs */
+        .admin-sanctuary .bg-\\[\\#0c0d10\\],
+        .admin-sanctuary .bg-\\[\\#0d111d\\],
+        .admin-sanctuary .bg-\\[\\#0b0f1a\\] {
+          background-color: hsl(var(--card)) !important;
+          border-color: hsl(var(--border)) !important;
+          color: hsl(var(--foreground)) !important;
         }
 
-        /* SVGs and Icons */
-        .admin-light-mode svg {
-          color: #64748b !important; /* slate-500 */
+        /* Map legacy gold accent buttons to Sanctuary Primary */
+        .admin-sanctuary .bg-\\[\\#fbbf24\\] {
+          background-color: hsl(var(--primary)) !important;
+          color: hsl(var(--primary-foreground)) !important;
         }
-        .admin-light-mode button svg,
-        .admin-light-mode a svg,
-        .admin-light-mode .bg-\\[\\#fbbf24\\] svg,
-        .admin-light-mode .text-sky-400 svg,
-        .admin-light-mode .text-emerald-400 svg,
-        .admin-light-mode .text-red-400 svg,
-        .admin-light-mode .text-[#fbbf24] svg {
-          color: inherit !important;
+        .admin-sanctuary .text-\\[\\#fbbf24\\] {
+          color: hsl(var(--accent)) !important;
+        }
+
+        /* Light-mode legible semantic status colors */
+        html:not(.dark) .admin-sanctuary .text-emerald-400,
+        html:not(.dark) .admin-sanctuary .text-emerald-300 {
+          color: #059669 !important;
+        }
+        html:not(.dark) .admin-sanctuary .text-red-400,
+        html:not(.dark) .admin-sanctuary .text-red-300 {
+          color: #dc2626 !important;
+        }
+        html:not(.dark) .admin-sanctuary .text-sky-400 {
+          color: #0284c7 !important;
+        }
+        html:not(.dark) .admin-sanctuary .text-violet-400,
+        html:not(.dark) .admin-sanctuary .text-purple-400 {
+          color: #7c3aed !important;
+        }
+        html:not(.dark) .admin-sanctuary .text-amber-400 {
+          color: #b45309 !important;
         }
       `}</style>
+
       {/* Main Dashboard Layout */}
       <div className="h-screen w-full flex overflow-hidden">
         {/* Sidebar Overlay for Mobile */}
-        {sidebarOpen && <div className="fixed inset-0 bg-black/60 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
+        {sidebarOpen && <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
         {/* Sidebar */}
-        <aside className={`fixed lg:sticky top-0 right-0 h-full z-50 w-64 shrink-0 border-l border-white/[0.06] bg-[#0a0d16] overflow-y-auto no-scrollbar transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
-          <div className="p-5 border-b border-white/[0.06] flex items-center justify-between">
+        <aside className={`fixed lg:sticky top-0 right-0 h-full z-50 w-64 shrink-0 border-l border-border bg-card overflow-y-auto no-scrollbar transition-transform duration-300 flex flex-col ${sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'}`}>
+          <div className="p-5 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img src="/logo/logo.png" className="w-8 h-8 rounded-lg" alt="" />
+              <img src="/logo/logo.png" className="w-9 h-9 rounded-xl border border-accent/35" alt="" />
               <div>
-                <p className="text-sm font-black text-white/90">التحكم</p>
-                <p className="text-[9px] text-white/20 font-bold uppercase tracking-widest">Admin Panel</p>
+                <p className="text-sm font-black text-foreground">التحكم</p>
+                <p className="text-[9px] text-accent font-bold uppercase tracking-widest">Admin Sanctuary</p>
               </div>
             </div>
-            <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/30 hover:text-white/70">
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={toggleTheme}
+                className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-foreground hover:border-accent/50 transition-all"
+                title="تبديل المظهر"
+                aria-label="تبديل المظهر"
+              >
+                {isDarkMode ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
+              </button>
+              <button onClick={() => setSidebarOpen(false)} className="lg:hidden w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
+
           <nav className="flex-1 p-3 space-y-1">
             {NAV_ITEMS.map(tab => {
               const isSelected = activeTab === tab.id;
@@ -2089,8 +2022,8 @@ export function AdminPanel() {
                 </>
               );
               const classes = `admin-stagger-card w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${isSelected
-                  ? 'bg-[#fbbf24]/10 text-[#fbbf24] border border-[#fbbf24]/20 shadow-[0_0_20px_rgba(251,191,36,0.05)]'
-                  : 'text-white/30 hover:text-white/60 hover:bg-white/[0.03] border border-transparent'
+                  ? 'bg-primary text-primary-foreground border border-primary shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 border border-transparent'
                 }`;
 
               if ('isLink' in tab && tab.isLink) {
@@ -2117,35 +2050,36 @@ export function AdminPanel() {
               );
             })}
           </nav>
-          <div className="p-4 border-t border-white/[0.06]">
-            <div className="flex items-center gap-3 px-3 py-2 rounded-xl bg-white/[0.03]">
-              <div className="w-7 h-7 rounded-lg bg-[#fbbf24]/10 flex items-center justify-center text-[#fbbf24] text-xs font-black">
+
+          <div className="p-4 border-t border-border">
+            <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-secondary/70 border border-border">
+              <div className="w-8 h-8 rounded-lg bg-primary/12 border border-accent/35 flex items-center justify-center text-primary text-xs font-black">
                 {stats.totalUsers}
               </div>
               <div>
-                <p className="text-[10px] font-bold text-white/30">الإجمالي</p>
-                <p className="text-xs font-black text-white/70">مستخدم</p>
+                <p className="text-[10px] font-bold text-muted-foreground">الإجمالي</p>
+                <p className="text-xs font-black text-foreground">مستخدم</p>
               </div>
             </div>
           </div>
         </aside>
 
         {/* Main Content */}
-        <div className="flex-1 overflow-y-auto no-scrollbar">
+        <div className="flex-1 overflow-y-auto no-scrollbar bg-background">
           {/* Mobile Header */}
-          <div className="lg:hidden sticky top-0 z-30 bg-[#0b0f1a]/95 backdrop-blur-xl border-b border-white/[0.06] p-3">
-            <div className="flex items-center justify-between">
-              <button onClick={() => setSidebarOpen(true)} className="text-white/40 hover:text-white/70">
-                <MenuIcon className="w-6 h-6" />
+          <div className="lg:hidden sticky top-0 z-30 sanctuary-header-bar p-3">
+            <div className="flex items-center justify-between gap-2">
+              <button onClick={() => setSidebarOpen(true)} className="w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center text-foreground">
+                <MenuIcon className="w-5 h-5" />
               </button>
               <div className="flex items-center gap-2">
-                <img src="/logo/logo.png" className="w-7 h-7 rounded-lg" alt="" />
-                <span className="text-sm font-black">التحكم</span>
+                <img src="/logo/logo.png" className="w-7 h-7 rounded-lg border border-accent/35" alt="" />
+                <span className="text-sm font-black text-foreground">التحكم</span>
               </div>
-              <div className="flex gap-1 overflow-x-auto no-scrollbar">
-                {NAV_ITEMS.slice(0, 5).map(tab => {
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {NAV_ITEMS.slice(0, 4).map(tab => {
                   const isSelected = activeTab === tab.id;
-                  const classes = `px-3 py-1.5 rounded-xl text-[10px] font-bold whitespace-nowrap ${isSelected ? 'bg-[#fbbf24]/10 text-[#fbbf24]' : 'text-white/30'
+                  const classes = `px-3 py-1.5 rounded-xl text-[10px] font-bold whitespace-nowrap transition-all ${isSelected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
                     }`;
 
                   if ('isLink' in tab && tab.isLink) {
@@ -2162,6 +2096,13 @@ export function AdminPanel() {
                     </button>
                   );
                 })}
+                <button
+                  onClick={toggleTheme}
+                  className="w-8 h-8 shrink-0 rounded-xl bg-secondary border border-border flex items-center justify-center text-foreground"
+                  aria-label="تبديل المظهر"
+                >
+                  {isDarkMode ? <Sun className="w-3.5 h-3.5 text-accent" /> : <Moon className="w-3.5 h-3.5 text-primary" />}
+                </button>
               </div>
             </div>
           </div>
@@ -2171,38 +2112,38 @@ export function AdminPanel() {
             {/* Tab loading indicator */}
             {tabLoading === activeTab && (
               <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-[#fbbf24]" />
-                <span className="mr-3 text-sm text-white/40 font-bold">جاري تحميل البيانات...</span>
+                <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                <span className="mr-3 text-sm text-muted-foreground font-bold">جاري تحميل البيانات...</span>
               </div>
             )}
 
             {activeTab === 'stats' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-3">
                   <div>
-                    <h1 className="text-2xl lg:text-3xl font-black text-white/90">لوحة البيانات</h1>
-                    <p className="text-sm text-white/30 font-bold mt-1">نظرة عامة على أداء التطبيق</p>
+                    <h1 className="text-2xl lg:text-3xl font-black text-foreground">لوحة البيانات</h1>
+                    <p className="text-sm text-muted-foreground font-bold mt-1">نظرة عامة على أداء التطبيق</p>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-white/30">
-                    <RefreshCw className="w-3 h-3" />
+                  <div className="sanctuary-pill px-3.5 py-1.5 flex items-center gap-2 text-xs text-muted-foreground font-bold">
+                    <RefreshCw className="w-3.5 h-3.5 text-accent" />
                     {new Date().toLocaleDateString("ar-EG")}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {[
-                    { label: 'إجمالي المستخدمين', value: stats.totalUsers, icon: Users, color: 'text-[#fbbf24]' },
-                    { label: 'نشط اليوم', value: stats.activeToday, icon: UserCheck, color: 'text-emerald-400' },
-                    { label: 'أكواد التسجيل (اليوم)', value: dailyStats.regCount, icon: TrendingUp, color: 'text-violet-400' },
-                    { label: 'أكواد الاستعادة (اليوم)', value: dailyStats.forgotCount, icon: KeyRound, color: 'text-orange-400' },
-                    { label: 'إجمالي إيميلات اليوم', value: dailyStats.emailCount, icon: Mail, color: 'text-sky-400' },
-                    { label: 'إجمالي رسائل التأكيد', value: dailyStats.totalEmails, icon: Mail, color: 'text-amber-400' },
-                    { label: 'إيميلات فريدة مرسل لها', value: dailyStats.totalUniqueEmails, icon: Users, color: 'text-rose-400' },
+                    { label: 'إجمالي المستخدمين', value: stats.totalUsers, icon: Users, color: 'text-accent' },
+                    { label: 'نشط اليوم', value: stats.activeToday, icon: UserCheck, color: 'text-primary' },
+                    { label: 'أكواد التسجيل (اليوم)', value: dailyStats.regCount, icon: TrendingUp, color: 'text-violet-600 dark:text-violet-400' },
+                    { label: 'أكواد الاستعادة (اليوم)', value: dailyStats.forgotCount, icon: KeyRound, color: 'text-orange-600 dark:text-orange-400' },
+                    { label: 'إجمالي إيميلات اليوم', value: dailyStats.emailCount, icon: Mail, color: 'text-sky-600 dark:text-sky-400' },
+                    { label: 'إجمالي رسائل التأكيد', value: dailyStats.totalEmails, icon: Mail, color: 'text-accent' },
+                    { label: 'إيميلات فريدة مرسل لها', value: dailyStats.totalUniqueEmails, icon: Users, color: 'text-rose-600 dark:text-rose-400' },
                   ].map(card => (
                     <div key={card.label} className={STAT_CARD_CLASS}>
                       <card.icon className={`mx-auto mb-3 w-6 h-6 ${card.color}`} />
-                      <p className="text-2xl font-black text-white">{card.value.toLocaleString()}</p>
-                      <p className="text-[11px] text-white/30 font-bold mt-1">{card.label}</p>
+                      <p className="text-2xl font-black text-foreground">{card.value.toLocaleString()}</p>
+                      <p className="text-[11px] text-muted-foreground font-bold mt-1">{card.label}</p>
                     </div>
                   ))}
                 </div>
@@ -2210,54 +2151,55 @@ export function AdminPanel() {
                 <div className="grid lg:grid-cols-[1.5fr_1fr] gap-6">
                   <div className="space-y-4">
                     <div className={CARD_CLASS}>
-                      <p className="text-sm font-black text-white/70 mb-4">إجراءات سريعة</p>
-                      <div className="grid grid-cols-2 gap-2">
+                      <p className="text-sm font-black text-foreground mb-4">إجراءات سريعة</p>
+                      <div className="grid grid-cols-2 gap-2.5">
                         {[
-                          { id: 'users', label: 'المستخدمين', emoji: '👥' },
-                          { id: 'subs', label: 'الاشتراكات', emoji: '📦' },
-                          { id: 'push', label: 'إشعارات', emoji: '🔔' },
-                          { id: 'quests', label: 'المهام', emoji: '🏆' },
+                          { id: 'users', label: 'المستخدمين', icon: Users },
+                          { id: 'subs', label: 'الاشتراكات', icon: CreditCard },
+                          { id: 'push', label: 'إشعارات', icon: BellRing },
+                          { id: 'quests', label: 'المهام', icon: Trophy },
                         ].map(b => (
-                          <button key={b.id} onClick={() => setActiveTab(b.id)} className="px-4 py-3 rounded-xl bg-white/[0.04] border border-white/[0.06] text-sm font-bold text-white/60 hover:bg-white/[0.08] hover:text-white/90 transition text-right">
-                            {b.emoji} {b.label}
+                          <button key={b.id} onClick={() => setActiveTab(b.id)} className="px-4 py-3 rounded-xl bg-secondary/70 border border-border text-sm font-bold text-foreground hover:border-accent/50 hover:bg-secondary transition text-right flex items-center gap-2.5">
+                            <b.icon className="w-4 h-4 text-primary shrink-0" />
+                            <span>{b.label}</span>
                           </button>
                         ))}
                       </div>
                     </div>
 
                     <div className={CARD_CLASS}>
-                      <p className="text-sm font-black text-white/70 mb-3">إعلان عام</p>
+                      <p className="text-sm font-black text-foreground mb-3">إعلان عام</p>
                       <textarea value={announcement} onChange={e => setAnnouncement(e.target.value)} rows={3} className={INPUT_CLASS} placeholder="اكتب نص الإعلان..." />
                       <button onClick={handleSetAnnouncement} disabled={isSettingAnnouncement} className={`${BTN_GOLD} mt-3`}>
                         {isSettingAnnouncement ? <Loader2 className="inline-block w-4 h-4 animate-spin" /> : 'نشر الإعلان'}
                       </button>
                     </div>
 
-                    <div className="rounded-2xl border border-red-500/10 bg-red-500/[0.03] p-5">
-                      <p className="text-sm font-black text-red-400/70 mb-2">⚠️ تصفير المتصدرين</p>
-                      <p className="text-xs text-white/30 mb-3">إعادة ضبط جميع نقاط المستخدمين إلى الصفر</p>
-                      <button onClick={handleResetLeaderboard} disabled={isResetting} className="px-5 py-2 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs font-bold hover:bg-red-500/20 transition">
+                    <div className="rounded-2xl border border-red-500/25 bg-red-500/8 p-5">
+                      <p className="text-sm font-black text-red-600 dark:text-red-400 mb-2">تصفير المتصدرين</p>
+                      <p className="text-xs text-muted-foreground mb-3">إعادة ضبط جميع نقاط المستخدمين إلى الصفر</p>
+                      <button onClick={handleResetLeaderboard} disabled={isResetting} className="px-5 py-2 bg-red-500/15 border border-red-500/30 text-red-600 dark:text-red-400 rounded-xl text-xs font-bold hover:bg-red-500/25 transition">
                         {isResetting ? 'جاري...' : 'تصفير الآن'}
                       </button>
                     </div>
                   </div>
 
                   <div className={CARD_CLASS}>
-                    <p className="text-sm font-black text-white/70 mb-4">🏅 أفضل المستخدمين</p>
-                    <div className="space-y-2">
+                    <p className="text-sm font-black text-foreground mb-4">أفضل المستخدمين</p>
+                    <div className="space-y-2.5">
                       {topUsers.map((user, index) => (
-                        <div key={user.uid} className="flex items-center justify-between px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.04]">
+                        <div key={user.uid} className="flex items-center justify-between px-4 py-3 rounded-xl bg-secondary/60 border border-border">
                           <div className="flex items-center gap-3">
-                            <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${index === 0 ? 'bg-[#fbbf24]/20 text-[#fbbf24]' : index === 1 ? 'bg-white/10 text-white/50' : 'bg-white/5 text-white/30'}`}>{index + 1}</span>
+                            <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black ${index === 0 ? 'bg-accent/20 text-accent border border-accent/35' : 'bg-card border border-border text-muted-foreground'}`}>{index + 1}</span>
                             <div>
-                              <p className="text-sm font-black text-white/80">{user.displayName || 'مستخدم'}</p>
-                              <p className="text-[10px] text-white/30">@{user.username || '---'}</p>
+                              <p className="text-sm font-black text-foreground">{user.displayName || 'مستخدم'}</p>
+                              <p className="text-[10px] text-muted-foreground">@{user.username || '---'}</p>
                             </div>
                           </div>
-                          <span className="text-sm font-black text-[#fbbf24]">{user.totalPoints || 0}</span>
+                          <span className="text-sm font-black text-accent">{user.totalPoints || 0}</span>
                         </div>
                       ))}
-                      {topUsers.length === 0 && <p className="text-sm text-white/20 text-center py-6">لا يوجد مستخدمين بعد</p>}
+                      {topUsers.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">لا يوجد مستخدمين بعد</p>}
                     </div>
                   </div>
                 </div>
@@ -5388,17 +5330,18 @@ export function AdminPanel() {
       </div>
       {/* Support Ticket Details Modal */}
       {isTicketModalOpen && selectedTicket && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md" dir="rtl">
-          <div className="relative w-full max-w-2xl bg-[#0b0f1a] border border-white/10 rounded-3xl p-6 shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4 bg-black/60 dark:bg-black/75 backdrop-blur-md" dir="rtl">
+          <div className="sanctuary-modal relative w-full max-w-2xl p-6 flex flex-col max-h-[90vh] overflow-y-auto">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
+            <div className="flex items-center justify-between border-b border-border pb-4 mb-4">
               <div className="text-right">
-                <h3 className="text-lg font-black text-white">تفاصيل الشكوى / طلب الدعم</h3>
-                <p className="text-xs text-white/40 mt-1">المعرف: {selectedTicket.id}</p>
+                <h3 className="text-lg font-black text-foreground">تفاصيل الشكوى / طلب الدعم</h3>
+                <p className="text-xs text-muted-foreground mt-1">المعرف: {selectedTicket.id}</p>
               </div>
               <button
                 onClick={() => { setIsTicketModalOpen(false); setSelectedTicket(null); setSelectedTicketUser(null); }}
-                className="p-2 text-white/40 hover:text-white transition-colors hover:bg-white/5 rounded-xl"
+                className="w-9 h-9 bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors rounded-xl flex items-center justify-center"
+                aria-label="إغلاق"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -5407,23 +5350,23 @@ export function AdminPanel() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-right">
               {/* Left Column: Complaint details */}
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/5 bg-white/[0.01] p-4 space-y-3">
-                  <h4 className="text-xs font-black text-[#fbbf24] uppercase tracking-wider">محتوى الرسالة</h4>
-                  <div className="text-sm text-white/90 bg-white/[0.02] border border-white/5 rounded-xl p-3.5 min-h-[120px] whitespace-pre-wrap break-words leading-relaxed select-text" dir="rtl">
+                <div className="sanctuary-panel rounded-2xl p-4 space-y-3 bg-secondary/40">
+                  <h4 className="text-xs font-black text-accent uppercase tracking-wider">محتوى الرسالة</h4>
+                  <div className="text-sm text-foreground bg-card border border-border rounded-xl p-3.5 min-h-[120px] whitespace-pre-wrap break-words leading-relaxed select-text" dir="rtl">
                     {selectedTicket.message || 'لا يوجد نص'}
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/5 bg-white/[0.01] p-4 space-y-3">
-                  <h4 className="text-xs font-black text-[#fbbf24] uppercase tracking-wider">تفاصيل التذكرة</h4>
+                <div className="sanctuary-panel rounded-2xl p-4 space-y-3 bg-secondary/40">
+                  <h4 className="text-xs font-black text-accent uppercase tracking-wider">تفاصيل التذكرة</h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-white/40 block">حالة الطلب</span>
+                      <span className="text-muted-foreground block">حالة الطلب</span>
                       <span className={`inline-block mt-1.5 rounded-full px-2.5 py-0.5 font-bold ${selectedTicket.status === 'resolved'
-                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25'
                           : selectedTicket.status === 'in_progress'
-                            ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                            : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                            ? 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-sky-500/25'
+                            : 'bg-accent/15 text-accent border border-accent/35'
                         }`}>
                         {selectedTicket.status === 'resolved'
                           ? 'تم الحل'
@@ -5433,8 +5376,8 @@ export function AdminPanel() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-white/40 block">تاريخ الإرسال</span>
-                      <span className="text-white/80 block mt-1.5 font-sans" dir="ltr">
+                      <span className="text-muted-foreground block">تاريخ الإرسال</span>
+                      <span className="text-foreground block mt-1.5 font-sans" dir="ltr">
                         {selectedTicket.createdAt?.toDate
                           ? selectedTicket.createdAt.toDate().toLocaleString("ar-EG")
                           : (selectedTicket.createdAt ? new Date(selectedTicket.createdAt).toLocaleString("ar-EG") : "غير محدد")}
@@ -5446,51 +5389,51 @@ export function AdminPanel() {
 
               {/* Right Column: User Details */}
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/5 bg-white/[0.01] p-4 space-y-3">
-                  <h4 className="text-xs font-black text-[#fbbf24] uppercase tracking-wider">بيانات مرسل الشكوى</h4>
+                <div className="sanctuary-panel rounded-2xl p-4 space-y-3 bg-secondary/40">
+                  <h4 className="text-xs font-black text-accent uppercase tracking-wider">بيانات مرسل الشكوى</h4>
 
                   {selectedTicketUser === "loading" ? (
                     <div className="flex flex-col items-center justify-center py-8 gap-2">
-                      <Loader2 className="w-6 h-6 text-[#fbbf24] animate-spin" />
-                      <span className="text-xs text-white/30">جاري تحميل بيانات المستخدم...</span>
+                      <Loader2 className="w-6 h-6 text-primary animate-spin" />
+                      <span className="text-xs text-muted-foreground">جاري تحميل بيانات المستخدم...</span>
                     </div>
                   ) : selectedTicketUser ? (
                     <div className="space-y-3 text-xs">
-                      <div className="flex items-center gap-3 bg-white/[0.02] p-2.5 rounded-xl border border-white/5">
+                      <div className="flex items-center gap-3 bg-card p-2.5 rounded-xl border border-border">
                         <img
                           src={selectedTicketUser.photoURL || selectedTicketUser.avatar || "https://api.dicebear.com/9.x/avataaars/svg?seed=youssef"}
                           alt=""
-                          className="w-10 h-10 rounded-lg bg-white/5 object-cover"
+                          className="w-10 h-10 rounded-lg bg-secondary object-cover"
                         />
                         <div className="text-right">
-                          <div className="text-sm font-black text-white">{selectedTicketUser.displayName || selectedTicketUser.name || 'مستخدم قرآني'}</div>
-                          <div className="text-white/40">@{selectedTicketUser.username || 'بدون_يوزر'}</div>
+                          <div className="text-sm font-black text-foreground">{selectedTicketUser.displayName || selectedTicketUser.name || 'مستخدم قرآني'}</div>
+                          <div className="text-muted-foreground">@{selectedTicketUser.username || 'بدون_يوزر'}</div>
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3 pt-2">
                         <div>
-                          <span className="text-white/40 block">البريد الإلكتروني</span>
-                          <span className="text-white/80 block mt-0.5 select-all font-mono" dir="ltr">{selectedTicketUser.email || 'غير مسجل'}</span>
+                          <span className="text-muted-foreground block">البريد الإلكتروني</span>
+                          <span className="text-foreground block mt-0.5 select-all font-mono" dir="ltr">{selectedTicketUser.email || 'غير مسجل'}</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">رقم الهاتف</span>
-                          <span className="text-white/80 block mt-0.5 select-all font-mono" dir="ltr">{selectedTicketUser.phoneNumber || selectedTicketUser.phone || selectedTicket.phone || 'غير مسجل'}</span>
+                          <span className="text-muted-foreground block">رقم الهاتف</span>
+                          <span className="text-foreground block mt-0.5 select-all font-mono" dir="ltr">{selectedTicketUser.phoneNumber || selectedTicketUser.phone || selectedTicket.phone || 'غير مسجل'}</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">البلد المسجل</span>
-                          <span className="text-white/80 block mt-0.5">{selectedTicketUser.country || 'غير محدد'}</span>
+                          <span className="text-muted-foreground block">البلد المسجل</span>
+                          <span className="text-foreground block mt-0.5">{selectedTicketUser.country || 'غير محدد'}</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">نوع الحساب / الباقة</span>
-                          <span className="text-white/80 block mt-0.5 font-bold text-amber-400">{selectedTicketUser.plan === 'premium' ? 'مساهم مميز 💎' : 'مجاني'}</span>
+                          <span className="text-muted-foreground block">نوع الحساب / الباقة</span>
+                          <span className="block mt-0.5 font-bold text-accent">{selectedTicketUser.plan === 'premium' ? 'مساهم مميز' : 'مجاني'}</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">مجموع النقاط</span>
-                          <span className="text-white/80 block mt-0.5 font-bold text-emerald-400">{selectedTicketUser.totalPoints || selectedTicketUser.points || 0} نقطة</span>
+                          <span className="text-muted-foreground block">مجموع النقاط</span>
+                          <span className="block mt-0.5 font-bold text-primary">{selectedTicketUser.totalPoints || selectedTicketUser.points || 0} نقطة</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">رقم المستخدم (UID)</span>
-                          <span className="text-[10px] text-white/60 block mt-0.5 select-all font-mono truncate" dir="ltr" title={selectedTicketUser.uid || selectedTicketUser.id}>
+                          <span className="text-muted-foreground block">رقم المستخدم (UID)</span>
+                          <span className="text-[10px] text-muted-foreground block mt-0.5 select-all font-mono truncate" dir="ltr" title={selectedTicketUser.uid || selectedTicketUser.id}>
                             {selectedTicketUser.uid || selectedTicketUser.id || 'غير معروف'}
                           </span>
                         </div>
@@ -5498,17 +5441,17 @@ export function AdminPanel() {
                     </div>
                   ) : (
                     <div className="space-y-3 text-xs">
-                      <div className="bg-red-500/5 border border-red-500/10 rounded-xl p-3 text-center text-red-400 font-bold">
+                      <div className="bg-red-500/8 border border-red-500/20 rounded-xl p-3 text-center text-red-600 dark:text-red-400 font-bold">
                         لم يتم العثور على حساب مسجل لهذا المرسل (قد يكون تم إرسالها كحساب زائر)
                       </div>
                       <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                         <div>
-                          <span className="text-white/40 block">الاسم المدخل</span>
-                          <span className="text-white/80 block mt-0.5">{selectedTicket.userName || 'غير معروف'}</span>
+                          <span className="text-muted-foreground block">الاسم المدخل</span>
+                          <span className="text-foreground block mt-0.5">{selectedTicket.userName || 'غير معروف'}</span>
                         </div>
                         <div>
-                          <span className="text-white/40 block">الهاتف المدخل</span>
-                          <span className="text-white/80 block mt-0.5 select-all font-mono" dir="ltr">{selectedTicket.phone || 'غير محدد'}</span>
+                          <span className="text-muted-foreground block">الهاتف المدخل</span>
+                          <span className="text-foreground block mt-0.5 select-all font-mono" dir="ltr">{selectedTicket.phone || 'غير محدد'}</span>
                         </div>
                       </div>
                     </div>
@@ -5518,14 +5461,14 @@ export function AdminPanel() {
             </div>
 
             {/* Actions Footer */}
-            <div className="mt-6 pt-4 border-t border-white/10 flex flex-wrap gap-3 justify-end">
+            <div className="mt-6 pt-4 border-t border-border flex flex-wrap gap-3 justify-end">
               {selectedTicket.status !== 'in_progress' && selectedTicket.status !== 'resolved' && (
                 <button
                   onClick={async () => {
                     await handleUpdateTicketStatus(selectedTicket.id, 'in_progress');
                     setSelectedTicket((prev: any) => prev ? { ...prev, status: 'in_progress' } : null);
                   }}
-                  className="rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-black text-black hover:brightness-110 active:scale-95 transition-all"
+                  className="rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-black text-white hover:brightness-110 active:scale-95 transition-all"
                 >
                   تغيير إلى: قيد المعالجة
                 </button>
@@ -5536,7 +5479,7 @@ export function AdminPanel() {
                     await handleUpdateTicketStatus(selectedTicket.id, 'resolved');
                     setSelectedTicket((prev: any) => prev ? { ...prev, status: 'resolved' } : null);
                   }}
-                  className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-black text-black hover:brightness-110 active:scale-95 transition-all"
+                  className="sanctuary-btn-primary rounded-xl px-4 py-2.5 text-xs font-black active:scale-95 transition-all"
                 >
                   تغيير إلى: تم الحل
                 </button>
@@ -5556,7 +5499,7 @@ export function AdminPanel() {
               </button>
               <button
                 onClick={() => { setIsTicketModalOpen(false); setSelectedTicket(null); setSelectedTicketUser(null); }}
-                className="rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 px-4 py-2.5 text-xs font-black text-white active:scale-95 transition-all"
+                className="rounded-xl bg-secondary border border-border hover:border-accent/50 px-4 py-2.5 text-xs font-black text-foreground active:scale-95 transition-all"
               >
                 إغلاق
               </button>

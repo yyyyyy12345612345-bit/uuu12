@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from "react";
 import {
   X, Settings, Bell, BellOff, Heart, Moon, Sun, User,
-  Smartphone, Volume2, Info, LogOut, CheckCircle, RefreshCw,
-  ChevronLeft, ShieldCheck, BookOpen, MessageCircle, MapPin,
-  Phone, Camera, Save, Loader2, Globe, Clock
+  Volume2, Info, LogOut, CheckCircle, RefreshCw,
+  ChevronLeft, BookOpen, MessageCircle, MapPin,
+  Phone, Save, Loader2, Clock, Wind
 } from "lucide-react";
 import {
   getNotifSettings,
@@ -37,7 +37,7 @@ export function SettingsModal({
   initialTab = "profile",
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme, toggleTheme, bakhoorEnabled, toggleBakhoor } = useTheme();
 
   // Notifications state
   const [settings, setSettings] = useState<NotifSettings>(getNotifSettings());
@@ -67,7 +67,6 @@ export function SettingsModal({
       setNotifPermission(Notification.permission);
     }
 
-    // Load current user data for profile edit
     if (auth?.currentUser && db) {
       setLoadingProfile(true);
       const user = auth.currentUser;
@@ -98,7 +97,6 @@ export function SettingsModal({
 
   if (!isOpen) return null;
 
-  // Save Notifications
   const handleSaveNotifs = async () => {
     saveNotifSettings(settings);
     setSavedNotifs(true);
@@ -106,7 +104,6 @@ export function SettingsModal({
     setTimeout(() => setSavedNotifs(false), 2500);
   };
 
-  // Request Notification Permission
   const handleRequestPermission = async () => {
     const granted = await requestBrowserNotificationPermission();
     setNotifPermission(granted ? "granted" : "denied");
@@ -115,7 +112,6 @@ export function SettingsModal({
     }
   };
 
-  // Sound Tests
   const testNotificationSound = () => {
     setTestingSound(true);
     const audio = new Audio("/audio/notification.mp3");
@@ -132,7 +128,6 @@ export function SettingsModal({
     setTimeout(() => setTestingSalawat(false), 4000);
   };
 
-  // Save Profile Edit
   const handleSaveProfile = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!auth?.currentUser || !db) return;
@@ -141,14 +136,12 @@ export function SettingsModal({
       setSavingProfile(true);
       const user = auth.currentUser;
 
-      // Update auth profile
       if (profileData.displayName.trim() && profileData.displayName !== user.displayName) {
         await updateProfile(user, {
           displayName: profileData.displayName.trim(),
         });
       }
 
-      // Update Firestore document
       const userRef = doc(db, "users", user.uid);
       await updateDoc(userRef, {
         displayName: profileData.displayName.trim(),
@@ -170,7 +163,6 @@ export function SettingsModal({
     }
   };
 
-  // Toggle Component
   const Toggle = ({
     enabled,
     onToggle,
@@ -184,13 +176,19 @@ export function SettingsModal({
       type="button"
       onClick={onToggle}
       disabled={disabled}
-      className={`relative w-12 h-6 rounded-full transition-all duration-300 shrink-0 ${
-        disabled ? "opacity-30 cursor-not-allowed" : "cursor-pointer"
-      } ${enabled ? "bg-foreground shadow-sm" : "bg-foreground/15"}`}
+      className={`relative w-12 h-6 rounded-full transition-all duration-300 shrink-0 border ${
+        disabled ? "opacity-35 cursor-not-allowed" : "cursor-pointer"
+      } ${
+        enabled
+          ? "bg-primary border-primary shadow-sm"
+          : "bg-secondary border-border"
+      }`}
     >
       <span
-        className={`absolute top-1 w-4 h-4 rounded-full bg-background shadow-md transition-all duration-300 ${
-          enabled ? "left-7" : "left-1"
+        className={`absolute top-0.5 w-4 h-4 rounded-full shadow transition-all duration-300 ${
+          enabled
+            ? "left-6.5 bg-primary-foreground"
+            : "left-1 bg-muted-foreground/60"
         }`}
       />
     </button>
@@ -204,51 +202,50 @@ export function SettingsModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-[2500] flex items-end sm:items-center justify-center font-arabic">
+    <div className="fixed inset-0 z-[2500] flex items-end sm:items-center justify-center font-arabic p-0 sm:p-4">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-background/80 backdrop-blur-xl"
+        className="absolute inset-0 bg-black/55 dark:bg-black/75 backdrop-blur-md"
         onClick={onClose}
       />
 
-      {/* Modal Container */}
-      <div className="relative w-full max-w-lg bg-background border border-foreground/10 rounded-t-[2.5rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-500 max-h-[92vh] flex flex-col">
-        {/* Decorative Background Glows */}
+      {/* Sanctuary Settings Center Modal */}
+      <div className="relative w-full max-w-lg sanctuary-modal rounded-b-none sm:rounded-[1.75rem] overflow-hidden animate-in slide-in-from-bottom sm:zoom-in-95 duration-400 max-h-[92vh] flex flex-col">
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-foreground/5 blur-[100px] rounded-full -translate-y-1/2" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-foreground/5 blur-[80px] rounded-full translate-y-1/2" />
+          <div className="absolute -top-24 right-0 w-72 h-52 sanctuary-canopy-glow rounded-full opacity-70" />
+          <div className="absolute inset-0 islamic-pattern opacity-[0.025]" />
         </div>
 
         {/* Modal Header */}
-        <div className="relative z-10 p-6 pb-2 flex items-center justify-between border-b border-border/50">
+        <div className="relative z-10 px-6 py-4 flex items-center justify-between sanctuary-header-bar">
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-2xl bg-foreground/5 border border-foreground/10 flex items-center justify-center text-foreground/40 hover:text-foreground hover:bg-foreground/10 transition-all active:scale-95"
+            className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-all"
           >
             <X className="w-4 h-4" />
           </button>
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <h2 className="text-xl font-black text-foreground">الإعدادات</h2>
-              <p className="text-[10px] text-foreground/30 uppercase tracking-widest">Settings & Profile</p>
+              <h2 className="text-lg font-black text-foreground">مركز الإعدادات</h2>
+              <p className="text-[10px] text-accent font-bold uppercase tracking-[0.2em]">تخصيص تجربتك في يقين</p>
             </div>
-            <div className="w-10 h-10 rounded-2xl bg-foreground/10 flex items-center justify-center text-foreground">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-accent/30 flex items-center justify-center text-primary">
               <Settings className="w-5 h-5" />
             </div>
           </div>
         </div>
 
-        {/* Modern Navigation Tabs */}
+        {/* Navigation Tabs */}
         <div className="relative z-10 px-6 pt-4 pb-2">
-          <div className="flex gap-1.5 p-1.5 bg-foreground/5 rounded-2xl overflow-x-auto no-scrollbar">
+          <div className="flex gap-1 p-1.5 bg-secondary/70 border border-border rounded-2xl overflow-x-auto no-scrollbar">
             {tabsConfig.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-black transition-all duration-300 whitespace-nowrap ${
                   activeTab === tab.id
-                    ? "bg-foreground text-background shadow-md"
-                    : "text-foreground/50 hover:text-foreground"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <tab.icon className="w-3.5 h-3.5 shrink-0" />
@@ -259,33 +256,30 @@ export function SettingsModal({
         </div>
 
         {/* Modal Body Content */}
-        <div className="relative z-10 flex-1 overflow-y-auto p-6 space-y-4">
-          {/* ══════════════════════════════════════════════════════════════════
-              👤 TAB 1: EDIT PROFILE & ACCOUNT
-              ══════════════════════════════════════════════════════════════════ */}
+        <div className="relative z-10 flex-1 overflow-y-auto p-6 space-y-4 no-scrollbar">
+          {/* ── TAB 1: PROFILE & ACCOUNT ── */}
           {activeTab === "profile" && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              {/* Profile Header Card */}
-              <div className="p-4 bg-foreground/[0.03] border border-border/60 rounded-2xl flex items-center justify-between">
+              <div className="p-4 sanctuary-panel flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
                     onOpenProfile?.();
                   }}
-                  className="px-3 py-1.5 bg-foreground/10 hover:bg-foreground/20 text-foreground border border-foreground/15 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all"
+                  className="px-3 py-1.5 bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/25 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shrink-0"
                 >
-                  <span>عرض الملف الكامل والأوسمة</span>
+                  <span>الملف الكامل والأوسمة</span>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
-                <div className="flex items-center gap-3 text-right">
-                  <div>
-                    <h3 className="font-black text-foreground text-sm">
+                <div className="flex items-center gap-3 text-right min-w-0">
+                  <div className="min-w-0">
+                    <h3 className="font-black text-foreground text-sm truncate">
                       {profileData.displayName || "مستخدم يقين"}
                     </h3>
-                    <p className="text-[11px] text-foreground/40">تعديل بيانات حسابك</p>
+                    <p className="text-[11px] text-muted-foreground">تعديل بيانات حسابك</p>
                   </div>
-                  <div className="w-12 h-12 rounded-xl bg-foreground/10 flex items-center justify-center overflow-hidden border border-foreground/20">
+                  <div className="w-12 h-12 rounded-xl bg-secondary flex items-center justify-center overflow-hidden border-2 border-accent/40 shrink-0">
                     {profileData.photoURL ? (
                       <img
                         src={profileData.photoURL}
@@ -293,159 +287,152 @@ export function SettingsModal({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <User className="w-6 h-6 text-foreground/70" />
+                      <User className="w-5 h-5 text-muted-foreground" />
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Edit Form */}
-              <form onSubmit={handleSaveProfile} className="space-y-3.5">
-                {/* Display Name Input */}
-                <div className="space-y-1.5 text-right">
-                  <label className="text-xs font-bold text-foreground/70 flex items-center justify-end gap-1.5">
-                    <span>الاسم المعروض</span>
-                    <User className="w-3.5 h-3.5 text-foreground/60" />
-                  </label>
-                  <input
-                    type="text"
-                    value={profileData.displayName}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, displayName: e.target.value })
-                    }
-                    placeholder="اكتب اسمك الكامل"
-                    className="w-full p-3 bg-foreground/[0.02] border border-border focus:border-foreground/40 rounded-xl text-sm font-bold text-right text-foreground outline-none transition-all"
-                    required
-                  />
+              {loadingProfile ? (
+                <div className="py-10 flex items-center justify-center">
+                  <Loader2 className="w-6 h-6 text-primary animate-spin" />
                 </div>
-
-                {/* Username Input */}
-                <div className="space-y-1.5 text-right">
-                  <label className="text-xs font-bold text-foreground/70 flex items-center justify-end gap-1.5">
-                    <span>اسم المستخدم (المعرف)</span>
-                    <span className="text-foreground/60 font-mono text-xs">@</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={profileData.username}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, username: e.target.value })
-                    }
-                    placeholder="username"
-                    className="w-full p-3 bg-foreground/[0.02] border border-border focus:border-foreground/40 rounded-xl text-sm font-bold text-right text-foreground outline-none transition-all font-mono"
-                    dir="ltr"
-                  />
-                </div>
-
-                {/* Phone Number Input */}
-                <div className="space-y-1.5 text-right">
-                  <label className="text-xs font-bold text-foreground/70 flex items-center justify-end gap-1.5">
-                    <span>رقم الهاتف (اختياري)</span>
-                    <Phone className="w-3.5 h-3.5 text-foreground/60" />
-                  </label>
-                  <input
-                    type="tel"
-                    value={profileData.phoneNumber}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, phoneNumber: e.target.value })
-                    }
-                    placeholder="010XXXXXXXX"
-                    className="w-full p-3 bg-foreground/[0.02] border border-border focus:border-foreground/40 rounded-xl text-sm font-bold text-right text-foreground outline-none transition-all"
-                    dir="ltr"
-                  />
-                </div>
-
-                {/* Country & Gender */}
-                <div className="grid grid-cols-2 gap-3">
-                  {/* Country */}
+              ) : (
+                <form onSubmit={handleSaveProfile} className="space-y-3.5">
                   <div className="space-y-1.5 text-right">
-                    <label className="text-xs font-bold text-foreground/70 flex items-center justify-end gap-1.5">
-                      <span>الدولة</span>
-                      <MapPin className="w-3.5 h-3.5 text-foreground/60" />
+                    <label className="text-xs font-bold text-muted-foreground flex items-center justify-end gap-1.5">
+                      <span>الاسم المعروض</span>
+                      <User className="w-3.5 h-3.5 text-primary" />
                     </label>
-                    <select
-                      value={profileData.country}
+                    <input
+                      type="text"
+                      value={profileData.displayName}
                       onChange={(e) =>
-                        setProfileData({ ...profileData, country: e.target.value })
+                        setProfileData({ ...profileData, displayName: e.target.value })
                       }
-                      className="w-full p-3 bg-background border border-border focus:border-foreground/40 rounded-xl text-sm font-bold text-right text-foreground outline-none transition-all"
-                    >
-                      <option value="مصر">مصر 🇪🇬</option>
-                      <option value="السعودية">السعودية 🇸🇦</option>
-                      <option value="الإمارات">الإمارات 🇦🇪</option>
-                      <option value="الكويت">الكويت 🇰🇼</option>
-                      <option value="قطر">قطر 🇶🇦</option>
-                      <option value="الجزائر">الجزائر 🇩🇿</option>
-                      <option value="المغرب">المغرب 🇲🇦</option>
-                      <option value="العراق">العراق 🇮🇶</option>
-                      <option value="الأردن">الأردن 🇯🇴</option>
-                      <option value="فلسطين">فلسطين 🇵🇸</option>
-                      <option value="أخرى">أخرى 🌍</option>
-                    </select>
+                      placeholder="اكتب اسمك الكامل"
+                      className="w-full p-3 sanctuary-input text-sm font-bold text-right"
+                      required
+                    />
                   </div>
 
-                  {/* Gender */}
                   <div className="space-y-1.5 text-right">
-                    <label className="text-xs font-bold text-foreground/70">الجنس</label>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setProfileData({ ...profileData, gender: "male" })}
-                        className={`flex-1 py-3 rounded-xl text-xs font-black border transition-all ${
-                          profileData.gender === "male"
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-foreground/[0.02] border-border text-foreground/50"
-                        }`}
+                    <label className="text-xs font-bold text-muted-foreground flex items-center justify-end gap-1.5">
+                      <span>اسم المستخدم (المعرف)</span>
+                      <span className="text-primary font-mono text-xs">@</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={profileData.username}
+                      onChange={(e) =>
+                        setProfileData({ ...profileData, username: e.target.value })
+                      }
+                      placeholder="username"
+                      className="w-full p-3 sanctuary-input text-sm font-bold text-right font-mono"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 text-right">
+                    <label className="text-xs font-bold text-muted-foreground flex items-center justify-end gap-1.5">
+                      <span>رقم الهاتف (اختياري)</span>
+                      <Phone className="w-3.5 h-3.5 text-primary" />
+                    </label>
+                    <input
+                      type="tel"
+                      value={profileData.phoneNumber}
+                      onChange={(e) =>
+                        setProfileData({ ...profileData, phoneNumber: e.target.value })
+                      }
+                      placeholder="010XXXXXXXX"
+                      className="w-full p-3 sanctuary-input text-sm font-bold text-right font-mono"
+                      dir="ltr"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5 text-right">
+                      <label className="text-xs font-bold text-muted-foreground flex items-center justify-end gap-1.5">
+                        <span>الدولة</span>
+                        <MapPin className="w-3.5 h-3.5 text-primary" />
+                      </label>
+                      <select
+                        value={profileData.country}
+                        onChange={(e) =>
+                          setProfileData({ ...profileData, country: e.target.value })
+                        }
+                        className="w-full p-3 sanctuary-input text-sm font-bold text-right"
                       >
-                        ذكر
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setProfileData({ ...profileData, gender: "female" })}
-                        className={`flex-1 py-3 rounded-xl text-xs font-black border transition-all ${
-                          profileData.gender === "female"
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-foreground/[0.02] border-border text-foreground/50"
-                        }`}
-                      >
-                        أنثى
-                      </button>
+                        <option value="مصر">مصر 🇪🇬</option>
+                        <option value="السعودية">السعودية 🇸🇦</option>
+                        <option value="الإمارات">الإمارات 🇦🇪</option>
+                        <option value="الكويت">الكويت 🇰🇼</option>
+                        <option value="قطر">قطر 🇶🇦</option>
+                        <option value="الجزائر">الجزائر 🇩🇿</option>
+                        <option value="المغرب">المغرب 🇲🇦</option>
+                        <option value="العراق">العراق 🇮🇶</option>
+                        <option value="الأردن">الأردن 🇯🇴</option>
+                        <option value="فلسطين">فلسطين 🇵🇸</option>
+                        <option value="أخرى">أخرى 🌍</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5 text-right">
+                      <label className="text-xs font-bold text-muted-foreground">الجنس</label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setProfileData({ ...profileData, gender: "male" })}
+                          className={`flex-1 py-3 rounded-xl text-xs font-black border transition-all ${
+                            profileData.gender === "male"
+                              ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                              : "bg-secondary/50 border-border text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          ذكر
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setProfileData({ ...profileData, gender: "female" })}
+                          className={`flex-1 py-3 rounded-xl text-xs font-black border transition-all ${
+                            profileData.gender === "female"
+                              ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                              : "bg-secondary/50 border-border text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          أنثى
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Save Profile Button */}
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className={`w-full mt-2 py-3.5 rounded-xl font-black text-sm transition-all duration-300 flex items-center justify-center gap-2 shadow-md ${
-                    profileSuccess
-                      ? "bg-foreground text-background"
-                      : "bg-foreground text-background hover:opacity-90 active:scale-95"
-                  }`}
-                >
-                  {savingProfile ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>جارٍ حفظ التعديلات...</span>
-                    </>
-                  ) : profileSuccess ? (
-                    <>
-                      <CheckCircle className="w-4 h-4" />
-                      <span>تم حفظ الملف الشخصي بنجاح!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-4 h-4" />
-                      <span>حفظ تعديلات الملف الشخصي</span>
-                    </>
-                  )}
-                </button>
-              </form>
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="w-full mt-2 py-3.5 rounded-xl font-black text-sm sanctuary-btn-primary transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {savingProfile ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>جارٍ حفظ التعديلات...</span>
+                      </>
+                    ) : profileSuccess ? (
+                      <>
+                        <CheckCircle className="w-4 h-4" />
+                        <span>تم حفظ الملف الشخصي بنجاح!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4" />
+                        <span>حفظ تعديلات الملف الشخصي</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
 
-              {/* Sign Out Action */}
               {auth?.currentUser && (
-                <div className="pt-2">
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -454,7 +441,7 @@ export function SettingsModal({
                         onClose();
                       }
                     }}
-                    className="w-full p-3 rounded-xl bg-foreground/5 border border-border text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition-all font-black text-xs flex items-center justify-center gap-2"
+                    className="w-full p-3 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-foreground hover:bg-secondary transition-all font-black text-xs flex items-center justify-center gap-2"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>تسجيل الخروج من الحساب</span>
@@ -464,43 +451,40 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════════════
-              🔔 TAB 2: NOTIFICATIONS
-              ══════════════════════════════════════════════════════════════════ */}
+          {/* ── TAB 2: NOTIFICATIONS ── */}
           {activeTab === "notifications" && (
-            <div className="space-y-4 animate-in fade-in duration-200">
-              {/* Permission Banner */}
+            <div className="space-y-3.5 animate-in fade-in duration-200">
               {notifPermission !== "granted" && (
-                <div className="p-4 bg-foreground/5 border border-border rounded-2xl flex items-start gap-3 text-right">
+                <div className="p-4 bg-accent/10 border border-accent/35 rounded-2xl flex items-start gap-3 text-right">
+                  {notifPermission !== "denied" && (
+                    <button
+                      onClick={handleRequestPermission}
+                      className="shrink-0 px-3.5 py-1.5 sanctuary-btn-primary rounded-xl text-[11px] font-black"
+                    >
+                      سماح
+                    </button>
+                  )}
                   <div className="flex-1">
                     <p className="text-sm font-black text-foreground">الإشعارات غير مفعّلة</p>
-                    <p className="text-[11px] text-foreground/60 mt-1">
+                    <p className="text-[11px] text-muted-foreground mt-1">
                       {notifPermission === "denied"
                         ? "تم رفض الإشعارات. يرجى السماح من إعدادات المتصفح."
                         : "اضغط للسماح بالإشعارات وتلقي رسائل التشجيع اليومية."}
                     </p>
                   </div>
-                  {notifPermission !== "denied" && (
-                    <button
-                      onClick={handleRequestPermission}
-                      className="shrink-0 px-3 py-1.5 bg-foreground text-background rounded-xl text-[11px] font-black"
-                    >
-                      سماح
-                    </button>
-                  )}
                 </div>
               )}
 
-              {/* Intelligence info */}
-              <div className="p-4 bg-foreground/[0.03] border border-border rounded-2xl flex items-start gap-3 text-right">
-                <Info className="w-4 h-4 text-foreground mt-0.5 shrink-0" />
-                <p className="text-[11px] text-foreground/70 leading-relaxed">
-                  نظام الإشعارات <strong className="text-foreground font-black">ذكي ومخصص لك</strong> — يتابع وردك ونقاطك اليومية لتشجيعك على الاستمرار في طاعة الله!
+              <div className="p-4 sanctuary-panel flex items-start gap-3 text-right">
+                <p className="text-[11px] text-muted-foreground leading-relaxed flex-1">
+                  نظام الإشعارات <strong className="text-foreground font-black">ذكي ومخصص لك</strong> — يتابع وردك ونقاطك اليومية لتشجيعك على الاستمرار في طاعة الله.
                 </p>
+                <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Info className="w-4 h-4" />
+                </div>
               </div>
 
-              {/* Main toggle */}
-              <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl">
+              <div className="p-4 sanctuary-panel">
                 <div className="flex items-center justify-between gap-4">
                   <Toggle
                     enabled={settings.allowNotifications}
@@ -512,13 +496,13 @@ export function SettingsModal({
                   <div className="flex items-center gap-3 text-right">
                     <div>
                       <p className="font-black text-foreground text-sm">السماح بالإشعارات</p>
-                      <p className="text-xs text-foreground/40 mt-0.5">تفعيل/إيقاف جميع التنبيهات</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">تفعيل أو إيقاف جميع التنبيهات</p>
                     </div>
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                         settings.allowNotifications
-                          ? "bg-foreground/10 text-foreground"
-                          : "bg-foreground/5 text-foreground/30"
+                          ? "bg-primary/10 text-primary border border-primary/25"
+                          : "bg-secondary text-muted-foreground"
                       }`}
                     >
                       {settings.allowNotifications ? (
@@ -531,14 +515,12 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {/* Sub-settings */}
               <div
                 className={`space-y-3 transition-opacity duration-300 ${
-                  settings.allowNotifications ? "opacity-100" : "opacity-30 pointer-events-none"
+                  settings.allowNotifications ? "opacity-100" : "opacity-35 pointer-events-none"
                 }`}
               >
-                {/* Daily Quran */}
-                <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl">
+                <div className="p-4 sanctuary-panel">
                   <div className="flex items-center justify-between gap-4">
                     <Toggle
                       enabled={settings.dailyReminder}
@@ -549,19 +531,16 @@ export function SettingsModal({
                     <div className="flex items-center gap-3 text-right">
                       <div>
                         <p className="font-black text-foreground text-sm">تذكير الورد القرآني</p>
-                        <p className="text-[11px] text-foreground/40 mt-0.5">
-                          تنبيه ذكي للورد اليومي 📖
-                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">تنبيه ذكي للورد اليومي</p>
                       </div>
-                      <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground">
+                      <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                         <BookOpen className="w-4 h-4" />
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Friday Kahf */}
-                <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl">
+                <div className="p-4 sanctuary-panel">
                   <div className="flex items-center justify-between gap-4">
                     <Toggle
                       enabled={settings.fridayKahf}
@@ -572,19 +551,16 @@ export function SettingsModal({
                     <div className="flex items-center gap-3 text-right">
                       <div>
                         <p className="font-black text-foreground text-sm">تذكير سورة الكهف</p>
-                        <p className="text-[11px] text-foreground/40 mt-0.5">
-                          كل يوم جمعة مع إشعار خاص 🌿
-                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">كل يوم جمعة مع إشعار خاص</p>
                       </div>
-                      <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground">
+                      <div className="w-8 h-8 rounded-xl bg-accent/15 text-accent flex items-center justify-center">
                         <Heart className="w-4 h-4" />
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Reminder Hour */}
-                <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl">
+                <div className="p-4 sanctuary-panel">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
                       <button
@@ -595,12 +571,12 @@ export function SettingsModal({
                             reminderHour: Math.min(23, s.reminderHour + 1),
                           }))
                         }
-                        className="w-7 h-7 rounded-lg bg-foreground/10 flex items-center justify-center text-foreground/60 hover:bg-foreground/20 hover:text-foreground transition-all font-black"
+                        className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-foreground hover:border-primary/40 transition-all font-black"
                       >
                         +
                       </button>
                       <div className="w-14 text-center">
-                        <p className="text-lg font-black text-foreground font-mono">
+                        <p className="text-base font-black text-primary font-mono tabular-nums">
                           {String(settings.reminderHour).padStart(2, "0")}:00
                         </p>
                       </div>
@@ -612,7 +588,7 @@ export function SettingsModal({
                             reminderHour: Math.max(0, s.reminderHour - 1),
                           }))
                         }
-                        className="w-7 h-7 rounded-lg bg-foreground/10 flex items-center justify-center text-foreground/60 hover:bg-foreground/20 hover:text-foreground transition-all font-black"
+                        className="w-8 h-8 rounded-lg bg-secondary border border-border flex items-center justify-center text-foreground hover:border-primary/40 transition-all font-black"
                       >
                         -
                       </button>
@@ -620,30 +596,28 @@ export function SettingsModal({
                     <div className="flex items-center gap-3 text-right">
                       <div>
                         <p className="font-black text-foreground text-sm">ساعة التذكير اليومي</p>
-                        <p className="text-[11px] text-foreground/40 mt-0.5">
-                          الوقت المفضل لإرسال الإشعار
-                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">الوقت المفضل لإرسال الإشعار</p>
                       </div>
-                      <div className="w-8 h-8 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground">
+                      <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                         <Clock className="w-4 h-4" />
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Sound Test */}
-                <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl flex items-center justify-between gap-4">
+                <div className="p-4 sanctuary-panel flex items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={testNotificationSound}
                     disabled={testingSound}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 ${
                       testingSound
-                        ? "bg-foreground/20 text-foreground"
-                        : "bg-foreground/10 text-foreground/70 hover:bg-foreground/20 hover:text-foreground"
+                        ? "bg-primary/15 border-primary/30 text-primary"
+                        : "bg-secondary border-border text-foreground hover:border-primary/40"
                     }`}
                   >
-                    {testingSound ? "🔊 يُشغَّل..." : "اختبار الصوت"}
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>{testingSound ? "يُشغَّل..." : "اختبار الصوت"}</span>
                   </button>
                   <p className="text-xs font-bold text-foreground text-right">
                     تجربة صوت إشعار يقين
@@ -651,15 +625,10 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {/* Save Notifications Button */}
               <button
                 type="button"
                 onClick={handleSaveNotifs}
-                className={`w-full py-3.5 rounded-xl font-black text-sm transition-all duration-300 flex items-center justify-center gap-2 ${
-                  savedNotifs
-                    ? "bg-foreground text-background"
-                    : "bg-foreground text-background hover:opacity-90 active:scale-95 shadow-md"
-                }`}
+                className="w-full py-3.5 rounded-xl font-black text-sm sanctuary-btn-primary transition-all duration-300 flex items-center justify-center gap-2"
               >
                 {savedNotifs ? (
                   <>
@@ -676,24 +645,20 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════════════
-              💖 TAB 3: SALAWAT ON PROPHET
-              ══════════════════════════════════════════════════════════════════ */}
+          {/* ── TAB 3: SALAWAT ON PROPHET ── */}
           {activeTab === "salawat" && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              {/* Banner */}
-              <div className="p-4 bg-foreground/[0.03] border border-border rounded-2xl text-right flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-foreground/10 flex items-center justify-center">
-                  <Heart className="w-5 h-5 text-foreground" />
+              <div className="p-4 rounded-2xl bg-accent/10 border border-accent/35 text-right flex items-center justify-between gap-3">
+                <div className="w-10 h-10 rounded-xl bg-accent/20 text-accent flex items-center justify-center shrink-0">
+                  <Heart className="w-5 h-5" />
                 </div>
                 <div>
                   <p className="font-black text-foreground text-sm">اللهم صلِّ وسلِّم على نبينا محمد ﷺ</p>
-                  <p className="text-[11px] text-foreground/50 mt-0.5">تذكير صوتي دوري بالصلاة على الحبيب</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">تذكير صوتي دوري بالصلاة على الحبيب</p>
                 </div>
               </div>
 
-              {/* Main toggle */}
-              <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl">
+              <div className="p-4 sanctuary-panel">
                 <div className="flex items-center justify-between gap-4">
                   <Toggle
                     enabled={settings.salawatEnabled}
@@ -704,13 +669,13 @@ export function SettingsModal({
                   <div className="flex items-center gap-3 text-right">
                     <div>
                       <p className="font-black text-foreground text-sm">تفعيل التذكير الصوتي</p>
-                      <p className="text-xs text-foreground/40 mt-0.5">صوت عذب يذكرك بالصلاة على النبي</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">صوت عذب يذكرك بالصلاة على النبي</p>
                     </div>
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                         settings.salawatEnabled
-                          ? "bg-foreground/10 text-foreground"
-                          : "bg-foreground/5 text-foreground/30"
+                          ? "bg-primary/10 text-primary border border-primary/25"
+                          : "bg-secondary text-muted-foreground"
                       }`}
                     >
                       <Heart className="w-4 h-4" />
@@ -719,16 +684,15 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {/* Intervals */}
               <div
                 className={`space-y-3 transition-opacity duration-300 ${
-                  settings.salawatEnabled ? "opacity-100" : "opacity-30 pointer-events-none"
+                  settings.salawatEnabled ? "opacity-100" : "opacity-35 pointer-events-none"
                 }`}
               >
-                <p className="text-xs font-black text-foreground/40 uppercase tracking-wider text-right">
+                <p className="text-xs font-black text-muted-foreground text-right px-1">
                   تكرار التذكير
                 </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   {[
                     { label: "كل ١٥ دقيقة", value: 15 },
                     { label: "كل ٣٠ دقيقة", value: 30 },
@@ -748,8 +712,8 @@ export function SettingsModal({
                       }
                       className={`p-3 rounded-xl text-xs font-black transition-all border text-right ${
                         settings.salawatIntervalMinutes === opt.value
-                          ? "bg-foreground text-background border-foreground shadow-sm"
-                          : "bg-foreground/[0.02] border-border text-foreground/50 hover:border-foreground/20 hover:text-foreground"
+                          ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                          : "bg-card border-border text-muted-foreground hover:border-accent/45 hover:text-foreground"
                       }`}
                     >
                       {opt.label}
@@ -757,19 +721,19 @@ export function SettingsModal({
                   ))}
                 </div>
 
-                {/* Test Salawat */}
-                <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl flex items-center justify-between gap-4">
+                <div className="p-4 sanctuary-panel flex items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={testSalawatSound}
                     disabled={testingSalawat}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 ${
                       testingSalawat
-                        ? "bg-foreground/20 text-foreground"
-                        : "bg-foreground/10 text-foreground/70 hover:bg-foreground/20 hover:text-foreground"
+                        ? "bg-primary/15 border-primary/30 text-primary"
+                        : "bg-secondary border-border text-foreground hover:border-primary/40"
                     }`}
                   >
-                    {testingSalawat ? "🔊 يُشغَّل..." : "تجربة الصوت"}
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>{testingSalawat ? "يُشغَّل..." : "تجربة الصوت"}</span>
                   </button>
                   <p className="text-xs font-bold text-foreground text-right">
                     استمع إلى صوت التذكير الآن
@@ -777,15 +741,10 @@ export function SettingsModal({
                 </div>
               </div>
 
-              {/* Save Salawat Button */}
               <button
                 type="button"
                 onClick={handleSaveNotifs}
-                className={`w-full py-3.5 rounded-xl font-black text-sm transition-all duration-300 flex items-center justify-center gap-2 ${
-                  savedNotifs
-                    ? "bg-foreground text-background"
-                    : "bg-foreground text-background hover:opacity-90 active:scale-95 shadow-md"
-                }`}
+                className="w-full py-3.5 rounded-xl font-black text-sm sanctuary-btn-primary transition-all duration-300 flex items-center justify-center gap-2"
               >
                 {savedNotifs ? (
                   <>
@@ -802,28 +761,88 @@ export function SettingsModal({
             </div>
           )}
 
-          {/* ══════════════════════════════════════════════════════════════════
-              🎨 TAB 4: APPEARANCE & APP SETTINGS
-              ══════════════════════════════════════════════════════════════════ */}
+          {/* ── TAB 4: APPEARANCE & SANCTUARY AMBIENCE ── */}
           {activeTab === "appearance" && (
             <div className="space-y-3.5 animate-in fade-in duration-200">
-              {/* Theme Toggle Option */}
-              <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="px-4 py-2 bg-foreground/10 hover:bg-foreground/20 text-foreground border border-foreground/15 rounded-xl text-xs font-black flex items-center gap-2 transition-all active:scale-95"
-                >
-                  {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                  <span>{theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}</span>
-                </button>
-                <div className="text-right">
-                  <h4 className="font-black text-foreground text-sm">مظهر التطبيق</h4>
-                  <p className="text-[11px] text-foreground/40 mt-0.5">
-                    الوضع الحالي: {theme === "dark" ? "الداكن 🌙" : "الفاتح ☀️"}
-                  </p>
+              {/* Theme Mode Selector */}
+              <div className="p-4 sanctuary-panel space-y-3.5">
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="sanctuary-pill px-3 py-1 text-[11px] font-bold text-primary hover:border-primary/40 transition-colors"
+                  >
+                    تبديل سريع
+                  </button>
+                  <div className="text-right">
+                    <h4 className="font-black text-foreground text-sm">مظهر المحراب</h4>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      الوضع الحالي: {theme === "dark" ? "ليل الخشوع (داكن)" : "صباح السكينة (فاتح)"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setTheme("light")}
+                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-end gap-3 text-right ${
+                      theme === "light"
+                        ? "bg-primary/10 border-primary text-primary shadow-sm"
+                        : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <div>
+                      <span className="block text-xs font-black">صباح السكينة</span>
+                      <span className="block text-[10px] opacity-75">الوضع النهاري</span>
+                    </div>
+                    <Sun className="w-5 h-5 shrink-0" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTheme("dark")}
+                    className={`p-3.5 rounded-xl border transition-all flex items-center justify-end gap-3 text-right ${
+                      theme === "dark"
+                        ? "bg-primary/10 border-primary text-primary shadow-sm"
+                        : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <div>
+                      <span className="block text-xs font-black">ليل الخشوع</span>
+                      <span className="block text-[10px] opacity-75">الوضع الليلي</span>
+                    </div>
+                    <Moon className="w-5 h-5 shrink-0" />
+                  </button>
                 </div>
               </div>
+
+              {/* Bakhoor Ambient Atmosphere Toggle */}
+              <div className="p-4 sanctuary-panel flex items-center justify-between gap-4">
+                <Toggle
+                  enabled={bakhoorEnabled}
+                  onToggle={toggleBakhoor}
+                />
+                <div className="flex items-center gap-3 text-right">
+                  <div>
+                    <h4 className="font-black text-foreground text-sm">أجواء البخور والعود</h4>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      وهج العود وتأثيرات الخلفية الهادئة أثناء التلاوة
+                    </p>
+                  </div>
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                      bakhoorEnabled
+                        ? "bg-accent/15 text-accent border-accent/35"
+                        : "bg-secondary text-muted-foreground border-border"
+                    }`}
+                  >
+                    <Wind className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="sanctuary-gold-hairline my-1" />
 
               {/* User Onboarding Guide */}
               <button
@@ -832,19 +851,15 @@ export function SettingsModal({
                   onClose();
                   window.dispatchEvent(new CustomEvent("show_onboarding"));
                 }}
-                className="w-full p-4 bg-foreground/[0.02] border border-border hover:border-foreground/30 hover:bg-foreground/[0.04] rounded-2xl flex items-center justify-between text-right transition-all group"
+                className="w-full p-4 sanctuary-panel hover:border-accent/45 flex items-center justify-between text-right transition-all group"
               >
-                <ChevronLeft className="w-4 h-4 text-foreground/30 group-hover:text-foreground group-hover:-translate-x-1 transition-all" />
+                <ChevronLeft className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:-translate-x-1 transition-all" />
                 <div className="flex items-center gap-3">
                   <div>
-                    <h4 className="font-black text-foreground text-sm group-hover:text-foreground transition-colors">
-                      دليل استخدام منصة يقين 📖
-                    </h4>
-                    <p className="text-[11px] text-foreground/40 mt-0.5">
-                      جولة تعريفية بجميع ميزات التطبيق
-                    </p>
+                    <h4 className="font-black text-foreground text-sm">دليل استخدام منصة يقين</h4>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">جولة تعريفية بجميع ميزات التطبيق</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <Info className="w-4 h-4" />
                   </div>
                 </div>
@@ -858,19 +873,15 @@ export function SettingsModal({
                   if (onOpenFeedback) onOpenFeedback();
                   else window.dispatchEvent(new CustomEvent("open_feedback_modal"));
                 }}
-                className="w-full p-4 bg-foreground/[0.02] border border-border hover:border-foreground/30 hover:bg-foreground/[0.04] rounded-2xl flex items-center justify-between text-right transition-all group"
+                className="w-full p-4 sanctuary-panel hover:border-accent/45 flex items-center justify-between text-right transition-all group"
               >
-                <ChevronLeft className="w-4 h-4 text-foreground/30 group-hover:text-foreground group-hover:-translate-x-1 transition-all" />
+                <ChevronLeft className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:-translate-x-1 transition-all" />
                 <div className="flex items-center gap-3">
                   <div>
-                    <h4 className="font-black text-foreground text-sm group-hover:text-foreground transition-colors">
-                      إرسال اقتراح أو ملاحظة 💬
-                    </h4>
-                    <p className="text-[11px] text-foreground/40 mt-0.5">
-                      نرحب بمقترحاتك لتطوير المنصة
-                    </p>
+                    <h4 className="font-black text-foreground text-sm">إرسال اقتراح أو ملاحظة</h4>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">نرحب بمقترحاتك لتطوير المنصة</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <MessageCircle className="w-4 h-4" />
                   </div>
                 </div>
@@ -881,27 +892,27 @@ export function SettingsModal({
                 href="https://www.instagram.com/youssef_osama04"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-4 bg-foreground/[0.02] border border-border hover:border-foreground/30 rounded-2xl flex items-center justify-between text-right transition-all group block"
+                className="p-4 sanctuary-panel hover:border-accent/45 flex items-center justify-between text-right transition-all group block"
               >
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground/80">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
                   <span>تواصل معي</span>
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </div>
                 <div className="flex items-center gap-3">
                   <div>
                     <h4 className="font-black text-foreground text-sm">مطور المنصة: يوسف أسامة</h4>
-                    <p className="text-[11px] text-foreground/50 font-mono mt-0.5">@youssef_osama04</p>
+                    <p className="text-[11px] text-muted-foreground font-mono mt-0.5">@youssef_osama04</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground shrink-0">
+                  <div className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0">
                     <Heart className="w-4 h-4" />
                   </div>
                 </div>
               </a>
 
               {/* App Version Info */}
-              <div className="p-4 bg-foreground/[0.02] border border-border rounded-2xl text-center space-y-1">
+              <div className="p-4 bg-secondary/40 border border-border rounded-2xl text-center space-y-1">
                 <p className="text-xs font-black text-foreground">يقين القرآن الكريم · الإصدار 21.0</p>
-                <p className="text-[10px] text-foreground/40">صنع خالصاً لوجه الله تعالى 🤍</p>
+                <p className="text-[11px] text-muted-foreground">صُنع خالصاً لوجه الله تعالى</p>
               </div>
             </div>
           )}

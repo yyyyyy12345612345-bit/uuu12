@@ -127,16 +127,17 @@ export function FeedbackButton() {
         transition={{ type: "spring", stiffness: 300, damping: 20 }}
         onClick={() => { if (!isDragging.current) setIsOpen(true); }}
         className={`fixed bottom-36 left-4 sm:left-6 z-[400] w-12 h-12 rounded-full flex items-center justify-center group cursor-grab active:cursor-grabbing ${isOpen ? "pointer-events-none" : ""}`}
+        title="صندوق الشكاوى والاقتراحات"
       >
-        <div className="relative w-full h-full bg-gradient-to-br from-[#1a1a1a] to-[#000] border border-[#ea580c]/50 rounded-full flex items-center justify-center overflow-hidden shadow-[0_0_15px_rgba(234,88,12,0.3)] hover:border-[#ea580c] transition-colors">
-          <Megaphone className="w-5 h-5 text-[#ea580c]" />
+        <div className="relative w-full h-full bg-card/95 backdrop-blur-md border border-accent/45 rounded-full flex items-center justify-center overflow-hidden shadow-lg shadow-accent/15 hover:border-primary hover:scale-105 transition-all">
+          <Megaphone className="w-5 h-5 text-accent group-hover:text-primary transition-colors" />
         </div>
       </motion.button>
 
       {/* Complaints Form Modal */}
       <AnimatePresence>
         {isOpen && (
-          <div className="fixed inset-0 z-[1500] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-[1500] flex items-center justify-center p-4 bg-black/55 backdrop-blur-md animate-in fade-in duration-200" dir="rtl">
             {/* Backdrop click to close */}
             <div className="fixed inset-0" onClick={() => setIsOpen(false)} />
 
@@ -145,37 +146,37 @@ export function FeedbackButton() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="force-dark relative w-full max-w-md bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-[2.5rem] p-6 lg:p-8 text-right shadow-2xl font-arabic overflow-hidden"
+              className="sanctuary-modal relative w-full max-w-md rounded-[2rem] p-6 lg:p-8 text-right shadow-2xl font-arabic overflow-hidden"
             >
-              {/* Decorative Glow */}
-              <div className="absolute top-0 right-0 w-32 h-32 bg-[#ea580c]/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
+              <div className="sanctuary-canopy-glow" />
 
               {/* Close Button */}
               <button 
                 onClick={() => setIsOpen(false)}
-                className="absolute top-6 left-6 text-white/40 hover:text-white transition-colors p-2 rounded-xl hover:bg-white/5"
+                className="absolute top-5 left-5 text-muted-foreground hover:text-foreground transition-colors p-2 rounded-xl bg-secondary/70 border border-border hover:bg-secondary"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
 
               {/* Header */}
-              <div className="flex items-center gap-3.5 mb-6">
-                <div className="w-11 h-11 rounded-2xl bg-[#ea580c]/10 border border-[#ea580c]/25 flex items-center justify-center text-[#ea580c] shadow-lg shadow-[#ea580c]/5">
-                  <Megaphone className="w-5.5 h-5.5" />
+              <div className="flex items-center gap-3.5 mb-6 relative z-10">
+                <div className="w-11 h-11 rounded-2xl bg-accent/12 border border-accent/30 flex items-center justify-center text-accent shadow-sm">
+                  <Megaphone className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-white leading-tight">صندوق الشكاوى والاقتراحات</h3>
-                  <p className="text-[10px] text-white/40 font-bold uppercase tracking-wider mt-1">تواصل معنا مباشرة لتحسين تجربتك</p>
+                  <h3 className="text-lg font-black text-foreground leading-tight">صندوق الشكاوى والاقتراحات</h3>
+                  <p className="text-[11px] text-muted-foreground font-bold mt-0.5">تواصل معنا مباشرة لتحسين تجربتك</p>
                 </div>
               </div>
 
               {/* Form */}
-              <form onSubmit={handleSubmit} className="space-y-4.5">
+              <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
                 {/* Name Input */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] px-1 flex items-center gap-1.5 justify-end">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-black text-muted-foreground px-1 flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-primary" />
                     <span>الاسم الكامل</span>
-                    <User className="w-3.5 h-3.5" />
                   </label>
                   <input
                     type="text"
@@ -183,31 +184,31 @@ export function FeedbackButton() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="أدخل اسمك الكريم..."
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#ea580c]/40 focus:bg-white/[0.05] transition-all text-right shadow-inner"
+                    className="sanctuary-input w-full rounded-xl px-4 py-3 text-sm font-bold text-right"
                   />
                 </div>
 
                 {/* Phone Input */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] px-1 flex items-center gap-1.5 justify-end">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-black text-muted-foreground px-1 flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-primary" />
                     <span>رقم الهاتف للتواصل (اختياري)</span>
-                    <Phone className="w-3.5 h-3.5" />
                   </label>
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="01XXXXXXXXX..."
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#ea580c]/40 focus:bg-white/[0.05] transition-all text-left shadow-inner"
+                    className="sanctuary-input w-full rounded-xl px-4 py-3 text-sm font-bold text-left"
                     dir="ltr"
                   />
                 </div>
 
                 {/* Message Input */}
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em] px-1 flex items-center gap-1.5 justify-end">
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-black text-muted-foreground px-1 flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-primary" />
                     <span>تفاصيل الشكوى أو المقترح</span>
-                    <MessageSquare className="w-3.5 h-3.5" />
                   </label>
                   <textarea
                     required
@@ -215,7 +216,7 @@ export function FeedbackButton() {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="اكتب تفاصيل رسالتك أو شكواك هنا..."
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-xl px-4 py-3.5 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#ea580c]/40 focus:bg-white/[0.05] transition-all text-right resize-none shadow-inner"
+                    className="sanctuary-input w-full rounded-xl px-4 py-3 text-sm font-bold text-right resize-none"
                   />
                 </div>
 
@@ -224,16 +225,16 @@ export function FeedbackButton() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-4 bg-gradient-to-r from-[#ea580c] to-amber-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-[#ea580c]/10 hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {loading ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin text-white" />
+                        <Loader2 className="w-4 h-4 animate-spin" />
                         <span>جاري الإرسال...</span>
                       </>
                     ) : (
                       <>
-                        <Send className="w-4 h-4 text-white" />
+                        <Send className="w-4 h-4" />
                         <span>إرسال الرسالة الآن</span>
                       </>
                     )}

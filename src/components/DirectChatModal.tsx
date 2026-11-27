@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { X, Send, Loader2, MessageCircle, User } from "lucide-react";
 import { auth, db } from "@/lib/firebase";
-import { 
-  doc, getDoc, setDoc, updateDoc, collection, addDoc, 
+import {
+  doc, getDoc, setDoc, updateDoc, collection, addDoc,
   serverTimestamp, onSnapshot, query, orderBy, limit, increment
 } from "firebase/firestore";
 
@@ -80,7 +80,7 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
       const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() } as Message));
       setMessages(msgs);
       setLoadingMessages(false);
-      
+
       // Clear unread count for me
       const chatRef = doc(db, "chats", chatId);
       getDoc(chatRef).then(chatSnap => {
@@ -141,7 +141,7 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
       } else {
         await updateDoc(chatRef, updateData);
       }
-      
+
       scrollToBottom();
     } catch (err) {
       console.error("Error sending message:", err);
@@ -157,49 +157,62 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[3100] bg-black/95 backdrop-blur-xl flex items-center justify-center p-4 font-['Tajawal'] select-none">
+    <div className="fixed inset-0 z-[1200] bg-black/60 dark:bg-black/75 backdrop-blur-md flex items-center justify-center p-4 font-['Tajawal'] select-none">
       <div className="absolute inset-0" onClick={onClose} />
-      
-      <div className="relative w-full max-w-lg h-[80vh] bg-[#0c0d10] border border-white/10 rounded-[3rem] shadow-[0_30px_70px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col animate-in zoom-in-95 duration-500 force-dark">
-        <div className="absolute inset-0 islamic-pattern opacity-[0.02] pointer-events-none" />
-        
+
+      <div className="sanctuary-modal relative w-full max-w-lg h-[80vh] overflow-hidden flex flex-col animate-in zoom-in-95 duration-300">
+        <div className="absolute inset-0 islamic-pattern opacity-[0.03] pointer-events-none" />
+
         {/* Chat Header */}
-        <header className="px-6 py-4 border-b border-white/10 flex items-center justify-between bg-black/30 backdrop-blur-2xl shrink-0 relative z-10">
-          <button 
-            onClick={onClose} 
-            className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 text-white/50 hover:text-white flex items-center justify-center transition-all"
+        <header className="sanctuary-header-bar px-6 py-4 flex items-center justify-between shrink-0 relative z-10">
+          <div className="flex items-center gap-3 text-right">
+            {partner?.photoURL ? (
+              <img
+                src={partner.photoURL}
+                alt=""
+                className="w-10 h-10 rounded-full border border-accent/35 object-cover"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center border border-border text-muted-foreground">
+                <User className="w-5 h-5" />
+              </div>
+            )}
+            <div>
+              <h3 className="text-sm font-black text-foreground">
+                {loadingPartner ? "جاري التحميل..." : partner?.displayName}
+              </h3>
+              <p className="text-[11px] text-primary font-bold">
+                {loadingPartner ? "" : `@${partner?.username}`}
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="w-10 h-10 rounded-xl bg-secondary border border-border text-muted-foreground hover:text-foreground hover:border-accent/50 flex items-center justify-center transition-all"
+            aria-label="إغلاق"
           >
             <X className="w-5 h-5" />
           </button>
-          
-          <div className="flex items-center gap-3 text-right">
-            <div>
-              <h3 className="text-sm font-black text-white">{loadingPartner ? "جاري التحميل..." : partner?.displayName}</h3>
-              <p className="text-[10px] text-primary/60 font-bold">{loadingPartner ? "" : `@${partner?.username}`}</p>
-            </div>
-            {partner?.photoURL ? (
-              <img src={partner.photoURL} alt="" className="w-10 h-10 rounded-full border border-white/10 object-cover" />
-            ) : (
-              <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
-                <User className="w-5 h-5 text-white/40" />
-              </div>
-            )}
-          </div>
         </header>
 
         {/* Messages Body */}
-        <main className="flex-1 overflow-y-auto no-scrollbar p-6 space-y-4 bg-transparent relative z-10">
+        <main className="flex-1 overflow-y-auto no-scrollbar p-5 md:p-6 space-y-3.5 bg-background/40 relative z-10">
           {loadingMessages ? (
             <div className="h-full w-full flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-8 h-8 text-primary animate-spin" />
-              <p className="text-xs text-white/30 font-bold">تحميل المحادثة...</p>
+              <p className="text-xs text-muted-foreground font-bold">تحميل المحادثة...</p>
             </div>
           ) : messages.length === 0 ? (
-            <div className="h-full w-full flex flex-col items-center justify-center text-center gap-4 text-white/20">
-              <MessageCircle className="w-12 h-12" />
+            <div className="h-full w-full flex flex-col items-center justify-center text-center gap-4 text-muted-foreground">
+              <div className="w-14 h-14 rounded-2xl bg-secondary border border-border flex items-center justify-center text-primary">
+                <MessageCircle className="w-7 h-7" />
+              </div>
               <div>
-                <p className="text-sm font-black">لا توجد رسائل بينكما بعد</p>
-                <p className="text-[11px] font-bold mt-1">ابدأوا الآن بالسلام والكلمة الطيبة 🌿</p>
+                <p className="text-sm font-black text-foreground">لا توجد رسائل بينكما بعد</p>
+                <p className="text-xs font-semibold text-muted-foreground mt-1">
+                  ابدأوا الآن بالسلام والكلمة الطيبة
+                </p>
               </div>
             </div>
           ) : (
@@ -207,13 +220,21 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
               const isMe = msg.senderId === myUid;
               return (
                 <div key={msg.id} className={`flex w-full ${isMe ? "justify-start" : "justify-end"}`}>
-                  <div className={`max-w-[75%] rounded-[1.8rem] px-5 py-3 shadow-lg relative group ${
-                    isMe 
-                      ? "bg-primary text-primary-foreground rounded-tl-sm text-right" 
-                      : "bg-white/5 border border-white/5 text-white rounded-tr-sm text-right"
-                  }`}>
-                    <p className="text-sm leading-relaxed font-bold break-words whitespace-pre-wrap">{msg.text}</p>
-                    <span className={`block text-[8px] mt-1 font-mono ${isMe ? "text-primary-foreground/70" : "text-white/35"}`}>
+                  <div
+                    className={`max-w-[78%] rounded-2xl px-4 py-3 shadow-sm relative group text-right ${
+                      isMe
+                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                        : "bg-card border border-border text-foreground rounded-tl-sm"
+                    }`}
+                  >
+                    <p className="text-sm leading-relaxed font-bold break-words whitespace-pre-wrap select-text">
+                      {msg.text}
+                    </p>
+                    <span
+                      className={`block text-[9px] mt-1 font-mono ${
+                        isMe ? "text-primary-foreground/75" : "text-muted-foreground"
+                      }`}
+                    >
                       {formatMessageTime(msg.createdAt)}
                     </span>
                   </div>
@@ -225,25 +246,25 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
         </main>
 
         {/* Input Footer */}
-        <footer className="p-4 border-t border-white/10 bg-black/20 shrink-0 relative z-10">
-          <form onSubmit={handleSendMessage} className="flex gap-2 items-center">
-            <input 
+        <footer className="p-4 border-t border-border bg-card/90 shrink-0 relative z-10">
+          <form onSubmit={handleSendMessage} className="flex gap-2.5 items-center">
+            <input
               value={inputText}
               onChange={e => setInputText(e.target.value)}
               placeholder="اكتب رسالتك..."
-              className="flex-1 bg-white/5 border border-white/10 rounded-2xl py-3 px-5 text-sm outline-none focus:border-primary/50 text-white font-bold text-right"
+              className="sanctuary-input flex-1 py-3 px-4 text-sm font-bold text-right placeholder:text-muted-foreground/70"
               maxLength={400}
             />
-            <button 
+            <button
               type="submit"
               disabled={!inputText.trim() || sending}
-              className="w-12 h-12 bg-primary text-primary-foreground rounded-2xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
+              className="sanctuary-btn-primary w-12 h-12 rounded-xl transition-all flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              aria-label="إرسال"
             >
               {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5 rotate-180" />}
             </button>
           </form>
         </footer>
-
       </div>
     </div>
   );

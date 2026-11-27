@@ -90,37 +90,28 @@ export function PrayerYearCalendarView({ calendar }: Props) {
   const selectedFullDate = selectedDateObj.toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <section className="relative w-full max-w-4xl mx-auto my-6 font-arabic select-none">
-      {/* ─── Hanging Calendar Top Bar (هيكل النتيجة المعلقة) ─── */}
-      <div className="relative mx-auto w-[92%] h-7 rounded-t-2xl bg-gradient-to-r from-amber-900 via-stone-800 to-amber-950 border-t border-x border-amber-600/40 shadow-lg flex items-center justify-between px-8 z-10">
-        {/* Metallic Hanging Rivets/Rings */}
-        <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 shadow-inner border border-amber-700/60" />
+    <section className="relative w-full max-w-4xl mx-auto my-4 font-arabic select-none">
+      {/* ─── Hanging Sanctuary Oud Brass Top Bar ─── */}
+      <div className="relative mx-auto w-[92%] h-7 rounded-t-2xl bg-gradient-to-r from-[#2D2218] via-[#4A3623] to-[#2D2218] border-t border-x border-accent/40 shadow-md flex items-center justify-between px-8 z-10">
+        <div className="w-3 h-3 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-700 shadow-inner border border-amber-800/60" />
         <div className="flex items-center gap-2">
-          <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-          <span className="text-[9px] font-black text-amber-200 tracking-wider">تقويم نتيجة مواقيت الصلاة</span>
+          <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+          <span className="text-[10px] font-black text-amber-100/95 tracking-wide">تقويم مواقيت الصلاة السنوي</span>
         </div>
-        <div className="w-3.5 h-3.5 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-600 shadow-inner border border-amber-700/60" />
+        <div className="w-3 h-3 rounded-full bg-gradient-to-br from-amber-200 via-amber-400 to-amber-700 shadow-inner border border-amber-800/60" />
       </div>
 
-      {/* ─── Main Calendar Sheet (ورقة النتيجة الحائطية) ─── */}
-      <div className={`rounded-3xl p-5 md:p-8 shadow-2xl border transition-all duration-300 relative overflow-hidden ${
-        isDark 
-          ? "bg-[#0c101b] border-zinc-800/80 shadow-black/60 text-white" 
-          : "bg-white border-stone-200 shadow-xl shadow-stone-200/50 text-zinc-900"
-      }`}>
-
-        {/* Paper Corner Cut / Binder Shadow */}
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-b from-black/20 to-transparent" />
+      {/* ─── Main Calendar Sheet (Sanctuary Parchment / Midnight Velvet) ─── */}
+      <div className="sanctuary-card rounded-3xl p-5 md:p-8 shadow-xl transition-all duration-300 relative overflow-hidden">
+        <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
 
         {/* Header: Month, Year, Navigation */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/40 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/60 mb-6">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={prevMonth}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-                isDark ? "bg-zinc-800/80 hover:bg-zinc-700 text-white" : "bg-stone-100 hover:bg-stone-200 text-zinc-800"
-              }`}
+              className="w-9 h-9 rounded-xl bg-secondary/80 hover:bg-secondary border border-border text-foreground flex items-center justify-center transition-all"
               title="الشهر السابق"
             >
               <ChevronRight className="w-5 h-5" />
@@ -128,18 +119,14 @@ export function PrayerYearCalendarView({ calendar }: Props) {
             <button
               type="button"
               onClick={jumpToToday}
-              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
-                isDark ? "bg-primary/20 text-primary hover:bg-primary/30" : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-              }`}
+              className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-primary/10 text-primary border border-primary/25 hover:bg-primary/20 transition-all"
             >
               اليوم
             </button>
             <button
               type="button"
               onClick={nextMonth}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
-                isDark ? "bg-zinc-800/80 hover:bg-zinc-700 text-white" : "bg-stone-100 hover:bg-stone-200 text-zinc-800"
-              }`}
+              className="w-9 h-9 rounded-xl bg-secondary/80 hover:bg-secondary border border-border text-foreground flex items-center justify-center transition-all"
               title="الشهر القادم"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -147,49 +134,43 @@ export function PrayerYearCalendarView({ calendar }: Props) {
           </div>
 
           <div className="text-right">
-            <div className="flex items-center justify-end gap-2 text-primary mb-1">
-              <CalendarDays className="w-4 h-4 text-emerald-500" />
+            <div className="flex items-center justify-end gap-2 text-accent mb-1">
+              <CalendarDays className="w-4 h-4 text-primary" />
               <span className="text-[11px] font-black uppercase tracking-wider">تقويم المواقيت الشهرية</span>
             </div>
-            <h3 className={`text-2xl md:text-3xl font-black ${isDark ? "text-white" : "text-zinc-950"}`}>
+            <h3 className="text-2xl md:text-3xl font-black text-foreground">
               {AR_MONTHS[month]} {year}
             </h3>
-            <p className={`text-[11px] font-bold flex items-center justify-end gap-1.5 mt-0.5 ${isDark ? "text-zinc-400" : "text-stone-500"}`}>
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+            <p className="text-[11px] font-bold text-muted-foreground flex items-center justify-end gap-1.5 mt-0.5">
+              <span className="w-2 h-2 rounded-full bg-primary inline-block" />
               محفوظ محلياً — يعمل بدون إنترنت
             </p>
           </div>
         </div>
 
-        {/* ─── Day-of-Week Row (صف أيام الأسبوع: أحد، إثن، ثلا، أرب، خمي، جمع، سبت) ─── */}
+        {/* ─── Day-of-Week Row ─── */}
         <div className="grid grid-cols-7 gap-1.5 text-center mb-3">
           {WEEKDAY_NAMES.map((d) => (
             <div
               key={d.short}
               className={`py-2 rounded-xl text-xs font-black transition-colors ${
                 d.isJumua
-                  ? isDark
-                    ? "bg-emerald-950/40 text-emerald-300 border border-emerald-800/40 font-black"
-                    : "bg-emerald-50 text-emerald-800 border border-emerald-200 font-black"
-                  : isDark
-                    ? "text-zinc-400 bg-zinc-900/40"
-                    : "text-zinc-600 bg-stone-50"
+                  ? "bg-primary/10 text-primary border border-primary/25"
+                  : "text-muted-foreground bg-secondary/60 border border-border/50"
               }`}
             >
               <span>{d.short}</span>
-              {d.isJumua && <span className="block text-[8px] opacity-75 font-normal">مباركة</span>}
+              {d.isJumua && <span className="block text-[8px] text-accent font-bold">مباركة</span>}
             </div>
           ))}
         </div>
 
-        {/* ─── Days Grid (شبكة الأيام) ─── */}
+        {/* ─── Days Grid ─── */}
         <div className="grid grid-cols-7 gap-1.5 md:gap-2 mb-6 auto-rows-[62px] md:auto-rows-[70px]">
           {blanks.map((b) => (
             <div
               key={`b-${b}`}
-              className={`rounded-2xl border border-dashed ${
-                isDark ? "border-zinc-800/40 bg-zinc-900/10" : "border-stone-200/50 bg-stone-50/30"
-              }`}
+              className="rounded-2xl border border-dashed border-border/40 bg-secondary/20"
             />
           ))}
 
@@ -207,27 +188,19 @@ export function PrayerYearCalendarView({ calendar }: Props) {
                 disabled={!hasData}
                 className={`relative w-full h-full rounded-2xl text-base font-black transition-all duration-200 flex flex-col items-center justify-center group ${
                   !hasData
-                    ? isDark
-                      ? "bg-zinc-900/20 text-zinc-600 cursor-not-allowed"
-                      : "bg-stone-100 text-stone-300 cursor-not-allowed"
+                    ? "bg-secondary/30 text-muted-foreground/40 cursor-not-allowed"
                     : isSelected
-                      ? "bg-primary text-primary-foreground shadow-lg shadow-primary/30 scale-[1.04] z-10 ring-2 ring-primary"
+                      ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25 scale-[1.03] z-10 ring-2 ring-accent/60"
                       : isToday
-                        ? isDark
-                          ? "bg-emerald-950/60 text-emerald-300 border-2 border-emerald-500 shadow-md"
-                          : "bg-emerald-100 text-emerald-900 border-2 border-emerald-600 shadow-md"
-                        : isDark
-                          ? "bg-zinc-900/60 hover:bg-zinc-800 text-zinc-100 border border-zinc-800/60"
-                          : "bg-stone-50 hover:bg-stone-100 text-zinc-900 border border-stone-200/80 shadow-xs"
+                        ? "bg-primary/15 text-primary border-2 border-primary shadow-sm"
+                        : "bg-secondary/50 hover:bg-secondary text-foreground border border-border/70"
                 }`}
               >
-                {/* Day Number */}
-                <span className="leading-none text-lg md:text-xl">{dayNum}</span>
+                <span className="leading-none text-lg md:text-xl font-mono">{dayNum}</span>
 
-                {/* Today Badge */}
                 {isToday && (
-                  <span className={`text-[8px] font-black px-1.5 py-0.2 rounded-full mt-1 ${
-                    isSelected ? "bg-white text-emerald-900" : "bg-emerald-500 text-white"
+                  <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full mt-1 ${
+                    isSelected ? "bg-primary-foreground/20 text-primary-foreground" : "bg-primary text-primary-foreground"
                   }`}>
                     اليوم
                   </span>
@@ -237,43 +210,37 @@ export function PrayerYearCalendarView({ calendar }: Props) {
           })}
         </div>
 
-        {/* ─── Tear-Off Slip: Selected Day Timings (ورقة النتيجة اليومية) ─── */}
+        {/* ─── Selected Day Timings Slip ─── */}
         {selectedTimings && selectedDay && (
-          <div className={`pt-5 border-t ${isDark ? "border-zinc-800" : "border-stone-200"}`}>
-            {/* Sheet Title */}
+          <div className="pt-5 border-t border-border/60">
             <div className="flex items-center justify-between mb-4">
-              <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+              <span className={`text-xs font-black px-3 py-1 rounded-full ${
                 selectedDay === today
-                  ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30"
-                  : isDark ? "bg-zinc-800 text-zinc-300" : "bg-stone-100 text-stone-700"
+                  ? "bg-primary/12 text-primary border border-primary/25"
+                  : "bg-secondary text-muted-foreground border border-border"
               }`}>
                 {selectedDay === today ? "مواقيت اليوم الحالي" : "يوم محدد"}
               </span>
 
               <div className="text-right">
-                <p className={`text-sm md:text-base font-black ${isDark ? "text-white" : "text-zinc-950"}`}>
+                <p className="text-sm md:text-base font-black text-foreground">
                   {selectedDayArabicName}، {selectedFullDate}
                 </p>
-                <p className={`text-[10px] font-bold ${isDark ? "text-zinc-400" : "text-stone-500"}`}>
+                <p className="text-[10px] font-bold text-muted-foreground">
                   مواقيت الأذان الدقيقة المحسوبة
                 </p>
               </div>
             </div>
 
-            {/* Prayer Cards Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
               {PRAYER_KEYS.map((id) => (
                 <div
                   key={id}
-                  className={`p-3.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 ${
-                    isDark 
-                      ? "bg-zinc-900/80 border-zinc-800/90 text-white shadow-xs" 
-                      : "bg-stone-50 border-stone-200/90 text-zinc-900 shadow-xs"
-                  }`}
+                  className="sanctuary-surface p-3.5 rounded-2xl text-center transition-all flex flex-col items-center justify-center gap-1.5"
                 >
                   <div className="flex items-center gap-1.5">
                     {PRAYER_ICONS[id] || <Clock className="w-3.5 h-3.5 text-primary" />}
-                    <p className={`text-[11px] font-black ${isDark ? "text-zinc-300" : "text-zinc-700"}`}>
+                    <p className="text-[11px] font-black text-foreground">
                       {PRAYER_NAMES_AR[id]}
                     </p>
                   </div>

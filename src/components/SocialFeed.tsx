@@ -191,19 +191,53 @@ const REACTION_EMOJIS = [
   { type: "reflected", emoji: "📖", label: "تدبرت" }
 ];
 
-// Styling configuration mapping for real group categories
+// Styling configuration mapping for real group categories (Light & Dark adaptive)
 const getGroupStyle = (category: string) => {
   switch (category) {
     case "reflection":
-      return { gradient: "from-emerald-500/20 to-teal-500/10 border-emerald-500/30 text-emerald-400", icon: BookOpen };
+      return { gradient: "bg-primary/12 border-primary/25 text-primary", icon: BookOpen };
     case "dua":
-      return { gradient: "from-cyan-500/20 to-blue-500/10 border-cyan-500/30 text-cyan-400", icon: HandHeart };
+      return { gradient: "bg-accent/15 border-accent/35 text-accent", icon: HandHeart };
     case "hadith":
-      return { gradient: "from-amber-500/20 to-yellow-500/10 border-amber-500/30 text-amber-400", icon: Award };
+      return { gradient: "bg-primary/10 border-accent/35 text-primary", icon: Award };
     default:
-      return { gradient: "from-purple-500/20 to-indigo-500/10 border-purple-500/30 text-purple-400", icon: Users };
+      return { gradient: "bg-secondary border-border text-foreground", icon: Users };
   }
 };
+
+const REFLECTION_TEMPLATES = [
+  {
+    id: "emerald-gold",
+    label: "زمردي وعود",
+    swatch: "bg-gradient-to-br from-[#0D5C4B] to-[#B58238]",
+    cardClass:
+      "bg-gradient-to-br from-primary/10 via-card to-accent/10 border-accent/35 text-foreground",
+    verseClass: "text-primary",
+  },
+  {
+    id: "midnight",
+    label: "ليل السكينة",
+    swatch: "bg-gradient-to-br from-[#0D1A15] to-[#1D352C]",
+    cardClass:
+      "force-dark bg-gradient-to-br from-[#0C1713] via-[#0F1E18] to-[#15241D] border-[#D4A253]/35 text-white",
+    verseClass: "text-[#D4A253]",
+  },
+  {
+    id: "royal-purple",
+    label: "عنبر دافئ",
+    swatch: "bg-gradient-to-br from-[#6B4A24] to-[#B58238]",
+    cardClass:
+      "bg-gradient-to-br from-accent/15 via-card to-secondary border-accent/40 text-foreground",
+    verseClass: "text-accent",
+  },
+  {
+    id: "glass",
+    label: "رقّ هادئ",
+    swatch: "bg-gradient-to-br from-[#EFECE3] to-[#DDD5C7]",
+    cardClass: "bg-secondary/65 border-border text-foreground",
+    verseClass: "text-primary",
+  },
+] as const;
 
 const MOCK_ACTIVE_PEOPLE = [
   { id: "m1", name: "عبدالله محمد", points: "5,820 نقطة", avatar: "https://api.dicebear.com/9.x/avataaars/svg?seed=Abdullah" },
@@ -292,6 +326,11 @@ export function SocialFeed() {
   // Daily Challenge Interactive state
   const [dailyChallengeCompleted, setDailyChallengeCompleted] = useState(false);
   const [claimingChallenge, setClaimingChallenge] = useState(false);
+
+  // Clean Sanctuary confirmation modals for Delete & Report
+  const [deleteTargetPostId, setDeleteTargetPostId] = useState<string | null>(null);
+  const [reportTargetPostId, setReportTargetPostId] = useState<string | null>(null);
+  const [modalActionLoading, setModalActionLoading] = useState(false);
 
   // Check Daily Challenge Status on mount
   useEffect(() => {
@@ -1099,13 +1138,26 @@ export function SocialFeed() {
 
   // Delete Post
   const handleDeletePost = async (postId: string) => {
-    if (!await window.confirm("هل أنت متأكد من حذف هذا المنشور؟")) return;
+    setModalActionLoading(true);
     try {
       await deleteDoc(doc(db, "posts", postId));
       setPosts(prev => prev.filter(p => p.id !== postId));
+      setDeleteTargetPostId(null);
     } catch (e) {
       console.error(e);
       alert("حدث خطأ أثناء الحذف");
+    } finally {
+      setModalActionLoading(false);
+    }
+  };
+
+  const handleConfirmReportPost = async (postId: string) => {
+    setModalActionLoading(true);
+    try {
+      await handleReportPost(postId);
+      setReportTargetPostId(null);
+    } finally {
+      setModalActionLoading(false);
     }
   };
 
@@ -1163,7 +1215,7 @@ export function SocialFeed() {
     }
     return 0; // Default uses Firestore desc order
   });
-  
+
   // Filter Groups by Search Query
   const filteredGroups = groups.filter(g => {
     if (!searchQuery.trim()) return true;
@@ -1173,7 +1225,7 @@ export function SocialFeed() {
 
   // Load dynamic active members
   const displayActivePeople = dbActivePeople.length > 0
-    ? dbActivePeople.map((p, index) => ({
+    ? dbActivePeople.map((p) => ({
         id: p.id,
         name: p.displayName || "مستخدم يقين",
         points: `${Math.round(p.totalPoints || 0).toLocaleString()} نقطة`,
@@ -1186,104 +1238,101 @@ export function SocialFeed() {
   return (
     <div
       dir="rtl"
-      className="h-full w-full overflow-hidden font-arabic relative flex flex-col"
+      className="h-full w-full overflow-hidden font-arabic relative flex flex-col bg-background text-foreground"
     >
-      {/* Background Aesthetics */}
+      {/* Serene Sanctuary Ambient Canopy */}
       <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute top-10 left-1/4 w-72 h-72 bg-[#fbbf24]/5 blur-[120px] rounded-full" />
-        <div className="absolute bottom-20 right-1/4 w-80 h-80 bg-emerald-500/5 blur-[140px] rounded-full" />
+        <div className="absolute top-0 inset-x-0 h-72 sanctuary-canopy-glow" />
+        <div className="absolute bottom-12 right-1/4 w-96 h-96 sanctuary-emerald-breath rounded-full" />
       </div>
 
-      {/* New Sticky Top Bar matching the design image perfectly */}
-      <header className="sticky top-0 z-50 bg-white/80 dark:bg-[#090a0f]/80 backdrop-blur-md border-b border-slate-200 dark:border-white/5 px-6 py-3 flex items-center justify-between shrink-0 select-none">
-        
-        {/* Left: Search Bar */}
-        <div className="flex items-center gap-2 w-full max-w-[130px] sm:max-w-[170px] md:max-w-[200px]">
+      {/* Sanctuary Majlis Sticky Header */}
+      <header className="sanctuary-header-bar sticky top-0 z-50 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0 select-none">
+        {/* Search Input */}
+        <div className="flex items-center gap-2 w-full max-w-[155px] sm:max-w-[220px] md:max-w-[260px]">
           <div className="relative w-full">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-white/35" />
+            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث..."
-              className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-full py-2 pr-10 pl-4 text-[10px] sm:text-xs text-slate-800 dark:text-white outline-none focus:border-[#fbbf24] transition-all font-bold placeholder:text-slate-400 dark:placeholder:text-white/20 text-right"
+              placeholder="ابحث في المجلس..."
+              className="sanctuary-input w-full !rounded-full py-2 pr-10 pl-8 text-xs font-bold placeholder:text-muted-foreground text-right"
             />
             {searchQuery && (
-              <button 
+              <button
+                type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 dark:text-white/30 hover:text-slate-700 dark:hover:text-white"
+                className="absolute left-3 top-1/2 -translate-y-1/2 p-0.5 text-muted-foreground hover:text-foreground"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
 
-
-        {/* Right: Logo & Branding with Menu Button */}
-        <div className="flex items-center gap-2 md:gap-3">
-          <button 
+        {/* Brand & Drawer Menu Trigger */}
+        <div className="flex items-center gap-2.5 md:gap-3">
+          <button
+            type="button"
             onClick={() => {
-              window.location.hash = 'menu';
-              window.dispatchEvent(new HashChangeEvent('hashchange'));
+              window.location.hash = "menu";
+              window.dispatchEvent(new HashChangeEvent("hashchange"));
             }}
-            className="flex items-center justify-center w-8 h-8 md:w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-500 dark:text-white/50 hover:text-slate-800 dark:hover:text-white transition-all border border-slate-200 dark:border-white/10 mr-1"
+            aria-label="فتح القائمة"
+            className="flex items-center justify-center w-9 h-9 rounded-xl bg-secondary border border-border hover:border-accent/45 text-muted-foreground hover:text-foreground transition-all"
           >
-            <Menu className="w-4 h-4 text-[#fbbf24]" />
+            <Menu className="w-4 h-4 text-accent" />
           </button>
           <div className="text-right">
-            <h1 className="text-[10px] md:text-sm font-black text-slate-800 dark:text-white leading-none">مجتمع يقين</h1>
-            <span className="text-[6px] md:text-[8px] font-bold text-[#fbbf24] tracking-widest mt-0.5 block">YAQEEN COMMUNITY</span>
+            <h1 className="text-xs md:text-sm font-black text-foreground leading-none">
+              مجلس يقين
+            </h1>
+            <span className="text-[7px] md:text-[8px] font-bold text-accent tracking-[0.18em] mt-1 block uppercase">
+              YAQEEN MAJLIS
+            </span>
           </div>
-          <div className="w-8 h-8 md:w-9 h-9 rounded-xl border border-[#fbbf24]/20 p-0.5 bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0">
-            <img src="/logo/logo.png?v=25" alt="Yaqeen Logo" className="w-full h-full object-contain rounded-lg" />
+          <div className="w-9 h-9 rounded-xl border border-accent/35 p-1 bg-card flex items-center justify-center shrink-0 shadow-sm">
+            <img
+              src="/logo/logo.png?v=25"
+              alt="Yaqeen Logo"
+              className="w-full h-full object-contain rounded-lg"
+            />
           </div>
         </div>
-
       </header>
 
       {/* Mobile Sticky Tab Selector */}
-      <div className="sticky top-[58px] z-40 bg-background/90 backdrop-blur-md border-b border-border/20 flex items-center justify-around py-3 lg:hidden shrink-0">
-        <button
-          onClick={() => setActiveMobileTab("feed")}
-          className={`px-4 py-2 text-xs font-black rounded-full transition-all border ${
-            activeMobileTab === "feed"
-              ? "bg-[#fbbf24]/10 border-[#fbbf24] text-[#fbbf24]"
-              : "border-transparent text-foreground/40"
-          }`}
-        >
-          الخلاصة
-        </button>
-        <button
-          onClick={() => setActiveMobileTab("groups")}
-          className={`px-4 py-2 text-xs font-black rounded-full transition-all border ${
-            activeMobileTab === "groups"
-              ? "bg-[#fbbf24]/10 border-[#fbbf24] text-[#fbbf24]"
-              : "border-transparent text-foreground/40"
-          }`}
-        >
-          المجموعات والأعضاء
-        </button>
-        <button
-          onClick={() => setActiveMobileTab("dashboard")}
-          className={`px-4 py-2 text-xs font-black rounded-full transition-all border ${
-            activeMobileTab === "dashboard"
-              ? "bg-[#fbbf24]/10 border-[#fbbf24] text-[#fbbf24]"
-              : "border-transparent text-foreground/40"
-          }`}
-        >
-          لوحة معلوماتي
-        </button>
+      <div className="sticky top-[60px] z-40 bg-card/90 backdrop-blur-md border-b border-border flex items-center justify-around py-2.5 px-3 gap-2 lg:hidden shrink-0">
+        {[
+          { id: "feed", label: "الخلاصة" },
+          { id: "groups", label: "المجالس والأعضاء" },
+          { id: "dashboard", label: "لوحة معلوماتي" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveMobileTab(tab.id)}
+            className={`px-4 py-1.5 text-xs font-black rounded-full transition-all border ${
+              activeMobileTab === tab.id
+                ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                : "bg-secondary/70 border-border text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Categories Horizontal scrolling bubbles */}
-      <div className="relative w-full overflow-x-auto no-scrollbar flex items-center gap-3 px-5 py-3.5 z-10 select-none snap-x border-b border-border/20 bg-background/10 shrink-0">
+      {/* Categories Horizontal Pills */}
+      <div className="relative w-full overflow-x-auto no-scrollbar flex items-center gap-2.5 px-4 sm:px-6 py-3 z-10 select-none snap-x border-b border-border/70 bg-background/60 shrink-0">
         {CATEGORIES.map((cat) => {
           const Icon = cat.icon;
           const isSelected = selectedCategory === cat.id && !selectedGroupId;
           return (
             <button
               key={cat.id}
+              type="button"
               onClick={() => {
                 setSelectedGroupId(null);
                 setSelectedCategory(cat.id);
@@ -1291,8 +1340,8 @@ export function SocialFeed() {
               }}
               className={`flex items-center gap-2 py-2 px-4 rounded-full transition-all shrink-0 snap-center border font-bold text-xs ${
                 isSelected
-                  ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-[1.03]"
-                  : "bg-card/40 border-border/50 text-foreground/50 hover:text-foreground hover:bg-card/75"
+                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                  : "sanctuary-pill text-muted-foreground hover:text-foreground hover:border-accent/45"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -1302,31 +1351,42 @@ export function SocialFeed() {
         })}
       </div>
 
-      {/* Main Grid Layout (No general scroll, subcomponents scroll independently) */}
-      <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto px-4 py-4 w-full h-full min-h-0">
-        
-        {/* ===================== COLUMN 1: LEFT SIDEBAR ===================== */}
-        <aside className={`lg:col-span-3 flex-col h-full overflow-y-auto no-scrollbar pb-6 gap-6 ${activeMobileTab === "groups" ? "flex" : "hidden lg:flex"}`}>
-          {/* Suggested Groups (Real Firestore Data) */}
-          <div className="bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-border/30 rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden shrink-0">
-            <div className="absolute inset-0 islamic-pattern opacity-[0.01] pointer-events-none" />
-            <div className="flex items-center justify-between mb-5">
-              <span className="text-[10px] font-bold text-[#fbbf24]/50 hover:text-[#fbbf24] cursor-pointer">المجموعات</span>
-              <h3 className="text-sm font-black text-slate-800 dark:text-white">المجموعات الدعوية</h3>
+      {/* Main 3-Column Sanctuary Majlis Grid */}
+      <div className="relative z-10 flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-7xl mx-auto px-4 py-4 w-full h-full min-h-0">
+        {/* ===================== COLUMN 1: LEFT SIDEBAR (GROUPS, ACTIVE, TAGS) ===================== */}
+        <aside
+          className={`lg:col-span-3 flex-col h-full overflow-y-auto no-scrollbar pb-8 gap-5 ${
+            activeMobileTab === "groups" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {/* Suggested Groups */}
+          <div className="sanctuary-panel p-5 relative overflow-hidden shrink-0">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-black text-foreground">المجالس الدعوية</h3>
+              <span className="text-[10px] font-bold text-accent">
+                {filteredGroups.length} مجلس
+              </span>
             </div>
+            <div className="sanctuary-gold-hairline mb-4" />
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {filteredGroups.map((g) => {
                 const style = getGroupStyle(g.category);
                 const GrpIcon = style.icon;
                 const isJoined = joinedGroupIds.has(g.id);
+                const isSelectedGroup = selectedGroupId === g.id;
 
                 return (
                   <div
                     key={g.id}
-                    className="w-full flex flex-col p-4 rounded-[1.8rem] bg-slate-50 dark:bg-white/[0.02] border border-slate-100 dark:border-white/5 transition-all text-right group gap-3"
+                    className={`w-full flex flex-col p-3.5 rounded-2xl border transition-all text-right group gap-2.5 ${
+                      isSelectedGroup
+                        ? "bg-primary/10 border-primary/40"
+                        : "bg-secondary/55 border-border/80 hover:border-accent/40"
+                    }`}
                   >
                     <button
+                      type="button"
                       onClick={() => {
                         setSelectedGroupId(g.id);
                         setSelectedCategory("all");
@@ -1334,24 +1394,36 @@ export function SocialFeed() {
                       }}
                       className="flex items-center gap-3 text-right w-full"
                     >
-                      <div className={`w-10 h-10 rounded-2xl bg-gradient-to-br ${style.gradient} flex items-center justify-center border shadow-lg group-hover:scale-105 transition-transform shrink-0`}>
-                        <GrpIcon className="w-4.5 h-4.5" />
+                      <div
+                        className={`w-10 h-10 rounded-xl ${style.gradient} flex items-center justify-center border shrink-0 transition-transform group-hover:scale-105`}
+                      >
+                        <GrpIcon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <h4 className="text-xs font-black text-slate-800 dark:text-white group-hover:text-primary transition-colors truncate">{g.name}</h4>
-                        <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-0.5">{(g.memberCount || 0).toLocaleString()} عضو</p>
+                        <h4 className="text-xs font-black text-foreground group-hover:text-primary transition-colors truncate">
+                          {g.name}
+                        </h4>
+                        <p className="text-[10px] text-muted-foreground font-bold mt-0.5">
+                          {(g.memberCount || 0).toLocaleString()} عضو
+                        </p>
                       </div>
                     </button>
 
-                    <div className="flex justify-between items-center border-t border-slate-100 dark:border-white/5 pt-2">
-                      <p className="text-[8px] text-slate-400 dark:text-white/20 truncate max-w-[120px]" title={g.description}>{g.description || "لا يوجد وصف"}</p>
+                    <div className="flex justify-between items-center border-t border-border/60 pt-2 gap-2">
+                      <p
+                        className="text-[10px] text-muted-foreground truncate flex-1"
+                        title={g.description}
+                      >
+                        {g.description || "لا يوجد وصف"}
+                      </p>
                       {user && (
                         <button
+                          type="button"
                           onClick={() => handleToggleJoinGroup(g.id)}
-                          className={`px-3 py-1 rounded-full text-[9px] font-black transition-all ${
-                            isJoined 
-                              ? "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-white/70 hover:bg-red-500/10 hover:text-red-400" 
-                              : "bg-[#fbbf24] text-black hover:scale-105"
+                          className={`px-3 py-1 rounded-full text-[10px] font-black transition-all shrink-0 ${
+                            isJoined
+                              ? "bg-card border border-border text-muted-foreground hover:text-destructive hover:border-destructive/40"
+                              : "bg-primary text-primary-foreground hover:brightness-110"
                           }`}
                         >
                           {isJoined ? "غادر" : "انضم"}
@@ -1364,6 +1436,7 @@ export function SocialFeed() {
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 if (!user) {
                   alert("يرجى تسجيل الدخول أولاً لإنشاء مجموعة.");
@@ -1371,64 +1444,83 @@ export function SocialFeed() {
                 }
                 setShowCreateGroupModal(true);
               }}
-              className="w-full py-3.5 border border-[#fbbf24]/30 hover:border-[#fbbf24] text-[#fbbf24] hover:bg-[#fbbf24]/5 rounded-2xl text-xs font-black transition-all flex items-center justify-center gap-2 mt-5 active:scale-95"
+              className="w-full py-3 border border-accent/40 hover:border-accent text-accent hover:bg-accent/10 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 mt-4 active:scale-95"
             >
-              <span>+ إنشاء مجموعة جديدة</span>
+              <span>+ إنشاء مجلس جديد</span>
             </button>
           </div>
 
           {/* Active Members / Leaderboard */}
-          <div className="bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-border/30 rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden shrink-0">
-            <div className="flex items-center justify-between mb-5">
-              <span 
-                onClick={() => window.dispatchEvent(new CustomEvent('show_user_profile', { detail: { userId: user?.uid } }))}
-                className="text-[10px] font-bold text-[#fbbf24]/50 hover:text-[#fbbf24] cursor-pointer"
+          <div className="sanctuary-panel p-5 shrink-0">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-black text-foreground">أهل الهمة والنشاط</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("show_user_profile", { detail: { userId: user?.uid } })
+                  )
+                }
+                className="text-[10px] font-bold text-accent hover:underline"
               >
-                عرض الكل
-              </span>
-              <h3 className="text-sm font-black text-slate-800 dark:text-white">الأشخاص النشطون</h3>
+                ملفي
+              </button>
             </div>
+            <div className="sanctuary-gold-hairline mb-3.5" />
 
-            <div className="space-y-3.5">
+            <div className="space-y-2">
               {displayActivePeople.map((p, idx) => (
                 <div
                   key={p.id}
-                  onClick={() => p.id && window.dispatchEvent(new CustomEvent('show_user_profile', { detail: { userId: p.id } }))}
-                  className="flex items-center justify-between p-2 rounded-2xl hover:bg-slate-50 dark:hover:bg-white/[0.02] cursor-pointer transition-colors"
+                  onClick={() =>
+                    p.id &&
+                    window.dispatchEvent(
+                      new CustomEvent("show_user_profile", { detail: { userId: p.id } })
+                    )
+                  }
+                  className="flex items-center justify-between p-2 rounded-xl hover:bg-secondary/70 cursor-pointer transition-colors"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative">
-                      <img src={p.avatar} alt="" className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 object-cover" />
-                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 border border-slate-200 dark:border-[#0c0d12] rounded-full" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src={p.avatar}
+                        alt=""
+                        className="w-9 h-9 rounded-full border border-accent/35 bg-secondary object-cover"
+                      />
+                      <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-primary border-2 border-card rounded-full" />
                     </div>
-                    <div className="text-right">
-                      <h4 className="text-xs font-black text-slate-800 dark:text-white">{p.name}</h4>
-                      <p className="text-[9px] text-[#fbbf24] font-bold mt-0.5">{p.points}</p>
+                    <div className="text-right min-w-0">
+                      <h4 className="text-xs font-black text-foreground truncate">{p.name}</h4>
+                      <p className="text-[10px] text-accent font-bold mt-0.5">{p.points}</p>
                     </div>
                   </div>
-                  <span className="text-[10px] text-slate-350 dark:text-white/20 font-bold font-mono">#{idx + 1}</span>
+                  <span className="text-[11px] text-muted-foreground font-black font-mono shrink-0">
+                    #{idx + 1}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Popular Tags */}
-          <div className="bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-border/30 rounded-[2.5rem] p-6 shadow-xl shrink-0">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white mb-4">الوسوم الشائعة</h3>
+          <div className="sanctuary-panel p-5 shrink-0">
+            <h3 className="text-sm font-black text-foreground mb-3">الوسوم الشائعة</h3>
+            <div className="sanctuary-gold-hairline mb-3.5" />
             <div className="flex flex-wrap gap-2">
               {MOCK_TAGS.map((tag) => {
                 const isActive = selectedTag === tag;
                 return (
                   <button
                     key={tag}
+                    type="button"
                     onClick={() => {
                       setSelectedTag(isActive ? null : tag);
                       setActiveMobileTab("feed");
                     }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
                       isActive
-                        ? "bg-[#fbbf24] text-black border-[#fbbf24]"
-                        : "bg-slate-55 dark:bg-white/[0.02] border-slate-200 dark:border-white/5 text-slate-500 dark:text-white/50 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                        ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                        : "sanctuary-pill text-muted-foreground hover:text-foreground hover:border-accent/45"
                     }`}
                   >
                     {tag}
@@ -1439,127 +1531,184 @@ export function SocialFeed() {
           </div>
         </aside>
 
-        {/* ===================== COLUMN 2: MIDDLE MAIN FEED (SCROLLABLE AREA) ===================== */}
-        <main 
+        {/* ===================== COLUMN 2: MAIN MAJLIS FEED ===================== */}
+        <main
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`lg:col-span-6 flex flex-col h-full overflow-y-auto no-scrollbar pb-24 gap-6 ${activeMobileTab === "feed" ? "flex" : "hidden lg:flex"}`}
+          className={`lg:col-span-6 flex flex-col h-full overflow-y-auto no-scrollbar pb-24 gap-5 ${
+            activeMobileTab === "feed" ? "flex" : "hidden lg:flex"
+          }`}
         >
-          {/* Group Header Info Card in Feed (If a group is selected) */}
+          {/* Active Group Banner */}
           {selectedGroupId && currentActiveGroup && (
-            <div className="p-6 rounded-[2.5rem] bg-gradient-to-br from-white to-slate-50 dark:from-[#0c0d12] dark:to-[#040508] border border-slate-200 dark:border-emerald-500/20 text-right space-y-4 shadow-xl shrink-0">
-              <div className="flex justify-between items-start">
-                <div className="flex gap-3 items-center">
-                  <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${getGroupStyle(currentActiveGroup.category).gradient} flex items-center justify-center border shadow-lg`}>
+            <div className="sanctuary-card p-5 rounded-3xl text-right space-y-3 shrink-0">
+              <div className="flex justify-between items-start gap-3">
+                <div className="flex gap-3 items-center min-w-0">
+                  <div
+                    className={`w-12 h-12 rounded-2xl ${getGroupStyle(currentActiveGroup.category).gradient} flex items-center justify-center border shrink-0`}
+                  >
                     <BookOpen className="w-5 h-5" />
                   </div>
-                  <div>
-                    <h2 className="text-base font-black text-slate-800 dark:text-white leading-snug">{currentActiveGroup.name}</h2>
-                    <p className="text-[9px] text-[#fbbf24] font-bold">{(currentActiveGroup.memberCount || 0).toLocaleString()} عضو نشط</p>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-black text-foreground leading-snug truncate">
+                      {currentActiveGroup.name}
+                    </h2>
+                    <p className="text-[11px] text-accent font-bold">
+                      {(currentActiveGroup.memberCount || 0).toLocaleString()} عضو نشط
+                    </p>
                   </div>
                 </div>
-                {user && (
+                <div className="flex items-center gap-2 shrink-0">
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleJoinGroup(currentActiveGroup.id)}
+                      className={`px-4 py-2 rounded-xl text-xs font-black transition-all ${
+                        joinedGroupIds.has(currentActiveGroup.id)
+                          ? "bg-secondary text-foreground border border-border hover:border-destructive/40 hover:text-destructive"
+                          : "sanctuary-btn-primary"
+                      }`}
+                    >
+                      {joinedGroupIds.has(currentActiveGroup.id) ? "مغادرة" : "انضمام"}
+                    </button>
+                  )}
                   <button
-                    onClick={() => handleToggleJoinGroup(currentActiveGroup.id)}
-                    className={`px-4 py-2 rounded-2xl text-xs font-black transition-all ${
-                      joinedGroupIds.has(currentActiveGroup.id)
-                        ? "bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-white/70 border border-slate-200 dark:border-white/15"
-                        : "bg-gradient-to-r from-[#fbbf24] to-[#d4af37] text-black"
-                    }`}
+                    type="button"
+                    onClick={() => setSelectedGroupId(null)}
+                    aria-label="العودة للخلاصة العامة"
+                    className="p-2 rounded-xl bg-secondary border border-border text-muted-foreground hover:text-foreground"
                   >
-                    {joinedGroupIds.has(currentActiveGroup.id) ? "مغادرة المجموعة" : "انضمام للمجموعة"}
+                    <X className="w-4 h-4" />
                   </button>
-                )}
+                </div>
               </div>
-              <p className="text-xs text-slate-500 dark:text-white/50 leading-relaxed font-bold">{currentActiveGroup.description || "مجلس نقاش ودعوة للأعضاء المباركين."}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed font-medium">
+                {currentActiveGroup.description || "مجلس نقاش ودعوة للأعضاء المباركين."}
+              </p>
             </div>
           )}
 
-          {/* Post Creator Section */}
+          {/* Post Composer inside .sanctuary-panel */}
           {user ? (
-            <div className="bg-white/85 dark:bg-[#0c0d12]/95 border border-slate-200 dark:border-[#fbbf24]/10 rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden shrink-0">
-              <div className="absolute inset-0 islamic-pattern opacity-[0.01] pointer-events-none" />
-              <div className="flex gap-4 items-start">
+            <div className="sanctuary-panel p-5 sm:p-6 relative overflow-hidden shrink-0">
+              <div className="flex gap-3.5 items-start">
                 <img
-                  src={userData?.photoURL || user.photoURL || `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.uid}`}
+                  src={
+                    userData?.photoURL ||
+                    user.photoURL ||
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.uid}`
+                  }
                   alt=""
-                  className="w-11 h-11 rounded-full border border-primary/20 object-cover shrink-0"
+                  className="w-11 h-11 rounded-full border-2 border-accent/35 object-cover shrink-0 bg-secondary"
                 />
 
                 <div className="flex-1 min-w-0 space-y-4">
-                  {/* Composer Mode Input Sections */}
+                  {/* Text Mode */}
                   {composerMode === "text" && (
                     <textarea
                       value={newPost}
                       onChange={(e) => setNewPost(e.target.value)}
-                      placeholder="شاركنا شيئاً نافعاً..."
+                      placeholder="شارك المجلس دعاءً، خاطرة إيمانية، أو كلمة طيبة..."
                       rows={3}
-                      className="w-full bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 focus:border-primary/40 rounded-2xl py-3 px-4 text-xs md:text-sm outline-none transition-all font-bold resize-none text-right leading-relaxed text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/20"
+                      className="sanctuary-input w-full py-3 px-4 text-xs sm:text-sm font-medium resize-none text-right leading-relaxed placeholder:text-muted-foreground"
                       maxLength={500}
                     />
                   )}
 
+                  {/* Reflection Mode */}
                   {composerMode === "reflection" && (
-                    <div className="space-y-3 p-4 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <div className="space-y-3 p-4 bg-secondary/55 border border-accent/30 rounded-2xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black text-[#fbbf24] uppercase tracking-wider">تدبر آية / حديث 📖</span>
-                        <button onClick={() => setComposerMode("text")} className="p-1 hover:bg-white/5 rounded-lg"><X className="w-3.5 h-3.5 text-white/40" /></button>
+                        <span className="text-xs font-black text-accent">
+                          تدبر آية أو حديث شريف 📖
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setComposerMode("text")}
+                          className="p-1.5 hover:bg-card rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                       <input
                         value={composeSurahName}
                         onChange={(e) => setComposeSurahName(e.target.value)}
-                        placeholder="السورة أو المصدر (مثال: سورة البقرة، البخاري)"
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white font-bold"
+                        placeholder="السورة أو المصدر (مثال: سورة البقرة، صحيح البخاري)"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-bold placeholder:text-muted-foreground"
                       />
                       <textarea
                         value={composeVerseText}
                         onChange={(e) => setComposeVerseText(e.target.value)}
                         placeholder="نص الآية الكريمة أو الحديث الشريف..."
                         rows={2}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 px-3 text-xs outline-none text-white font-bold font-arabic resize-none"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-sm font-bold font-arabic resize-none placeholder:text-muted-foreground"
                       />
                       <textarea
                         value={composeReflectionText}
                         onChange={(e) => setComposeReflectionText(e.target.value)}
-                        placeholder="خاطرة وتدبر الآية الكريمة أو التفسير..."
+                        placeholder="خاطرتك وتدبرك للآية..."
                         rows={2}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white font-bold resize-none"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-medium resize-none placeholder:text-muted-foreground"
                       />
-                      <div className="flex items-center justify-between pt-1">
-                        <label className="text-[8px] font-bold text-white/30">قالب الخلفية للتدبر:</label>
-                        <div className="flex gap-1.5">
-                          {["emerald-gold", "midnight", "royal-purple", "glass"].map(themeId => (
-                            <button
-                              key={themeId}
-                              onClick={() => setComposeTheme(themeId)}
-                              className={`w-4 h-4 rounded-full border ${composeTheme === themeId ? 'border-white scale-110' : 'border-transparent'} ${
-                                themeId === 'emerald-gold' ? 'bg-emerald-800' :
-                                themeId === 'midnight' ? 'bg-slate-950' :
-                                themeId === 'royal-purple' ? 'bg-purple-950' : 'bg-slate-500'
-                              }`}
-                            />
-                          ))}
+
+                      {/* Gradient Template Chips */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="text-[11px] font-bold text-muted-foreground">
+                          قالب بطاقة التدبر:
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {REFLECTION_TEMPLATES.map((tpl) => {
+                            const active = composeTheme === tpl.id;
+                            return (
+                              <button
+                                key={tpl.id}
+                                type="button"
+                                onClick={() => setComposeTheme(tpl.id)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all ${
+                                  active
+                                    ? "bg-card border-accent text-foreground shadow-sm ring-1 ring-accent/50"
+                                    : "bg-card/60 border-border text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <span
+                                  className={`w-3.5 h-3.5 rounded-full border border-border/60 ${tpl.swatch}`}
+                                />
+                                <span>{tpl.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
                   )}
 
+                  {/* Poll Mode */}
                   {composerMode === "poll" && (
-                    <div className="space-y-3 p-4 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <div className="space-y-3 p-4 bg-secondary/55 border border-accent/30 rounded-2xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black text-[#fbbf24] uppercase tracking-wider">إنشاء استطلاع رأي 📊</span>
-                        <button onClick={() => setComposerMode("text")} className="p-1 hover:bg-white/5 rounded-lg"><X className="w-3.5 h-3.5 text-white/40" /></button>
+                        <span className="text-xs font-black text-accent">
+                          إنشاء استطلاع رأي 📊
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setComposerMode("text")}
+                          className="p-1.5 hover:bg-card rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                       <input
                         value={pollQuestion}
                         onChange={(e) => setPollQuestion(e.target.value)}
                         placeholder="ما هو سؤال استطلاع الرأي؟"
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white font-bold"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-bold placeholder:text-muted-foreground"
                       />
                       <div className="space-y-2">
                         {pollOptions.map((opt, idx) => (
                           <div key={idx} className="flex gap-2 items-center">
-                            <span className="text-[10px] text-white/30 font-bold shrink-0">{idx + 1}.</span>
+                            <span className="text-xs text-muted-foreground font-bold shrink-0 w-4 text-center">
+                              {idx + 1}.
+                            </span>
                             <input
                               value={opt}
                               onChange={(e) => {
@@ -1568,12 +1717,15 @@ export function SocialFeed() {
                                 setPollOptions(next);
                               }}
                               placeholder={`الخيار ${idx + 1}`}
-                              className="flex-1 bg-white/5 border border-white/10 rounded-xl py-1.5 px-3 text-xs outline-none text-white"
+                              className="sanctuary-input flex-1 py-2 px-3 text-xs font-medium placeholder:text-muted-foreground"
                             />
                             {pollOptions.length > 2 && (
                               <button
-                                onClick={() => setPollOptions(pollOptions.filter((_, oIdx) => oIdx !== idx))}
-                                className="p-1.5 text-red-400/60 hover:text-red-400"
+                                type="button"
+                                onClick={() =>
+                                  setPollOptions(pollOptions.filter((_, oIdx) => oIdx !== idx))
+                                }
+                                className="p-1.5 text-muted-foreground hover:text-destructive transition-colors"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>
@@ -1583,8 +1735,9 @@ export function SocialFeed() {
                       </div>
                       {pollOptions.length < 5 && (
                         <button
+                          type="button"
                           onClick={() => setPollOptions([...pollOptions, ""])}
-                          className="text-[10px] text-primary font-bold hover:underline"
+                          className="text-xs text-primary font-bold hover:underline"
                         >
                           + إضافة خيار تصويت
                         </button>
@@ -1592,80 +1745,107 @@ export function SocialFeed() {
                     </div>
                   )}
 
+                  {/* Image Mode */}
                   {composerMode === "image" && (
-                    <div className="space-y-3 p-4 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <div className="space-y-3 p-4 bg-secondary/55 border border-accent/30 rounded-2xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black text-[#fbbf24] uppercase tracking-wider">إرفاق صورة دعوية 🖼️</span>
-                        <button onClick={() => setComposerMode("text")} className="p-1 hover:bg-white/5 rounded-lg"><X className="w-3.5 h-3.5 text-white/40" /></button>
+                        <span className="text-xs font-black text-accent">
+                          إرفاق صورة دعوية
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setComposerMode("text")}
+                          className="p-1.5 hover:bg-card rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                       <input
                         value={attachedImageUrl}
                         onChange={(e) => setAttachedImageUrl(e.target.value)}
                         placeholder="أدخل رابط الصورة (URL)..."
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white font-mono"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-mono placeholder:text-muted-foreground"
                       />
                       <textarea
                         value={newPost}
                         onChange={(e) => setNewPost(e.target.value)}
-                        placeholder="اكتب تعليقاً على الصورة..."
+                        placeholder="اكتب تعليقاً نافعاً على الصورة..."
                         rows={2}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-medium resize-none placeholder:text-muted-foreground"
                       />
                     </div>
                   )}
 
+                  {/* Video Mode */}
                   {composerMode === "video" && (
-                    <div className="space-y-3 p-4 bg-white/[0.02] border border-white/5 rounded-2xl">
+                    <div className="space-y-3 p-4 bg-secondary/55 border border-accent/30 rounded-2xl">
                       <div className="flex items-center justify-between">
-                        <span className="text-[9px] font-black text-[#fbbf24] uppercase tracking-wider">إرفاق رابط فيديو 🎥</span>
-                        <button onClick={() => setComposerMode("text")} className="p-1 hover:bg-white/5 rounded-lg"><X className="w-3.5 h-3.5 text-white/40" /></button>
+                        <span className="text-xs font-black text-accent">
+                          إرفاق رابط فيديو
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setComposerMode("text")}
+                          className="p-1.5 hover:bg-card rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                       <input
                         value={attachedVideoUrl}
                         onChange={(e) => setAttachedVideoUrl(e.target.value)}
-                        placeholder="أدخل رابط فيديو يوتيوب أو فيديو مباشر..."
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white font-mono"
+                        placeholder="أدخل رابط فيديو مباشر..."
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-mono placeholder:text-muted-foreground"
                       />
                       <textarea
                         value={newPost}
                         onChange={(e) => setNewPost(e.target.value)}
                         placeholder="اكتب تعليقاً على الفيديو..."
                         rows={2}
-                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2 px-3 text-xs outline-none text-white"
+                        className="sanctuary-input w-full py-2.5 px-3.5 text-xs font-medium resize-none placeholder:text-muted-foreground"
                       />
                     </div>
                   )}
 
-                  {/* Post-in-Group Selection Dropdown */}
-                  <div className="flex items-center justify-between gap-3 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-2xl p-3">
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-white/40">انشر في مجموعة:</span>
+                  {/* Group Target Selector */}
+                  <div className="flex items-center justify-between gap-3 bg-secondary/50 border border-border rounded-xl px-3.5 py-2.5">
+                    <span className="text-[11px] font-bold text-muted-foreground">
+                      انشر في مجلس:
+                    </span>
                     <select
                       value={selectedComposerGroupId}
                       onChange={(e) => setSelectedComposerGroupId(e.target.value)}
-                      className="bg-slate-100 dark:bg-[#0c0d12] border border-slate-200 dark:border-white/10 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-white outline-none font-bold"
+                      className="sanctuary-input px-3 py-1.5 text-xs font-bold"
                     >
-                      <option value="">الخلاصة العامة 🌐</option>
-                      {groups.filter(g => joinedGroupIds.has(g.id) || g.creatorId === user?.uid).map(g => (
-                        <option key={g.id} value={g.id}>{g.name}</option>
-                      ))}
+                      <option value="">الخلاصة العامة</option>
+                      {groups
+                        .filter((g) => joinedGroupIds.has(g.id) || g.creatorId === user?.uid)
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
-                  {/* Composer Categories Selector */}
+                  {/* Category Selector */}
                   {composerMode !== "reflection" && (
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[9px] font-black uppercase tracking-wider text-white/30">
-                        تصنيف المنشور
+                      <label className="text-[10px] font-bold text-muted-foreground">
+                        تصنيف المشاركة
                       </label>
                       <div className="flex flex-wrap gap-1.5">
-                        {CATEGORIES.filter(c => c.id !== "all" && c.id !== "saved" && c.id !== "reflection").map(cat => (
+                        {CATEGORIES.filter(
+                          (c) => c.id !== "all" && c.id !== "saved" && c.id !== "reflection"
+                        ).map((cat) => (
                           <button
                             key={cat.id}
+                            type="button"
                             onClick={() => setCreatorCategory(cat.id)}
-                            className={`px-3 py-1.5 rounded-xl text-[10px] font-bold transition-all border ${
+                            className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-all border ${
                               creatorCategory === cat.id
-                                ? "bg-primary/20 border-primary text-primary"
-                                : "bg-white/5 border-transparent text-white/50 hover:bg-white/10"
+                                ? "bg-primary/15 border-primary text-primary"
+                                : "bg-secondary/60 border-border text-muted-foreground hover:text-foreground"
                             }`}
                           >
                             {cat.label}
@@ -1675,178 +1855,232 @@ export function SocialFeed() {
                     </div>
                   )}
 
-                  {/* Composer Action Toggles (Text, Photo, Video, Poll, Quran) */}
-                  <div className="flex items-center justify-between border-t border-white/5 pt-3.5">
-                    <div className="flex flex-wrap gap-3 items-center">
+                  <div className="sanctuary-gold-hairline" />
+
+                  {/* Composer Action Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-1.5 items-center">
                       <button
-                        onClick={() => setComposerMode("reflection")}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
-                          composerMode === "reflection" ? "bg-primary/20 text-[#fbbf24]" : "text-white/40 hover:text-white"
+                        type="button"
+                        onClick={() => setComposerMode("text")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border ${
+                          composerMode === "text"
+                            ? "bg-primary/12 border-primary/35 text-primary"
+                            : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
                         }`}
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-[#fbbf24]" />
-                        <span className="hidden sm:inline">آية أو حديث</span>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>نص</span>
                       </button>
                       <button
-                        onClick={() => setComposerMode("poll")}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
-                          composerMode === "poll" ? "bg-primary/20 text-[#fbbf24]" : "text-white/40 hover:text-white"
+                        type="button"
+                        onClick={() => setComposerMode("reflection")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border ${
+                          composerMode === "reflection"
+                            ? "bg-accent/15 border-accent/40 text-accent"
+                            : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
                         }`}
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#fbbf24]" />
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">تدبر آية</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setComposerMode("poll")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border ${
+                          composerMode === "poll"
+                            ? "bg-accent/15 border-accent/40 text-accent"
+                            : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        }`}
+                      >
+                        <FileText className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">استطلاع</span>
                       </button>
                       <button
-                        onClick={() => setComposerMode("text")}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black transition-all ${
-                          composerMode === "text" ? "bg-primary/20 text-[#fbbf24]" : "text-white/40 hover:text-white"
+                        type="button"
+                        onClick={() => setComposerMode("image")}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all border ${
+                          composerMode === "image"
+                            ? "bg-accent/15 border-accent/40 text-accent"
+                            : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
                         }`}
                       >
-                        <Send className="w-3.5 h-3.5 text-[#fbbf24]" />
-                        <span className="hidden sm:inline">نص</span>
+                        <ImageIcon className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">صورة</span>
                       </button>
                     </div>
 
                     <button
+                      type="button"
                       onClick={handleCreatePost}
                       disabled={posting}
-                      className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-[#fbbf24] to-[#d4af37] text-black rounded-xl font-black text-xs hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed shadow-lg shadow-[#fbbf24]/10"
+                      className="sanctuary-btn-primary flex items-center gap-2 px-5 py-2 rounded-xl font-black text-xs active:scale-95 transition-all disabled:opacity-35 disabled:cursor-not-allowed"
                     >
-                      {posting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                      نشر المنشور
+                      {posting ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5 rtl:rotate-180" />
+                      )}
+                      <span>نشر في المجلس</span>
                     </button>
                   </div>
-
                 </div>
               </div>
             </div>
           ) : (
-            <div className="bg-white/85 dark:bg-[#0c0d12]/95 border border-slate-200 dark:border-white/5 rounded-[2.5rem] p-8 text-center shadow-xl flex flex-col items-center gap-4 shrink-0">
-              <User className="w-10 h-10 text-slate-350 dark:text-white/20" />
-              <p className="text-sm text-slate-500 dark:text-white/40 font-bold leading-relaxed">سجّل دخولك الآن لنشر منشور دعوي جديد أو مشاركة الأدعية وتدبرات الآيات في مجتمع يقين.</p>
+            <div className="sanctuary-panel p-7 text-center flex flex-col items-center gap-3.5 shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
+                <User className="w-6 h-6" />
+              </div>
+              <p className="text-sm text-muted-foreground font-bold leading-relaxed max-w-md">
+                سجّل دخولك الآن لنشر كلمة طيبة أو مشاركة الأدعية وتدبرات الآيات في مجلس يقين.
+              </p>
               <button
+                type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("show_auth_gate"))}
-                className="px-6 py-2.5 bg-primary hover:brightness-110 text-primary-foreground font-black text-xs rounded-xl transition-all hover:scale-105 active:scale-95 shadow-md shadow-primary/10 cursor-pointer"
+                className="sanctuary-btn-primary px-6 py-2.5 font-black text-xs rounded-xl transition-all active:scale-95"
               >
-                تسجيل الدخول / إنشاء حساب 🔐
+                تسجيل الدخول / إنشاء حساب
               </button>
             </div>
           )}
 
-          {/* Sort Tabs Filter Bar (Latest, Interactive, Follows) */}
-          <div className="flex items-center justify-between bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-white/5 px-6 py-3.5 rounded-[2rem] shadow-md shrink-0">
-            <span className="text-[10px] text-slate-400 dark:text-white/30 font-bold">فرز المنشورات</span>
+          {/* Sort Tabs Bar */}
+          <div className="sanctuary-panel flex items-center justify-between px-5 py-3 shrink-0">
+            <span className="text-xs text-muted-foreground font-bold">ترتيب المشاركات</span>
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => setActiveSortTab("latest")}
                 className={`px-4 py-1.5 text-xs font-black rounded-full transition-all border ${
                   activeSortTab === "latest"
-                    ? "bg-[#fbbf24] text-black border-[#fbbf24] shadow-md shadow-[#fbbf24]/10"
-                    : "bg-transparent border-transparent text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 الأحدث
               </button>
               <button
+                type="button"
                 onClick={() => setActiveSortTab("interactive")}
                 className={`px-4 py-1.5 text-xs font-black rounded-full transition-all border ${
                   activeSortTab === "interactive"
-                    ? "bg-[#fbbf24] text-black border-[#fbbf24] shadow-md"
-                    : "bg-transparent border-transparent text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 الأكثر تفاعلاً
               </button>
-
             </div>
           </div>
 
           {/* Posts Feed List */}
           {loadingPosts ? (
-            <div className="flex flex-col items-center justify-center py-24 gap-4">
-              <Loader2 className="w-8 h-8 text-[#fbbf24] animate-spin" />
-              <p className="text-xs text-slate-400 dark:text-white/30 font-bold">جاري تحميل المنشورات والمجالس...</p>
+            <div className="flex flex-col items-center justify-center py-20 gap-3.5">
+              <Loader2 className="w-8 h-8 text-primary animate-spin" />
+              <p className="text-xs text-muted-foreground font-bold">
+                جاري تحميل مشاركات المجلس...
+              </p>
             </div>
           ) : filteredPosts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-              <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center text-slate-400 dark:text-white/10">
-                <MessageCircle className="w-8 h-8" />
+            <div className="sanctuary-panel flex flex-col items-center justify-center py-16 px-6 gap-3 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-secondary border border-border flex items-center justify-center text-muted-foreground">
+                <MessageCircle className="w-7 h-7" />
               </div>
-              <p className="text-sm text-slate-500 dark:text-white/40 font-black">لا توجد منشورات في هذا القسم بعد</p>
-              <p className="text-xs text-slate-400 dark:text-white/20">كن أول من يشارك كلمة طيبة أو دعاء إيماني!</p>
+              <p className="text-sm text-foreground font-black">لا توجد مشاركات في هذا القسم بعد</p>
+              <p className="text-xs text-muted-foreground font-medium">
+                كن أول من يشارك كلمة طيبة أو تدبراً لآية كريمة!
+              </p>
             </div>
           ) : (
             filteredPosts.map((post, idx) => {
               const author = authorsData[post.userId];
               const authorPoints = author?.totalPoints || 0;
               const emailLower = author?.email?.toLowerCase() || "";
-              const displayNameLower = author?.displayName?.toLowerCase() || "";
-              const isUserAdmin = emailLower === "youssefosama@gmail.com" || emailLower === "youssef@yaqeen.app" || emailLower.includes("youssef");
-              const isDarkTheme = true; 
+              const isUserAdmin =
+                emailLower === "youssefosama@gmail.com" ||
+                emailLower === "youssef@yaqeen.app";
               const activeReact = userReactions[post.id];
+              const reflectionStyle =
+                REFLECTION_TEMPLATES.find((t) => t.id === post.theme) || REFLECTION_TEMPLATES[0];
 
               return (
-                <motion.div
+                <motion.article
                   key={post.id}
-                  initial={{ opacity: 0, y: 30 }}
+                  initial={{ opacity: 0, y: 18 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                  className="bg-white/90 dark:bg-[#0c0d12]/95 rounded-[2.5rem] overflow-hidden shadow-lg border border-slate-200 dark:border-white/5 hover:border-[#fbbf24]/10 transition-all duration-300 relative group/card shrink-0"
+                  transition={{ delay: Math.min(idx * 0.04, 0.25) }}
+                  className="sanctuary-card rounded-3xl overflow-hidden relative shrink-0"
                 >
                   {/* Post Header */}
-                  <div className="flex items-center justify-between p-5 pb-2">
-                    <button 
-                      onClick={() => post.userId && window.dispatchEvent(new CustomEvent('show_user_profile', { detail: { userId: post.userId } }))}
-                      className="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-85 transition-opacity"
+                  <div className="flex items-center justify-between gap-2 p-5 pb-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        post.userId &&
+                        window.dispatchEvent(
+                          new CustomEvent("show_user_profile", {
+                            detail: { userId: post.userId },
+                          })
+                        )
+                      }
+                      className="flex items-center gap-3 min-w-0 cursor-pointer hover:opacity-85 transition-opacity text-right"
                     >
                       <img
-                        src={post.userAvatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${post.userId}`}
+                        src={
+                          post.userAvatar ||
+                          `https://api.dicebear.com/9.x/avataaars/svg?seed=${post.userId}`
+                        }
                         alt=""
-                        className="w-11 h-11 rounded-full border border-slate-200 dark:border-white/10 object-cover bg-slate-50 dark:bg-white/5"
+                        className="w-11 h-11 rounded-full border border-accent/35 object-cover bg-secondary shrink-0"
                       />
-                      <div className="min-w-0 text-right">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-black truncate text-slate-800 dark:text-white">{post.userName}</p>
-                          
-                          {/* Badges */}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-sm font-black truncate text-foreground">
+                            {post.userName}
+                          </p>
+
                           {isUserAdmin ? (
-                            <span className="inline-flex items-center gap-0.5 text-[8px] font-black bg-red-500/20 text-red-400 border border-red-500/20 px-1.5 py-0.5 rounded-md">
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-black bg-accent/15 text-accent border border-accent/35 px-2 py-0.5 rounded-md">
                               <Crown className="w-2.5 h-2.5" /> مشرف
                             </span>
                           ) : authorPoints > 1000 ? (
-                            <span className="inline-flex items-center text-[8px] font-black bg-primary/20 text-primary border border-primary/20 px-1.5 py-0.5 rounded-md">
+                            <span className="inline-flex items-center text-[10px] font-black bg-primary/12 text-primary border border-primary/25 px-2 py-0.5 rounded-md">
                               طالب علم
                             </span>
                           ) : authorPoints > 500 ? (
-                            <span className="inline-flex items-center text-[8px] font-black bg-foreground/10 text-foreground border border-border px-1.5 py-0.5 rounded-md">
+                            <span className="inline-flex items-center text-[10px] font-black bg-secondary text-foreground border border-border px-2 py-0.5 rounded-md">
                               نشط
                             </span>
                           ) : null}
 
                           {authorPoints > 0 && (
-                            <span className="text-[8px] font-bold border border-slate-200 dark:border-white/10 px-1.5 py-0.5 rounded-md text-slate-500 dark:text-white/50 bg-slate-100 dark:bg-white/5">
+                            <span className="text-[10px] font-bold border border-border px-1.5 py-0.5 rounded-md text-muted-foreground bg-secondary/70">
                               Lvl {Math.floor(authorPoints / 100) + 1}
                             </span>
                           )}
                         </div>
-                        <p className="text-[9px] font-bold mt-0.5 text-slate-400 dark:text-white/30">{timeAgo(post.createdAt)}</p>
+                        <p className="text-[10px] font-bold mt-0.5 text-muted-foreground">
+                          {timeAgo(post.createdAt)}
+                        </p>
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       {post.category && (
-                        <span className="text-[9px] font-black px-2.5 py-1 rounded-full border bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-650 dark:text-white/60">
-                          {CATEGORIES.find(c => c.id === post.category)?.label || post.category}
+                        <span className="sanctuary-pill text-[10px] font-bold px-2.5 py-1 text-muted-foreground hidden sm:inline-flex">
+                          {CATEGORIES.find((c) => c.id === post.category)?.label || post.category}
                         </span>
                       )}
 
                       <button
+                        type="button"
                         onClick={() => toggleBookmark(post.id)}
-                        className="p-2 rounded-xl transition-all bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 dark:text-white/40 hover:text-[#fbbf24]"
+                        className="p-2 rounded-xl transition-colors bg-secondary/75 hover:bg-secondary border border-border text-muted-foreground hover:text-accent"
                         title={bookmarkedPosts.has(post.id) ? "إزالة الحفظ" : "حفظ المنشور"}
                       >
                         {bookmarkedPosts.has(post.id) ? (
-                          <BookmarkCheck className="w-4 h-4 text-[#fbbf24]" />
+                          <BookmarkCheck className="w-4 h-4 text-accent" />
                         ) : (
                           <Bookmark className="w-4 h-4" />
                         )}
@@ -1855,31 +2089,41 @@ export function SocialFeed() {
                       {user && (
                         <div className="relative">
                           <button
+                            type="button"
                             onClick={() => setMenuOpen(menuOpen === post.id ? null : post.id)}
-                            className="p-2 rounded-xl transition-colors bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 dark:text-white/40 hover:text-white"
+                            aria-label="خيارات المنشور"
+                            className="p-2 rounded-xl transition-colors bg-secondary/75 hover:bg-secondary border border-border text-muted-foreground hover:text-foreground"
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
                           <AnimatePresence>
                             {menuOpen === post.id && (
                               <motion.div
-                                initial={{ opacity: 0, scale: 0.9 }}
+                                initial={{ opacity: 0, scale: 0.94 }}
                                 animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.9 }}
-                                className="absolute left-0 top-full mt-1.5 bg-white dark:bg-[#0c0d12] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 min-w-[130px]"
+                                exit={{ opacity: 0, scale: 0.94 }}
+                                className="absolute left-0 top-full mt-1.5 bg-card border border-border rounded-2xl shadow-xl overflow-hidden z-50 min-w-[155px]"
                               >
                                 {user.uid === post.userId ? (
                                   <button
-                                    onClick={() => { handleDeletePost(post.id); setMenuOpen(null); }}
-                                    className="w-full flex items-center gap-2 px-4 py-3 text-red-400 text-xs font-bold hover:bg-red-500/10 transition-colors"
+                                    type="button"
+                                    onClick={() => {
+                                      setDeleteTargetPostId(post.id);
+                                      setMenuOpen(null);
+                                    }}
+                                    className="w-full flex items-center gap-2 px-4 py-3 text-destructive text-xs font-bold hover:bg-destructive/10 transition-colors"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                     حذف المنشور
                                   </button>
                                 ) : (
                                   <button
-                                    onClick={() => { handleReportPost(post.id); setMenuOpen(null); }}
-                                    className="w-full flex items-center gap-2 px-4 py-3 text-amber-500 text-xs font-bold hover:bg-amber-500/10 transition-colors"
+                                    type="button"
+                                    onClick={() => {
+                                      setReportTargetPostId(post.id);
+                                      setMenuOpen(null);
+                                    }}
+                                    className="w-full flex items-center gap-2 px-4 py-3 text-accent text-xs font-bold hover:bg-accent/10 transition-colors"
                                   >
                                     <AlertCircle className="w-3.5 h-3.5" />
                                     الإبلاغ عن المنشور
@@ -1893,55 +2137,76 @@ export function SocialFeed() {
                     </div>
                   </div>
 
+                  <div className="sanctuary-gold-hairline mx-5" />
+
                   {/* Post Content */}
-                  <div className="px-6 py-4">
+                  <div className="px-5 sm:px-6 py-4">
                     {post.isReflection ? (
-                      <div className="p-6 md:p-8 rounded-[2rem] border border-[#fbbf24]/20 relative overflow-hidden text-center bg-gradient-to-br from-[#faf6ee] via-white to-[#faf6ee] dark:from-[#0a0e1c] dark:via-[#05070e] dark:to-[#010204] shadow-inner mt-2">
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-[#fbbf24]/5 blur-[70px] rounded-full pointer-events-none" />
-                        
+                      <div
+                        className={`p-6 md:p-7 rounded-2xl border relative overflow-hidden text-center ${reflectionStyle.cardClass}`}
+                      >
                         <div className="relative z-10 space-y-4">
-                          <p className="font-arabic text-xl md:text-2xl font-black text-[#fbbf24] leading-relaxed text-shadow-md select-text" dir="rtl">
+                          <p
+                            className={`font-arabic text-xl md:text-2xl font-bold leading-relaxed select-text ${reflectionStyle.verseClass}`}
+                            dir="rtl"
+                          >
                             « {post.verseText} »
                           </p>
-                          <p className="text-[10px] text-slate-400 dark:text-white/40 font-bold">[ سورة {post.surahName} ]</p>
-                          <div className="w-16 h-px mx-auto bg-slate-200 dark:bg-white/10" />
-                          <p className="text-xs md:text-sm leading-relaxed font-bold whitespace-pre-wrap text-right text-slate-700 dark:text-white/80" dir="rtl">
-                            💡 {post.reflectionText}
+                          <p className="text-[11px] opacity-70 font-bold">
+                            [ {post.surahName} ]
+                          </p>
+                          <div className="sanctuary-gold-hairline max-w-[120px] mx-auto" />
+                          <p
+                            className="text-xs md:text-sm leading-relaxed font-medium whitespace-pre-wrap text-right opacity-90"
+                            dir="rtl"
+                          >
+                            {post.reflectionText}
                           </p>
                         </div>
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        <p className="text-sm md:text-base leading-relaxed whitespace-pre-wrap break-words font-medium text-right text-slate-800 dark:text-white/90">
+                        <p className="text-sm md:text-[15px] leading-relaxed whitespace-pre-wrap break-words font-medium text-right text-foreground">
                           {post.content}
                         </p>
 
-                        {/* Interactive Poll Component */}
+                        {/* Interactive Poll */}
                         {post.isPoll && post.pollOptions && post.pollVotes && (
-                          <div className="p-4 bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 rounded-2xl space-y-3 mt-3">
-                            <p className="text-xs font-black text-slate-600 dark:text-white/70">📊 استطلاع رأي:</p>
+                          <div className="p-4 bg-secondary/55 border border-border rounded-2xl space-y-2.5 mt-3">
+                            <p className="text-xs font-black text-accent">استطلاع رأي 📊</p>
                             {(() => {
-                              const allVotesCount = Object.values(post.pollVotes).reduce((sum, vList) => sum + vList.length, 0);
-                              return post.pollOptions.map((opt, idx) => {
-                                const optionVotes = post.pollVotes?.[idx.toString()] || [];
+                              const allVotesCount = Object.values(post.pollVotes).reduce(
+                                (sum, vList) => sum + vList.length,
+                                0
+                              );
+                              return post.pollOptions.map((opt, optIdx) => {
+                                const optionVotes = post.pollVotes?.[optIdx.toString()] || [];
                                 const hasVoted = user && optionVotes.includes(user.uid);
-                                const percentage = allVotesCount > 0 ? Math.round((optionVotes.length / allVotesCount) * 100) : 0;
-                                
+                                const percentage =
+                                  allVotesCount > 0
+                                    ? Math.round((optionVotes.length / allVotesCount) * 100)
+                                    : 0;
+
                                 return (
                                   <button
-                                    key={idx}
-                                    onClick={() => handleVotePoll(post.id, idx)}
-                                    className="w-full relative p-3 rounded-xl border border-slate-200 dark:border-white/5 overflow-hidden text-right flex items-center justify-between hover:bg-slate-100 dark:hover:bg-white/5 active:scale-99 transition-all"
+                                    key={optIdx}
+                                    type="button"
+                                    onClick={() => handleVotePoll(post.id, optIdx)}
+                                    className={`w-full relative p-3 rounded-xl border overflow-hidden text-right flex items-center justify-between transition-all ${
+                                      hasVoted
+                                        ? "border-primary bg-card"
+                                        : "border-border bg-card/70 hover:border-accent/45"
+                                    }`}
                                   >
-                                    <div 
-                                      className="absolute inset-y-0 right-0 bg-[#fbbf24]/5 border-l border-[#fbbf24]/20 transition-all duration-500"
+                                    <div
+                                      className="absolute inset-y-0 right-0 bg-primary/15 border-l border-primary/30 transition-all duration-500"
                                       style={{ width: `${percentage}%` }}
                                     />
-                                    <span className="relative z-10 text-xs font-bold text-white/80 flex items-center gap-2">
-                                      {hasVoted && <Check className="w-3.5 h-3.5 text-[#fbbf24]" />}
+                                    <span className="relative z-10 text-xs font-bold text-foreground flex items-center gap-2">
+                                      {hasVoted && <Check className="w-3.5 h-3.5 text-primary" />}
                                       <span>{opt}</span>
                                     </span>
-                                    <span className="relative z-10 text-[10px] font-mono text-[#fbbf24] font-bold">
+                                    <span className="relative z-10 text-[11px] font-mono text-primary font-black">
                                       {percentage}% ({optionVotes.length})
                                     </span>
                                   </button>
@@ -1951,52 +2216,62 @@ export function SocialFeed() {
                           </div>
                         )}
 
-                        {/* Image attachments */}
+                        {/* Image attachment */}
                         {post.imageUrl && (
-                          <div className="rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden shadow-md max-h-[300px] mt-2 relative">
-                            <img src={post.imageUrl} alt="" className="w-full h-full object-cover" />
+                          <div className="rounded-2xl border border-border overflow-hidden shadow-sm max-h-[340px] mt-2 bg-secondary">
+                            <img
+                              src={post.imageUrl}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
                           </div>
                         )}
 
-                        {/* Video attachments */}
+                        {/* Video attachment */}
                         {post.videoUrl && (
-                          <div className="rounded-2xl border border-slate-200 dark:border-white/5 overflow-hidden shadow-md aspect-video mt-2 bg-black flex items-center justify-center">
-                            <video src={post.videoUrl} controls className="w-full h-full object-contain" />
+                          <div className="rounded-2xl border border-border overflow-hidden shadow-sm aspect-video mt-2 bg-black flex items-center justify-center">
+                            <video
+                              src={post.videoUrl}
+                              controls
+                              className="w-full h-full object-contain"
+                            />
                           </div>
                         )}
                       </div>
                     )}
-                    
+
                     {post.isBlocked && (
-                      <div className="mt-3 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-bold flex items-center gap-2 justify-end">
+                      <div className="mt-3 p-3 rounded-xl bg-destructive/10 border border-destructive/25 text-destructive text-xs font-bold flex items-center gap-2 justify-end">
                         <span>هذا المنشور قيد مراجعة الإدارة حالياً ولا يظهر للعامة.</span>
                         <AlertCircle className="w-4 h-4 shrink-0" />
                       </div>
                     )}
                   </div>
 
-                  {/* Likes/Reactions and Comments Counts */}
+                  {/* Reaction & Comment Counts Bar */}
                   {(post.likesCount > 0 || post.commentsCount > 0) && (
-                    <div className="flex items-center justify-between px-6 py-2.5 border-t bg-slate-50/[0.3] dark:bg-white/[0.01] border-slate-100 dark:border-white/5">
+                    <div className="flex items-center justify-between px-5 py-2.5 border-t border-border/60 bg-secondary/35">
                       <div className="flex items-center gap-1">
-                        {post.reactions && Object.entries(post.reactions).map(([type, count]) => {
-                          if (count <= 0) return null;
-                          const rx = REACTION_EMOJIS.find(r => r.type === type);
-                          return (
-                            <span key={type} className="text-xs" title={`${rx?.label}: ${count}`}>
-                              {rx?.emoji}
-                            </span>
-                          );
-                        })}
-                        <span className="text-[10px] font-bold mr-1.5 text-slate-400 dark:text-white/30">
+                        {post.reactions &&
+                          Object.entries(post.reactions).map(([type, count]) => {
+                            if (count <= 0) return null;
+                            const rx = REACTION_EMOJIS.find((r) => r.type === type);
+                            return (
+                              <span key={type} className="text-xs" title={`${rx?.label}: ${count}`}>
+                                {rx?.emoji}
+                              </span>
+                            );
+                          })}
+                        <span className="text-[11px] font-bold mr-1.5 text-muted-foreground">
                           {post.likesCount} تفاعل
                         </span>
                       </div>
 
                       {post.commentsCount > 0 && (
                         <button
+                          type="button"
                           onClick={() => toggleComments(post.id)}
-                          className="text-[10px] font-bold transition-colors text-slate-450 dark:text-white/30 hover:text-[#fbbf24]"
+                          className="text-[11px] font-bold transition-colors text-muted-foreground hover:text-primary"
                         >
                           {post.commentsCount} تعليق
                         </button>
@@ -2004,52 +2279,58 @@ export function SocialFeed() {
                     </div>
                   )}
 
-                  {/* Social Actions Buttons Section */}
-                  <div className="flex border-t relative border-slate-150 dark:border-white/5">
-                    
-                    {/* Reaction Button with Popover */}
-                    <div 
+                  {/* Social Action Bar */}
+                  <div className="flex border-t border-border/80 relative bg-card">
+                    {/* Reaction Button + Popover */}
+                    <div
                       className="flex-1 relative"
                       onMouseLeave={() => setActiveReactionPopup(null)}
                     >
                       <button
+                        type="button"
                         onClick={() => handleReact(post.id, "like")}
-                        onContextMenu={(e) => { e.preventDefault(); setActiveReactionPopup(post.id); }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setActiveReactionPopup(post.id);
+                        }}
                         onDoubleClick={() => setActiveReactionPopup(post.id)}
-                        className={`w-full flex items-center justify-center gap-2 py-3.5 text-xs font-black transition-all active:scale-95 ${
+                        className={`w-full flex items-center justify-center gap-2 py-3 text-xs font-black transition-all active:scale-95 ${
                           activeReact
-                            ? "text-[#fbbf24] scale-102"
-                            : "text-slate-500 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
+                            ? "text-primary"
+                            : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
                         }`}
                       >
                         {activeReact ? (
-                          <span className="text-lg">
-                            {REACTION_EMOJIS.find(r => r.type === activeReact)?.emoji}
+                          <span className="text-base">
+                            {REACTION_EMOJIS.find((r) => r.type === activeReact)?.emoji}
                           </span>
                         ) : (
                           <Heart className="w-4 h-4" />
                         )}
                         <span>
                           {activeReact
-                            ? REACTION_EMOJIS.find(r => r.type === activeReact)?.label
+                            ? REACTION_EMOJIS.find((r) => r.type === activeReact)?.label
                             : "تفاعل"}
                         </span>
                       </button>
 
-                      {/* Reactions Popover */}
                       {activeReactionPopup === post.id && (
-                        <div 
-                          className="absolute bottom-full right-1/2 translate-x-1/2 mb-2 bg-white/95 dark:bg-[#0d111d]/95 backdrop-blur-2xl border border-slate-200 dark:border-white/10 rounded-full px-4 py-2 flex gap-3.5 shadow-2xl z-50 animate-in fade-in slide-in-from-bottom-2 duration-150"
-                        >
-                          {REACTION_EMOJIS.map(r => (
+                        <div className="sanctuary-surface absolute bottom-full right-1/2 translate-x-1/2 mb-2 rounded-full px-4 py-2 flex gap-3.5 shadow-xl z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
+                          {REACTION_EMOJIS.map((r) => (
                             <button
                               key={r.type}
-                              onClick={() => { handleReact(post.id, r.type); setActiveReactionPopup(null); }}
-                              className="hover:scale-135 active:scale-90 transition-all text-2xl flex flex-col items-center select-none"
+                              type="button"
+                              onClick={() => {
+                                handleReact(post.id, r.type);
+                                setActiveReactionPopup(null);
+                              }}
+                              className="hover:scale-125 active:scale-90 transition-all text-xl flex flex-col items-center select-none"
                               title={r.label}
                             >
                               <span>{r.emoji}</span>
-                              <span className="text-[7px] text-slate-500 dark:text-white/50 font-black mt-0.5">{r.label}</span>
+                              <span className="text-[8px] text-muted-foreground font-black mt-0.5">
+                                {r.label}
+                              </span>
                             </button>
                           ))}
                         </div>
@@ -2057,119 +2338,147 @@ export function SocialFeed() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => toggleComments(post.id)}
-                      className="flex-1 flex items-center justify-center gap-2 py-3.5 text-xs font-black transition-all active:scale-95 border-r border-slate-150 dark:border-white/5 text-slate-500 dark:text-white/40 hover:text-[#fbbf24]"
+                      className="flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black transition-all active:scale-95 border-r border-border/80 text-muted-foreground hover:text-primary hover:bg-secondary/50"
                     >
                       <MessageCircle className="w-4 h-4" />
-                      تعليق
+                      <span>تعليق</span>
                     </button>
 
                     <button
+                      type="button"
                       onClick={() => handleShare(post)}
-                      className="flex-1 flex items-center justify-center gap-2 py-3.5 text-xs font-black transition-all active:scale-95 border-r border-slate-150 dark:border-white/5 text-slate-500 dark:text-white/40 hover:text-blue-400"
+                      className="flex-1 flex items-center justify-center gap-2 py-3 text-xs font-black transition-all active:scale-95 border-r border-border/80 text-muted-foreground hover:text-accent hover:bg-secondary/50"
                     >
                       <Share2 className="w-4 h-4" />
-                      مشاركة
+                      <span>مشاركة</span>
                     </button>
                   </div>
 
-                  {/* Comments list/drawer */}
+                  {/* Comments Drawer */}
                   <AnimatePresence>
                     {expandedComments === post.id && (
                       <motion.div
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3 }}
-                        className="border-t overflow-hidden border-slate-200 dark:border-white/5 bg-slate-50/50 dark:bg-black/20"
+                        transition={{ duration: 0.25 }}
+                        className="border-t border-border overflow-hidden bg-secondary/35"
                       >
-                        <div className="p-4 space-y-4 max-h-[400px] overflow-y-auto no-scrollbar">
+                        <div className="p-4 space-y-3.5 max-h-[380px] overflow-y-auto no-scrollbar">
                           {(() => {
                             const allCmts = comments[post.id] || [];
-                            const visibleCmts = allCmts.filter(cmt => !cmt.isBlocked || cmt.userId === user?.uid);
-                            
-                            // Separate parents and replies
-                            const parentCmts = visibleCmts.filter(cmt => !cmt.parentId);
-                            const repliesCmts = visibleCmts.filter(cmt => !!cmt.parentId);
-                            
-                            // Sort parents by likesCount
+                            const visibleCmts = allCmts.filter(
+                              (cmt) => !cmt.isBlocked || cmt.userId === user?.uid
+                            );
+                            const parentCmts = visibleCmts.filter((cmt) => !cmt.parentId);
+                            const repliesCmts = visibleCmts.filter((cmt) => !!cmt.parentId);
+
                             const sortedParents = [...parentCmts].sort((a, b) => {
                               const likesA = a.likesCount || 0;
                               const likesB = b.likesCount || 0;
                               if (likesB !== likesA) return likesB - likesA;
-                              const timeA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt).getTime();
-                              const timeB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt).getTime();
+                              const timeA = a.createdAt?.toDate
+                                ? a.createdAt.toDate().getTime()
+                                : new Date(a.createdAt).getTime();
+                              const timeB = b.createdAt?.toDate
+                                ? b.createdAt.toDate().getTime()
+                                : new Date(b.createdAt).getTime();
                               return timeA - timeB;
                             });
 
                             if (sortedParents.length === 0) {
                               return (
-                                <p className="text-center text-xs text-slate-400 dark:text-white/10 py-4 font-bold">
+                                <p className="text-center text-xs text-muted-foreground py-4 font-bold">
                                   لا توجد تعليقات بعد — كن أول من يعلّق بكلمة طيبة!
                                 </p>
                               );
                             }
 
                             return sortedParents.map((cmt) => {
-                              const commentReplies = repliesCmts.filter(r => r.parentId === cmt.id);
+                              const commentReplies = repliesCmts.filter(
+                                (r) => r.parentId === cmt.id
+                              );
                               const userLiked = user && cmt.likes?.includes(user.uid);
-                              
+
                               return (
-                                <div key={cmt.id} className="space-y-3 border-b border-slate-150 dark:border-white/5 pb-3 last:border-b-0 last:pb-0">
+                                <div
+                                  key={cmt.id}
+                                  className="space-y-3 border-b border-border/60 pb-3 last:border-b-0 last:pb-0"
+                                >
                                   {/* Parent Comment */}
-                                  <div className="flex gap-3 items-start text-right animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                  <div className="flex gap-3 items-start text-right">
                                     {cmt.isAnonymous ? (
-                                      <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/10">
-                                        <EyeOff className="w-4 h-4 text-slate-400 dark:text-white/30" />
+                                      <div className="w-8 h-8 rounded-full bg-card flex items-center justify-center shrink-0 border border-border">
+                                        <EyeOff className="w-3.5 h-3.5 text-muted-foreground" />
                                       </div>
                                     ) : (
                                       <img
-                                        src={cmt.userAvatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${cmt.userId}`}
+                                        src={
+                                          cmt.userAvatar ||
+                                          `https://api.dicebear.com/9.x/avataaars/svg?seed=${cmt.userId}`
+                                        }
                                         alt=""
-                                        className="w-9 h-9 rounded-full border border-slate-200 dark:border-white/10 shrink-0 object-cover bg-slate-50 dark:bg-white/5"
+                                        className="w-8 h-8 rounded-full border border-border shrink-0 object-cover bg-card"
                                       />
                                     )}
                                     <div className="flex-1 min-w-0">
-                                      <div className="border rounded-2xl px-4 py-2.5 bg-slate-100/50 dark:bg-white/5 border-slate-200 dark:border-white/10">
-                                        <p className="text-[10px] font-black mb-0.5 flex items-center justify-between gap-2 text-slate-500 dark:text-white/60">
-                                          <span>{cmt.isAnonymous ? "مجهول 🕶️" : cmt.userName}</span>
+                                      <div className="border rounded-2xl px-3.5 py-2.5 bg-card border-border">
+                                        <p className="text-[11px] font-black mb-1 flex items-center justify-between gap-2 text-foreground">
+                                          <span>
+                                            {cmt.isAnonymous ? "مجهول" : cmt.userName}
+                                          </span>
                                           {cmt.isBlocked && (
-                                            <span className="text-[8px] bg-rose-500/10 text-rose-400 border border-rose-500/20 px-1.5 py-0.5 rounded-full font-bold">
-                                              قيد المراجعة ⏳
+                                            <span className="text-[9px] bg-destructive/10 text-destructive border border-destructive/25 px-2 py-0.5 rounded-full font-bold">
+                                              قيد المراجعة
                                             </span>
                                           )}
                                         </p>
-                                        <p className="text-xs leading-relaxed break-words font-medium text-slate-800 dark:text-white/90">
+                                        <p className="text-xs leading-relaxed break-words font-medium text-foreground/90">
                                           {cmt.content}
                                         </p>
                                       </div>
-                                      
-                                      <div className="flex items-center gap-4 mt-1 px-2">
-                                        <span className="text-[8px] font-bold text-slate-400 dark:text-white/30">
+
+                                      <div className="flex items-center gap-4 mt-1.5 px-2">
+                                        <span className="text-[10px] font-bold text-muted-foreground">
                                           {timeAgo(cmt.createdAt)}
                                         </span>
-                                        
+
                                         <button
+                                          type="button"
                                           onClick={() => handleLikeComment(post.id, cmt.id)}
-                                          className={`text-[9px] font-black transition-colors flex items-center gap-1 ${
-                                            userLiked ? "text-rose-500" : "text-slate-400 dark:text-white/40 hover:text-slate-800 dark:hover:text-white"
+                                          className={`text-[10px] font-black transition-colors flex items-center gap-1 ${
+                                            userLiked
+                                              ? "text-destructive"
+                                              : "text-muted-foreground hover:text-foreground"
                                           }`}
                                         >
-                                          <Heart className={`w-2.5 h-2.5 ${userLiked ? 'fill-rose-500' : ''}`} />
-                                          <span>أعجبني {(cmt.likesCount || 0) > 0 ? `(${cmt.likesCount})` : ''}</span>
+                                          <Heart
+                                            className={`w-3 h-3 ${userLiked ? "fill-destructive" : ""}`}
+                                          />
+                                          <span>
+                                            أعجبني{" "}
+                                            {(cmt.likesCount || 0) > 0
+                                              ? `(${cmt.likesCount})`
+                                              : ""}
+                                          </span>
                                         </button>
 
                                         <button
+                                          type="button"
                                           onClick={() => {
                                             setReplyingTo({
                                               postId: post.id,
                                               commentId: cmt.id,
-                                              userName: cmt.isAnonymous ? "مجهول" : cmt.userName
+                                              userName: cmt.isAnonymous ? "مجهول" : cmt.userName,
                                             });
-                                            const inputEl = document.getElementById(`comment-input-${post.id}`);
+                                            const inputEl = document.getElementById(
+                                              `comment-input-${post.id}`
+                                            );
                                             if (inputEl) inputEl.focus();
                                           }}
-                                          className="text-[9px] font-black transition-colors text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white"
+                                          className="text-[10px] font-black transition-colors text-muted-foreground hover:text-primary"
                                         >
                                           رد
                                         </button>
@@ -2179,70 +2488,95 @@ export function SocialFeed() {
 
                                   {/* Nested Replies */}
                                   {commentReplies.length > 0 && (
-                                    <div className="mr-8 pr-3 border-r border-[#fbbf24]/10 space-y-3 mt-2">
+                                    <div className="mr-8 pr-3 border-r-2 border-accent/30 space-y-2.5 mt-2">
                                       {commentReplies.map((reply) => {
                                         const replyLiked = user && reply.likes?.includes(user.uid);
                                         return (
-                                          <div key={reply.id} className="flex gap-3 items-start text-right animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                          <div
+                                            key={reply.id}
+                                            className="flex gap-2.5 items-start text-right"
+                                          >
                                             {reply.isAnonymous ? (
-                                              <div className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/10">
-                                                <EyeOff className="w-3.5 h-3.5 text-slate-400 dark:text-white/30" />
+                                              <div className="w-7 h-7 rounded-full bg-card flex items-center justify-center shrink-0 border border-border">
+                                                <EyeOff className="w-3 h-3 text-muted-foreground" />
                                               </div>
                                             ) : (
                                               <img
-                                                src={reply.userAvatar || `https://api.dicebear.com/9.x/avataaars/svg?seed=${reply.userId}`}
+                                                src={
+                                                  reply.userAvatar ||
+                                                  `https://api.dicebear.com/9.x/avataaars/svg?seed=${reply.userId}`
+                                                }
                                                 alt=""
-                                                className="w-8 h-8 rounded-full border border-slate-200 dark:border-white/10 shrink-0 object-cover bg-slate-50 dark:bg-white/5"
+                                                className="w-7 h-7 rounded-full border border-border shrink-0 object-cover bg-card"
                                               />
                                             )}
                                             <div className="flex-1 min-w-0">
-                                              <div className="border rounded-2xl px-3.5 py-2 bg-slate-100/50 dark:bg-white/5 border-slate-200 dark:border-white/10">
-                                                <p className="text-[9px] font-black mb-0.5 flex items-center justify-between gap-2 text-slate-500 dark:text-white/60">
+                                              <div className="border rounded-2xl px-3 py-2 bg-card border-border">
+                                                <p className="text-[10px] font-black mb-0.5 flex items-center justify-between gap-2 text-foreground">
                                                   <span>
-                                                    {reply.isAnonymous ? "مجهول 🕶️" : reply.userName}
+                                                    {reply.isAnonymous ? "مجهول" : reply.userName}
                                                     {reply.replyToName && (
-                                                      <span className="text-[8px] text-primary font-bold mr-1.5">
+                                                      <span className="text-[9px] text-primary font-bold mr-1.5">
                                                         رداً على @{reply.replyToName}
                                                       </span>
                                                     )}
                                                   </span>
                                                   {reply.isBlocked && (
-                                                    <span className="text-[8px] bg-rose-500/10 text-rose-400 border border-rose-500/20 px-1.5 py-0.5 rounded-full font-bold">
-                                                      قيد المراجعة ⏳
+                                                    <span className="text-[9px] bg-destructive/10 text-destructive border border-destructive/25 px-1.5 py-0.5 rounded-full font-bold">
+                                                      قيد المراجعة
                                                     </span>
                                                   )}
                                                 </p>
-                                                <p className="text-xs leading-relaxed break-words font-medium text-slate-800 dark:text-white/90">
+                                                <p className="text-xs leading-relaxed break-words font-medium text-foreground/90">
                                                   {reply.content}
                                                 </p>
                                               </div>
-                                              
+
                                               <div className="flex items-center gap-4 mt-1 px-2">
-                                                <span className="text-[8px] font-bold text-slate-400 dark:text-white/30">
+                                                <span className="text-[10px] font-bold text-muted-foreground">
                                                   {timeAgo(reply.createdAt)}
                                                 </span>
-                                                
+
                                                 <button
-                                                  onClick={() => handleLikeComment(post.id, reply.id)}
-                                                  className={`text-[9px] font-black transition-colors flex items-center gap-1 ${
-                                                    replyLiked ? "text-rose-500" : "text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white"
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleLikeComment(post.id, reply.id)
+                                                  }
+                                                  className={`text-[10px] font-black transition-colors flex items-center gap-1 ${
+                                                    replyLiked
+                                                      ? "text-destructive"
+                                                      : "text-muted-foreground hover:text-foreground"
                                                   }`}
                                                 >
-                                                  <Heart className={`w-2.5 h-2.5 ${replyLiked ? 'fill-rose-500' : ''}`} />
-                                                  <span>أعجبني {(reply.likesCount || 0) > 0 ? `(${reply.likesCount})` : ''}</span>
+                                                  <Heart
+                                                    className={`w-3 h-3 ${
+                                                      replyLiked ? "fill-destructive" : ""
+                                                    }`}
+                                                  />
+                                                  <span>
+                                                    أعجبني{" "}
+                                                    {(reply.likesCount || 0) > 0
+                                                      ? `(${reply.likesCount})`
+                                                      : ""}
+                                                  </span>
                                                 </button>
 
                                                 <button
+                                                  type="button"
                                                   onClick={() => {
                                                     setReplyingTo({
                                                       postId: post.id,
                                                       commentId: cmt.id,
-                                                      userName: reply.isAnonymous ? "مجهول" : reply.userName
+                                                      userName: reply.isAnonymous
+                                                        ? "مجهول"
+                                                        : reply.userName,
                                                     });
-                                                    const inputEl = document.getElementById(`comment-input-${post.id}`);
+                                                    const inputEl = document.getElementById(
+                                                      `comment-input-${post.id}`
+                                                    );
                                                     if (inputEl) inputEl.focus();
                                                   }}
-                                                  className="text-[9px] font-black transition-colors text-slate-400 dark:text-white/40 hover:text-slate-700 dark:hover:text-white"
+                                                  className="text-[10px] font-black transition-colors text-muted-foreground hover:text-primary"
                                                 >
                                                   رد
                                                 </button>
@@ -2259,29 +2593,43 @@ export function SocialFeed() {
                           })()}
                         </div>
 
-                        {/* Comment compose input */}
-                        <div className="p-4 pt-0 border-t border-slate-200 dark:border-white/5">
+                        {/* Comment Compose Input */}
+                        <div className="p-4 pt-3 border-t border-border bg-card/65">
                           {replyingTo && replyingTo.postId === post.id && (
-                            <div className="flex items-center justify-between bg-primary/10 border border-primary/20 rounded-xl px-3 py-1.5 mb-2 text-right">
-                              <span className="text-[10px] font-bold text-primary flex items-center gap-1">
+                            <div className="flex items-center justify-between bg-primary/10 border border-primary/25 rounded-xl px-3 py-1.5 mb-2 text-right">
+                              <span className="text-[11px] font-bold text-primary flex items-center gap-1">
                                 <span>الرد على:</span>
                                 <span className="underline font-black">@{replyingTo.userName}</span>
                               </span>
-                              <button onClick={() => setReplyingTo(null)} className="text-slate-500 dark:text-white/45 hover:text-slate-800 dark:hover:text-white p-1"><X className="w-3.5 h-3.5" /></button>
+                              <button
+                                type="button"
+                                onClick={() => setReplyingTo(null)}
+                                className="text-muted-foreground hover:text-foreground p-1"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           )}
 
-                          <div className="flex items-center justify-end gap-2 mb-2 pt-2">
+                          <div className="flex items-center justify-end gap-2 mb-2">
                             <button
-                              onClick={() => setIsAnonymous(prev => ({ ...prev, [post.id]: !(prev[post.id] ?? false) }))}
+                              type="button"
+                              onClick={() =>
+                                setIsAnonymous((prev) => ({
+                                  ...prev,
+                                  [post.id]: !(prev[post.id] ?? false),
+                                }))
+                              }
                               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold transition-all border ${
                                 isAnonymous[post.id]
-                                  ? "bg-purple-500/10 border-purple-500/30 text-purple-400"
-                                  : "bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-400 dark:text-white/30"
+                                  ? "bg-accent/15 border-accent/40 text-accent"
+                                  : "bg-secondary border-border text-muted-foreground hover:text-foreground"
                               }`}
                             >
                               <EyeOff className="w-3 h-3" />
-                              {isAnonymous[post.id] ? "تعليق كمجهول" : "تعليق بحسابي"}
+                              <span>
+                                {isAnonymous[post.id] ? "تعليق كمجهول" : "تعليق بحسابي"}
+                              </span>
                             </button>
                           </div>
 
@@ -2289,122 +2637,169 @@ export function SocialFeed() {
                             <input
                               id={`comment-input-${post.id}`}
                               value={commentText[post.id] || ""}
-                              onChange={(e) => setCommentText(prev => ({ ...prev, [post.id]: e.target.value }))}
-                              onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handlePostComment(post.id)}
-                              placeholder={isAnonymous[post.id] ? "اكتب تعليقاً مجهولاً..." : "اكتب تعليقاً..."}
-                              className="flex-1 border rounded-xl py-2.5 px-4 text-xs outline-none focus:border-primary/50 transition-all font-bold text-right bg-slate-50 dark:bg-white/5 border-slate-250 dark:border-white/20 text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/25"
+                              onChange={(e) =>
+                                setCommentText((prev) => ({ ...prev, [post.id]: e.target.value }))
+                              }
+                              onKeyDown={(e) =>
+                                e.key === "Enter" && !e.shiftKey && handlePostComment(post.id)
+                              }
+                              placeholder={
+                                isAnonymous[post.id]
+                                  ? "اكتب تعليقاً مجهولاً..."
+                                  : "اكتب تعليقاً نافعاً..."
+                              }
+                              className="sanctuary-input flex-1 py-2.5 px-4 text-xs font-medium text-right placeholder:text-muted-foreground"
                               maxLength={300}
                             />
                             <button
+                              type="button"
                               onClick={() => handlePostComment(post.id)}
                               disabled={!commentText[post.id]?.trim() || postingComment === post.id}
-                              className="p-2.5 bg-primary text-primary-foreground rounded-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-30 shadow-md"
+                              className="sanctuary-btn-primary p-2.5 rounded-xl active:scale-95 transition-all disabled:opacity-35"
                             >
-                              {postingComment === post.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                              {postingComment === post.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <Send className="w-4 h-4 rtl:rotate-180" />
+                              )}
                             </button>
                           </div>
                         </div>
-
                       </motion.div>
                     )}
                   </AnimatePresence>
-
-                </motion.div>
+                </motion.article>
               );
             })
           )}
 
-          {/* Load More trigger */}
+          {/* Load More Indicator */}
           {loadingMore && (
             <div className="flex justify-center py-6">
-              <Loader2 className="w-6 h-6 text-[#fbbf24] animate-spin" />
+              <Loader2 className="w-6 h-6 text-primary animate-spin" />
             </div>
           )}
 
           {!hasMore && filteredPosts.length > 0 && (
-            <p className="text-center text-[10px] text-slate-400 dark:text-white/20 font-bold py-8 uppercase tracking-wider">
-              — نهاية المنشورات • تم تحميل جميع المشاركات —
+            <p className="text-center text-[11px] text-muted-foreground font-bold py-6">
+              — نهاية المشاركات • تم تحميل جميع منشورات المجلس —
             </p>
           )}
-
         </main>
 
-        {/* ===================== COLUMN 3: RIGHT SIDEBAR ===================== */}
-        <aside className={`lg:col-span-3 flex-col h-full overflow-y-auto no-scrollbar pb-6 gap-6 ${activeMobileTab === "dashboard" ? "flex" : "hidden lg:flex"}`}>
-          {/* User Profile Card (Dynamic real statistics counts) */}
+        {/* ===================== COLUMN 3: RIGHT SIDEBAR (PROFILE, CHALLENGE, RULES) ===================== */}
+        <aside
+          className={`lg:col-span-3 flex-col h-full overflow-y-auto no-scrollbar pb-8 gap-5 ${
+            activeMobileTab === "dashboard" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {/* User Profile Card */}
           {user ? (
-            <div className="bg-card border border-border rounded-[2.5rem] p-6 shadow-2xl relative overflow-hidden text-center flex flex-col items-center shrink-0">
-              {/* Emerald Ornament Mandala Background */}
-              <div className="absolute top-0 inset-x-0 h-36 bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.15)_0%,transparent_75%)] select-none pointer-events-none" />
-              <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/5 blur-[50px] rounded-full pointer-events-none" />
-              
-              <div className="relative mt-4">
-                <div className="absolute -inset-3 rounded-full border border-dashed border-primary/20 animate-spin-slow" />
+            <div className="sanctuary-card rounded-3xl p-6 relative overflow-hidden text-center flex flex-col items-center shrink-0">
+              <div className="absolute top-0 inset-x-0 h-28 sanctuary-canopy-glow pointer-events-none" />
+
+              <div className="relative mt-2">
+                <div className="absolute -inset-2 rounded-full border border-dashed border-accent/40" />
                 <img
-                  src={userData?.photoURL || user.photoURL || `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.uid}`}
+                  src={
+                    userData?.photoURL ||
+                    user.photoURL ||
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${user.uid}`
+                  }
                   alt=""
-                  className="w-20 h-20 rounded-full border-2 border-primary/50 object-cover bg-card relative z-10"
+                  className="w-20 h-20 rounded-full border-2 border-primary/50 object-cover bg-secondary relative z-10"
                 />
               </div>
 
-              <h3 className="text-base font-black text-slate-850 dark:text-white mt-6 relative z-10">{userData?.displayName || user.displayName || "مستخدم يقين"}</h3>
-              <p className="text-[10px] font-bold text-slate-450 dark:text-white/40 mt-1 relative z-10">طالب علم</p>
+              <h3 className="text-base font-black text-foreground mt-4 relative z-10">
+                {userData?.displayName || user.displayName || "مستخدم يقين"}
+              </h3>
+              <p className="text-[11px] font-bold text-muted-foreground mt-0.5 relative z-10">
+                طالب علم
+              </p>
 
-              {/* Total points label */}
-              <button 
+              <button
+                type="button"
                 onClick={completeDailyChallenge}
-                className="mt-4 px-4 py-2 bg-gradient-to-r from-[#fbbf24]/20 to-[#d4af37]/15 border border-[#fbbf24]/30 rounded-full text-xs font-black text-[#fbbf24] shadow-md hover:scale-105 active:scale-95 transition-all"
+                className="mt-3.5 px-4 py-1.5 bg-accent/15 border border-accent/35 rounded-full text-xs font-black text-accent hover:bg-accent/20 active:scale-95 transition-all"
               >
                 {(userData?.totalPoints || 0).toLocaleString()} نقطة
               </button>
 
-              {/* Real Profile Statistics (Posts) */}
-              <div className="grid grid-cols-1 gap-1 w-full border-t border-slate-100 dark:border-white/5 mt-6 pt-5 text-center">
+              <div className="sanctuary-gold-hairline w-full mt-5 mb-4" />
+
+              <div className="grid grid-cols-3 gap-2 w-full text-center">
                 <div>
-                  <span className="block text-sm font-black text-slate-800 dark:text-white">{userPostsCount}</span>
-                  <span className="text-[8px] text-slate-400 dark:text-white/30 font-bold uppercase tracking-wider">المنشورات</span>
+                  <span className="block text-sm font-black text-foreground">{userPostsCount}</span>
+                  <span className="text-[10px] text-muted-foreground font-bold">المنشورات</span>
+                </div>
+                <div className="border-x border-border/70">
+                  <span className="block text-sm font-black text-foreground">
+                    {userFollowersCount}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-bold">المتابعون</span>
+                </div>
+                <div>
+                  <span className="block text-sm font-black text-foreground">
+                    {userFollowingCount}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-bold">يتابع</span>
                 </div>
               </div>
 
-              {/* Profile link button */}
               <button
-                onClick={() => window.dispatchEvent(new CustomEvent('show_user_profile', { detail: { userId: user.uid } }))}
-                className="w-full mt-6 py-3.5 bg-slate-100 dark:bg-white/5 hover:bg-[#fbbf24]/5 hover:text-[#fbbf24] border border-slate-200 dark:border-white/10 rounded-2xl text-xs font-black text-slate-700 dark:text-white transition-all active:scale-95"
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("show_user_profile", { detail: { userId: user.uid } })
+                  )
+                }
+                className="w-full mt-5 py-3 bg-secondary hover:bg-primary/10 hover:text-primary border border-border hover:border-primary/35 rounded-2xl text-xs font-black text-foreground transition-all active:scale-95"
               >
-                الملف الشخصي
+                عرض الملف الشخصي
               </button>
             </div>
           ) : (
-            <div className="bg-white/90 dark:bg-[#0c0d12]/95 border border-slate-200 dark:border-white/5 rounded-[2.5rem] p-6 text-center shadow-xl flex flex-col items-center shrink-0">
-              <User className="w-12 h-12 text-slate-300 dark:text-white/10 mb-3" />
-              <h3 className="text-xs font-black text-slate-800 dark:text-white mb-2">لوحة التحكم الشخصية</h3>
-              <p className="text-[10px] text-slate-500 dark:text-white/30 mb-4 leading-relaxed">سجّل دخولك لمتابعة تحدياتك اليومية وإحصائيات نقاطك في لوحة الشرف.</p>
+            <div className="sanctuary-panel p-6 text-center flex flex-col items-center shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-secondary border border-border flex items-center justify-center text-muted-foreground mb-3">
+                <User className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-black text-foreground mb-1.5">لوحة التحكم الشخصية</h3>
+              <p className="text-xs text-muted-foreground mb-4 leading-relaxed">
+                سجّل دخولك لمتابعة تحدياتك اليومية وإحصائيات نقاطك في لوحة الشرف.
+              </p>
               <button
+                type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("show_auth_gate"))}
-                className="w-full py-3 bg-[#fbbf24] hover:bg-[#d4af37] text-black font-black text-xs rounded-xl transition-all"
+                className="sanctuary-btn-primary w-full py-2.5 font-black text-xs rounded-xl transition-all"
               >
                 تسجيل الدخول
               </button>
             </div>
           )}
 
-          {/* Daily Challenge Progress */}
-          <div className="bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-border/30 rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden shrink-0">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white mb-4 text-right">التحدي اليومي</h3>
-            
-            <div className="flex gap-3.5 items-start text-right">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#fbbf24]/20 to-[#d4af37]/5 flex items-center justify-center border border-[#fbbf24]/30 shrink-0 shadow-lg">
-                <Trophy className="w-5 h-5 text-[#fbbf24]" />
+          {/* Daily Challenge Card */}
+          <div className="sanctuary-panel p-5 shrink-0">
+            <h3 className="text-sm font-black text-foreground mb-3 text-right">التحدي اليومي</h3>
+            <div className="sanctuary-gold-hairline mb-4" />
+
+            <div className="flex gap-3 items-start text-right">
+              <div className="w-11 h-11 rounded-2xl bg-accent/15 flex items-center justify-center border border-accent/35 shrink-0">
+                <Trophy className="w-5 h-5 text-accent" />
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-black text-[#fbbf24]">{dailyChallengeCompleted ? "1/1" : "0/1"}</span>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-white leading-snug">شارك آية أو حديث نبوي</h4>
+                <div className="flex justify-between items-center gap-2">
+                  <h4 className="text-xs font-black text-foreground leading-snug">
+                    شارك آية أو حديثاً نبوياً
+                  </h4>
+                  <span className="text-[11px] font-black text-accent shrink-0">
+                    {dailyChallengeCompleted ? "1/1" : "0/1"}
+                  </span>
                 </div>
-                
-                <div className="w-full bg-slate-100 dark:bg-white/5 h-2 rounded-full overflow-hidden mt-2 border border-slate-200 dark:border-white/5">
-                  <div 
-                    className="bg-gradient-to-l from-[#fbbf24] to-[#d4af37] h-full rounded-full transition-all duration-700"
+
+                <div className="w-full bg-secondary h-2 rounded-full overflow-hidden mt-2.5 border border-border">
+                  <div
+                    className="bg-primary h-full rounded-full transition-all duration-700"
                     style={{ width: dailyChallengeCompleted ? "100%" : "15%" }}
                   />
                 </div>
@@ -2412,145 +2807,164 @@ export function SocialFeed() {
             </div>
 
             <button
+              type="button"
               onClick={completeDailyChallenge}
               disabled={claimingChallenge || dailyChallengeCompleted}
-              className={`w-full py-3.5 rounded-2xl text-xs font-black transition-all mt-4 flex flex-col items-center justify-center gap-1 active:scale-95 ${
+              className={`w-full py-3 rounded-xl text-xs font-black transition-all mt-4 flex items-center justify-center gap-1.5 active:scale-95 ${
                 dailyChallengeCompleted
-                  ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 cursor-default"
-                  : "bg-gradient-to-r from-[#fbbf24] to-[#d4af37] text-black shadow-lg shadow-[#fbbf24]/10"
+                  ? "bg-primary/12 border border-primary/30 text-primary cursor-default"
+                  : "sanctuary-btn-primary"
               }`}
             >
-              <span>{dailyChallengeCompleted ? "تم الإنجاز بنجاح" : "تأكيد إتمام التحدي"}</span>
+              <span>{dailyChallengeCompleted ? "تم إنجاز التحدي بنجاح" : "تأكيد إتمام التحدي"}</span>
             </button>
-            <p className="text-center text-[9px] text-slate-400 dark:text-white/30 font-bold mt-2">يحصل منجز التحدي على +50 نقطة</p>
+            <p className="text-center text-[10px] text-muted-foreground font-bold mt-2">
+              يحصل منجز التحدي على +50 نقطة
+            </p>
           </div>
 
           {/* Community Rules */}
-          <div className="bg-white/85 dark:bg-[#0c0d12]/90 border border-slate-200 dark:border-border/30 rounded-[2.5rem] p-6 shadow-xl shrink-0">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white mb-5 text-right">قواعد المجتمع</h3>
-            
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start text-right">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/5">
-                  <Shield className="w-4 h-4 text-primary" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-white leading-normal">احترام الآخرين</h4>
-                  <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-0.5">احترم جميع الأعضاء وآرائهم</p>
-                </div>
-              </div>
+          <div className="sanctuary-panel p-5 shrink-0">
+            <h3 className="text-sm font-black text-foreground mb-3 text-right">آداب المجلس</h3>
+            <div className="sanctuary-gold-hairline mb-4" />
 
-              <div className="flex gap-3 items-start text-right">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/5">
-                  <BookOpen className="w-4 h-4 text-primary" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-white leading-normal">محتوى نافع</h4>
-                  <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-0.5">شارك محتوى مفيد وهادف</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3 items-start text-right">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/5">
-                  <Ban className="w-4 h-4 text-primary" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-white leading-normal">تجنب المخالفات</h4>
-                  <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-0.5">لا تنشر محتوى مخالف للشريعة</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3 items-start text-right">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-white/5 flex items-center justify-center shrink-0 border border-slate-200 dark:border-white/5">
-                  <Flag className="w-4 h-4 text-primary" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-black text-slate-800 dark:text-white leading-normal">الإبلاغ عن المخالفات</h4>
-                  <p className="text-[9px] text-slate-400 dark:text-white/30 font-bold mt-0.5">ساعدنا في الحفاظ على بيئة آمنة</p>
-                </div>
-              </div>
+            <div className="space-y-3.5">
+              {[
+                {
+                  icon: Shield,
+                  title: "احترام الآخرين",
+                  desc: "احترم جميع الأعضاء وآرائهم بأدب ولطف",
+                },
+                {
+                  icon: BookOpen,
+                  title: "محتوى نافع",
+                  desc: "شارك تدبراً، دعاءً، أو فائدة علمية موثوقة",
+                },
+                {
+                  icon: Ban,
+                  title: "تجنب المخالفات",
+                  desc: "التزم بالآداب الشرعية واللفظ الحسن",
+                },
+                {
+                  icon: Flag,
+                  title: "الإبلاغ عن المخالفات",
+                  desc: "ساهم معنا في حفظ سكينة المجلس ونقائه",
+                },
+              ].map((rule) => {
+                const RuleIcon = rule.icon;
+                return (
+                  <div key={rule.title} className="flex gap-3 items-start text-right">
+                    <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary">
+                      <RuleIcon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-black text-foreground leading-snug">
+                        {rule.title}
+                      </h4>
+                      <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
+                        {rule.desc}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* Support Banner Card */}
-          <div className="bg-gradient-to-br from-emerald-50 to-teal-50/50 dark:from-[#0c2a1a] dark:via-[#05110a] dark:to-[#010402] border border-emerald-500/10 dark:border-emerald-500/20 rounded-[2.5rem] p-6 shadow-xl relative overflow-hidden flex items-center justify-between group shrink-0">
-            <div className="absolute inset-0 islamic-pattern opacity-[0.03] pointer-events-none" />
-            
-            <div className="text-right flex-1 min-w-0 pr-2">
-              <h4 className="text-xs font-black text-slate-800 dark:text-white">ادعم مجتمع يقين</h4>
-              <p className="text-[9px] text-slate-500 dark:text-white/40 font-bold mt-1 leading-relaxed">ساهم في نشر الخير واكسب الأجر</p>
-              
+          {/* Support Banner */}
+          <div className="sanctuary-card rounded-3xl p-5 relative overflow-hidden flex items-center justify-between gap-3 shrink-0">
+            <div className="text-right flex-1 min-w-0">
+              <h4 className="text-xs font-black text-foreground">ادعم رسالة يقين</h4>
+              <p className="text-[10px] text-muted-foreground font-medium mt-1 leading-relaxed">
+                ساهم في استمرار المنصة ونشر الخير ولك الأجر
+              </p>
+
               <button
-                onClick={() => window.dispatchEvent(new CustomEvent('open_subscription_modal'))}
-                className="mt-3.5 px-4 py-2 bg-gradient-to-r from-[#fbbf24] to-[#d4af37] text-black rounded-xl text-[10px] font-black hover:scale-105 active:scale-95 transition-all shadow-md"
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("open_subscription_modal"))}
+                className="sanctuary-btn-primary mt-3 px-4 py-2 rounded-xl text-[11px] font-black active:scale-95 transition-all"
               >
                 ادعم الآن
               </button>
             </div>
 
-            <div className="w-12 h-16 shrink-0 relative flex items-center justify-center select-none pointer-events-none">
-              <svg viewBox="0 0 100 120" className="w-full h-full fill-current text-primary animate-pulse">
-                <path d="M50 10 C45 25 30 35 30 55 C30 75 40 85 50 85 C60 85 70 75 70 55 C70 35 55 25 50 10 Z" fill="rgba(251,191,36,0.15)" stroke="#fbbf24" strokeWidth="2" />
-                <circle cx="50" cy="50" r="10" fill="#fbbf24" className="animate-ping" style={{ animationDuration: '3s' }} />
-                <path d="M45 85 L55 85 L52 110 L48 110 Z" fill="#fbbf24" />
-                <circle cx="50" cy="115" r="4" fill="#fbbf24" />
+            <div className="w-11 h-14 shrink-0 flex items-center justify-center text-accent opacity-85 select-none pointer-events-none">
+              <svg viewBox="0 0 100 120" className="w-full h-full">
+                <path
+                  d="M50 10 C45 25 30 35 30 55 C30 75 40 85 50 85 C60 85 70 75 70 55 C70 35 55 25 50 10 Z"
+                  fill="currentColor"
+                  fillOpacity="0.14"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                />
+                <circle cx="50" cy="52" r="9" fill="currentColor" fillOpacity="0.7" />
+                <path d="M45 85 L55 85 L52 108 L48 108 Z" fill="currentColor" />
+                <circle cx="50" cy="114" r="3.5" fill="currentColor" />
               </svg>
             </div>
           </div>
-
         </aside>
-
       </div>
 
-      {/* ===================== NEW REAL GROUP CREATION MODAL ===================== */}
+      {/* ===================== CREATE GROUP MODAL ===================== */}
       <AnimatePresence>
         {showCreateGroupModal && (
-          <div className="fixed inset-0 z-[3000] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[3000] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="absolute inset-0" onClick={() => setShowCreateGroupModal(false)} />
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white dark:bg-[#0c0d12] border border-slate-250 dark:border-white/10 rounded-[3rem] w-full max-w-md p-8 relative z-10 shadow-2xl"
+              className="sanctuary-modal w-full max-w-md p-6 sm:p-7 relative z-10 text-right"
             >
-              <button 
+              <button
+                type="button"
                 onClick={() => setShowCreateGroupModal(false)}
-                className="absolute top-6 left-6 w-9 h-9 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 flex items-center justify-center border border-slate-200 dark:border-white/5 text-slate-500 dark:text-white/50 hover:text-slate-800 dark:hover:text-white transition-all"
+                aria-label="إغلاق"
+                className="absolute top-5 left-5 w-9 h-9 rounded-xl bg-secondary border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
 
-              <h3 className="text-lg font-black text-slate-800 dark:text-white mb-2 leading-none">إنشاء مجموعة دعوية جديدة</h3>
-              <p className="text-[10px] text-slate-400 dark:text-white/30 font-bold mb-6">قُد مجلساً جديداً لتبادل الآيات والأدعية وكلم الطيب مع إخوتك.</p>
+              <h3 className="text-base font-black text-foreground mb-1.5">إنشاء مجلس دعوي جديد</h3>
+              <p className="text-xs text-muted-foreground font-medium mb-5">
+                أسّس مجلساً لتبادل تدبرات الآيات والأدعية والكلم الطيب مع إخوتك.
+              </p>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 dark:text-white/40 mb-1.5 pr-1">اسم المجموعة</label>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                    اسم المجلس
+                  </label>
                   <input
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
-                    placeholder="مثال: محبي السنن النبوية"
-                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 px-4 text-xs text-slate-800 dark:text-white outline-none focus:border-[#fbbf24] transition-all font-bold"
+                    placeholder="مثال: مجالس السنن النبوية"
+                    className="sanctuary-input w-full py-2.5 px-4 text-xs font-bold placeholder:text-muted-foreground"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 dark:text-[#fbbf24]/40 mb-1.5 pr-1">وصف المجموعة</label>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                    وصف المجلس
+                  </label>
                   <textarea
                     value={newGroupDesc}
                     onChange={(e) => setNewGroupDesc(e.target.value)}
-                    placeholder="اكتب وصفاً موجزاً لأهداف هذه المجموعة..."
+                    placeholder="اكتب وصفاً موجزاً لأهداف هذا المجلس..."
                     rows={3}
-                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 px-4 text-xs text-slate-800 dark:text-white outline-none focus:border-[#fbbf24] transition-all font-bold resize-none leading-relaxed"
+                    className="sanctuary-input w-full py-2.5 px-4 text-xs font-medium resize-none leading-relaxed placeholder:text-muted-foreground"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 dark:text-white/40 mb-1.5 pr-1">تصنيف المحتوى الرئيسي</label>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">
+                    تصنيف المحتوى الرئيسي
+                  </label>
                   <select
                     value={newGroupCat}
                     onChange={(e) => setNewGroupCat(e.target.value)}
-                    className="w-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl py-2.5 px-3 text-xs text-slate-800 dark:text-white outline-none font-bold"
+                    className="sanctuary-input w-full py-2.5 px-3 text-xs font-bold"
                   >
                     <option value="reflection">تدبر آية 📖</option>
                     <option value="dua">أدعية 🤲</option>
@@ -2560,11 +2974,110 @@ export function SocialFeed() {
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleCreateGroup}
                   disabled={!newGroupName.trim()}
-                  className="w-full py-4.5 bg-gradient-to-r from-[#fbbf24] to-[#d4af37] text-black font-black text-xs rounded-2xl hover:scale-[1.01] active:scale-[0.99] transition-all disabled:opacity-30 mt-6 shadow-xl shadow-[#fbbf24]/10"
+                  className="sanctuary-btn-primary w-full py-3.5 font-black text-xs rounded-2xl active:scale-98 transition-all disabled:opacity-35 mt-2"
                 >
-                  تأكيد وإنشاء المجموعة 🎉
+                  تأكيد وإنشاء المجلس
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ===================== DELETE POST CONFIRMATION MODAL ===================== */}
+      <AnimatePresence>
+        {deleteTargetPostId && (
+          <div className="fixed inset-0 z-[3000] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0"
+              onClick={() => !modalActionLoading && setDeleteTargetPostId(null)}
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="sanctuary-modal w-full max-w-sm p-6 relative z-10 text-right space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-destructive/12 border border-destructive/30 flex items-center justify-center text-destructive shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-foreground">حذف المشاركة</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    هل أنت متأكد من حذف هذا المنشور نهائياً؟
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={modalActionLoading}
+                  onClick={() => handleDeletePost(deleteTargetPostId)}
+                  className="flex-1 py-2.5 rounded-xl bg-destructive text-destructive-foreground font-black text-xs hover:opacity-90 transition-opacity disabled:opacity-40"
+                >
+                  {modalActionLoading ? "جاري الحذف..." : "تأكيد الحذف"}
+                </button>
+                <button
+                  type="button"
+                  disabled={modalActionLoading}
+                  onClick={() => setDeleteTargetPostId(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-secondary border border-border text-foreground font-bold text-xs hover:border-accent/45 transition-colors"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ===================== REPORT POST CONFIRMATION MODAL ===================== */}
+      <AnimatePresence>
+        {reportTargetPostId && (
+          <div className="fixed inset-0 z-[3000] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0"
+              onClick={() => !modalActionLoading && setReportTargetPostId(null)}
+            />
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="sanctuary-modal w-full max-w-sm p-6 relative z-10 text-right space-y-4"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/35 flex items-center justify-center text-accent shrink-0">
+                  <Flag className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-foreground">الإبلاغ عن مشاركة</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    سيُراجع فريق الإشراف هذا المنشور حفاظاً على سكينة المجلس وآدابه.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={modalActionLoading}
+                  onClick={() => handleConfirmReportPost(reportTargetPostId)}
+                  className="sanctuary-btn-primary flex-1 py-2.5 rounded-xl font-black text-xs disabled:opacity-40"
+                >
+                  {modalActionLoading ? "جاري الإرسال..." : "تأكيد البلاغ"}
+                </button>
+                <button
+                  type="button"
+                  disabled={modalActionLoading}
+                  onClick={() => setReportTargetPostId(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-secondary border border-border text-foreground font-bold text-xs hover:border-accent/45 transition-colors"
+                >
+                  إلغاء
                 </button>
               </div>
             </motion.div>

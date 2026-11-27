@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { MessageSquare, X, Send, User, Bot, Loader2 } from "lucide-react";
+import { X, Send, Bot, Loader2, BookOpen } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { auth, db } from "../lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { motion, useMotionValue } from "framer-motion";
+import { motion } from "framer-motion";
 
 interface Message {
   id: string;
@@ -14,14 +14,22 @@ interface Message {
   content: string;
 }
 
+const QUICK_PROMPTS = [
+  "تدبر آية من القرآن اليوم",
+  "ابدأ مسابقة قرآنية (+15 نقطة)",
+  "اشرح لي معنى كلمة الصمد",
+  "قصة نبي باختصار وعبرة",
+];
+
 export function ChatBot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { 
-      id: "initial", 
-      role: "assistant", 
-      content: "السلام عليكم ورحمة الله وبركاته! أنا مساعدك الذكي «يقين». 🤍\n\nيسعدني الإجابة عن استفساراتك حول التطبيق، والأسئلة الدينية العامة، معاني الكلمات والمفردات، قصص الأنبياء والسيرة، وتدبر الآيات.\n\n⚠️ ملاحظة: بصفتي ذكاءً اصطناعياً، يسعدني شرح المعاني والقصص والآيات، ولكن لا أُصدر أحكاماً فقهية أو فتاوى شرعية ملزمة. كيف أستطيع مساعدتك اليوم؟" 
-    }
+    {
+      id: "initial",
+      role: "assistant",
+      content:
+        "السلام عليكم ورحمة الله وبركاته! أنا رفيقك المعرفي «يقين».\n\nيسعدني الإجابة عن استفساراتك حول التطبيق، ومعاني الكلمات والمفردات القرآنية، وقصص الأنبياء والسيرة، وتدبر الآيات، كما يمكنك بدء مسابقة قرآنية لكسب +15 نقطة.\n\nتنبيه: بصفتي مساعداً ذكياً، أُعينك في الشرح والتدبر والمعلومات العامة، ولا أُصدر أحكاماً فقهية أو فتاوى شرعية ملزمة. كيف أستطيع خدمتك اليوم؟",
+    },
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -35,7 +43,7 @@ export function ChatBot() {
     registrationType: "",
     plan: "",
     videoRendersCount: 0,
-    activeQuranPlan: null
+    activeQuranPlan: null,
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -54,30 +62,34 @@ export function ChatBot() {
         setUserData((prev: any) => ({
           ...prev,
           name: user.displayName || "يا غالي",
-          points: parseInt(pts),
-          rank: "بطل قرآني"
+          points: parseInt(pts, 10),
+          rank: "بطل قرآني",
         }));
 
         try {
           const { doc, onSnapshot } = await import("firebase/firestore");
           if (db) {
-            unsubFirestore = onSnapshot(doc(db, "users", user.uid), (snap) => {
-              if (snap.exists()) {
-                const data = snap.data();
-                setUserData({
-                  name: data.displayName || data.username || user.displayName || "يا غالي",
-                  points: data.points || data.totalPoints || parseInt(pts),
-                  rank: data.rank || "بطل قرآني",
-                  country: data.country || "",
-                  gender: data.gender || "",
-                  createdAt: data.createdAt || "",
-                  registrationType: data.registrationType || "direct",
-                  plan: data.plan || "free",
-                  videoRendersCount: data.videoRendersCount || 0,
-                  activeQuranPlan: data.activeQuranPlan || null
-                });
-              }
-            }, (err) => console.error("ChatBot snapshot error:", err));
+            unsubFirestore = onSnapshot(
+              doc(db, "users", user.uid),
+              (snap) => {
+                if (snap.exists()) {
+                  const data = snap.data();
+                  setUserData({
+                    name: data.displayName || data.username || user.displayName || "يا غالي",
+                    points: data.points || data.totalPoints || parseInt(pts, 10),
+                    rank: data.rank || "بطل قرآني",
+                    country: data.country || "",
+                    gender: data.gender || "",
+                    createdAt: data.createdAt || "",
+                    registrationType: data.registrationType || "direct",
+                    plan: data.plan || "free",
+                    videoRendersCount: data.videoRendersCount || 0,
+                    activeQuranPlan: data.activeQuranPlan || null,
+                  });
+                }
+              },
+              (err) => console.error("ChatBot snapshot error:", err)
+            );
           }
         } catch (e) {
           console.error("Error loading user data from Firestore in ChatBot:", e);
@@ -110,9 +122,8 @@ export function ChatBot() {
       const { done, value } = await reader.read();
       if (done) break;
       const chunk = decoder.decode(value, { stream: true });
-      
-      // Basic extraction for OpenAI/Groq SSE format
-      const lines = chunk.split("\n").filter(line => line.trim() !== "");
+
+      const lines = chunk.split("\n").filter((line) => line.trim() !== "");
       for (const line of lines) {
         if (line.startsWith("data: ")) {
           const data = line.slice(6);
@@ -122,31 +133,28 @@ export function ChatBot() {
             const content = parsed.choices?.[0]?.delta?.content || "";
             text += content;
             updateLastMessage(text);
-          } catch (e) {}
+          } catch {}
         } else if (line.startsWith("{")) {
-          // Gemini JSON stream format attempt
           try {
             const parsed = JSON.parse(line);
             const content = parsed.candidates?.[0]?.content?.parts?.[0]?.text || "";
             text += content;
             updateLastMessage(text);
-          } catch(e) {}
+          } catch {}
         } else {
-            // Raw text (if backend strips formatting)
-            try {
-                const parsed = JSON.parse(line);
-                if(parsed.text) {
-                    text += parsed.text;
-                    updateLastMessage(text);
-                }
-            } catch(e) {
-                // If pure text stream
-                if(!line.includes('"candidates"')) {
-                    text += chunk;
-                    updateLastMessage(text);
-                    break;
-                }
+          try {
+            const parsed = JSON.parse(line);
+            if (parsed.text) {
+              text += parsed.text;
+              updateLastMessage(text);
             }
+          } catch {
+            if (!line.includes('"candidates"')) {
+              text += chunk;
+              updateLastMessage(text);
+              break;
+            }
+          }
         }
       }
     }
@@ -154,7 +162,7 @@ export function ChatBot() {
   };
 
   const updateLastMessage = (content: string) => {
-    setMessages(prev => {
+    setMessages((prev) => {
       const newMessages = [...prev];
       if (newMessages.length > 0 && newMessages[newMessages.length - 1].role === "assistant") {
         newMessages[newMessages.length - 1].content = content;
@@ -186,8 +194,8 @@ export function ChatBot() {
         }
       }
 
-      const uid = userData?.uid || auth.currentUser?.uid || sessionId || "unknown";
-      const name = userData?.name || userData?.displayName || auth.currentUser?.displayName || "زائر";
+      const uid = userData?.uid || auth?.currentUser?.uid || sessionId || "unknown";
+      const name = userData?.name || userData?.displayName || auth?.currentUser?.displayName || "زائر";
 
       await addDoc(collection(db, "chatbot_logs"), {
         userId: uid,
@@ -196,38 +204,39 @@ export function ChatBot() {
         sender,
         isInsult,
         sentiment,
-        timestamp: serverTimestamp()
+        timestamp: serverTimestamp(),
       });
-    } catch (e) {
+    } catch {
       console.warn("Failed to log interaction");
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  const sendMessageText = async (textToSend: string) => {
+    const trimmed = textToSend.trim();
+    if (!trimmed || isLoading) return;
 
-    const userMsg: Message = { id: Date.now().toString(), role: "user", content: input };
-    setMessages(prev => [...prev, userMsg, { id: (Date.now() + 1).toString(), role: "assistant", content: "" }]);
+    const userMsg: Message = { id: Date.now().toString(), role: "user", content: trimmed };
+    const nextHistory = [...messages, userMsg];
+    setMessages([...nextHistory, { id: (Date.now() + 1).toString(), role: "assistant", content: "" }]);
     setInput("");
     setIsLoading(true);
 
-    logChatInteraction(input, "user");
+    logChatInteraction(trimmed, "user");
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          messages: [...messages, userMsg].map(m => ({ role: m.role, content: m.content })),
-          userData
-        })
+        body: JSON.stringify({
+          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+          userData,
+        }),
       });
 
       if (!res.ok) throw new Error("فشل في الاتصال بالخادم");
-      
+
       const isStream = res.headers.get("content-type")?.includes("event-stream");
-      
+
       if (isStream) {
         const fullResponse = await parseStream(res);
         logChatInteraction(fullResponse, "bot");
@@ -237,13 +246,18 @@ export function ChatBot() {
         updateLastMessage(replyText);
         logChatInteraction(replyText, "bot");
       }
-    } catch (error) {
+    } catch {
       const errorMsg = "حدث خطأ في الاتصال. يرجى المحاولة لاحقاً.";
       updateLastMessage(errorMsg);
       logChatInteraction(errorMsg, "bot");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendMessageText(input);
   };
 
   // Helper to parse markdown links [Text](url) and bold text **text**
@@ -269,7 +283,7 @@ export function ChatBot() {
               href={linkUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-600 dark:text-emerald-400 font-bold underline hover:text-emerald-700 dark:hover:text-emerald-300 mx-1 transition-colors"
+              className="text-primary font-bold underline decoration-accent/60 hover:text-accent mx-1 transition-colors"
             >
               {linkText}
             </a>
@@ -283,7 +297,7 @@ export function ChatBot() {
                 setIsOpen(false);
                 router.push(linkUrl);
               }}
-              className="text-emerald-600 dark:text-emerald-400 font-bold underline hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer mx-1 transition-colors bg-transparent border-none p-0 inline"
+              className="text-primary font-bold underline decoration-accent/60 hover:text-accent cursor-pointer mx-1 transition-colors bg-transparent border-none p-0 inline"
             >
               {linkText}
             </button>
@@ -294,7 +308,7 @@ export function ChatBot() {
       const boldMatch = part.match(/^\*\*(.*?)\*\*$/);
       if (boldMatch) {
         return (
-          <strong key={index} className="font-extrabold text-teal-600 dark:text-teal-400">
+          <strong key={index} className="font-extrabold text-primary">
             {boldMatch[1]}
           </strong>
         );
@@ -310,10 +324,15 @@ export function ChatBot() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isDraggingRef = useRef(false);
   const dragStartPos = useRef({ x: 0, y: 0 });
-  const [modalCoords, setModalCoords] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({ bottom: 32, right: 24 });
+  const [modalCoords, setModalCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    left?: number;
+    right?: number;
+  }>({ bottom: 32, right: 24 });
   const modalRef = useRef<HTMLDivElement>(null);
 
-  // Dynamic explicit pixel constraints for flawless movement in all directions
+  // Dynamic explicit pixel constraints for smooth movement in all directions
   const [dragBounds, setDragBounds] = useState({ left: -10, right: 1000, top: -800, bottom: 50 });
 
   useEffect(() => {
@@ -321,7 +340,7 @@ export function ChatBot() {
     const updateConstraints = () => {
       const mobile = window.innerWidth < 640;
       setIsMobile(mobile);
-      const btnSize = mobile ? 48 : 64;
+      const btnSize = mobile ? 52 : 64;
       const padding = 12;
       const startLeft = mobile ? 16 : 24;
       const startBottom = mobile ? 80 : 32;
@@ -331,7 +350,7 @@ export function ChatBot() {
         left: -(startLeft - padding),
         right: Math.max(0, window.innerWidth - startLeft - btnSize - padding),
         top: -Math.max(0, startTop - padding),
-        bottom: Math.max(0, startBottom - padding)
+        bottom: Math.max(0, startBottom - padding),
       });
     };
 
@@ -358,12 +377,12 @@ export function ChatBot() {
     };
   }, [isOpen, isFullPage]);
 
-  const handleDragStart = (e: any, info: any) => {
+  const handleDragStart = (_e: any, info: any) => {
     isDraggingRef.current = false;
     dragStartPos.current = { x: info.point.x, y: info.point.y };
   };
 
-  const handleDrag = (e: any, info: any) => {
+  const handleDrag = (_e: any, info: any) => {
     const distance = Math.hypot(
       info.point.x - dragStartPos.current.x,
       info.point.y - dragStartPos.current.y
@@ -388,12 +407,11 @@ export function ChatBot() {
 
     if (buttonRef.current && !isMobile) {
       const rect = buttonRef.current.getBoundingClientRect();
-      const modalW = 390;
-      const modalH = 580;
+      const modalW = 400;
+      const modalH = 600;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
 
-      // Smart X alignment (Open next to button or align to screen bounds)
       let left: number | undefined;
       let right: number | undefined;
 
@@ -403,16 +421,14 @@ export function ChatBot() {
         right = Math.max(16, vw - rect.right);
       }
 
-      // Smart Y alignment (Open above or below button)
       let top: number | undefined;
       let bottom: number | undefined;
 
       if (rect.top - modalH > 24) {
-        bottom = vh - rect.top + 8;
+        bottom = vh - rect.top + 10;
       } else if (rect.bottom + modalH < vh - 24) {
-        top = rect.bottom + 8;
+        top = rect.bottom + 10;
       } else {
-        // Fallback clamped within screen
         top = Math.max(16, Math.min(vh - modalH - 16, rect.top - 200));
       }
 
@@ -422,11 +438,11 @@ export function ChatBot() {
     setIsOpen(true);
   };
 
-  if (pathname === "/video") return null; // Hide in video editor
+  if (pathname === "/video") return null;
 
   return (
     <>
-      {/* Floating Draggable Mascot AI Button (Frameless & Transparent) */}
+      {/* Refined Emerald & Oud-Gold Draggable Sanctuary Assistant FAB */}
       {!isFullPage && (
         <motion.button
           ref={buttonRef}
@@ -438,19 +454,24 @@ export function ChatBot() {
           onDrag={handleDrag}
           onDragEnd={handleDragEnd}
           onClick={handleButtonClick}
-          whileDrag={{ scale: 1.15, cursor: "grabbing" }}
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.95 }}
-          className={`fixed bottom-20 sm:bottom-24 md:bottom-8 left-4 md:left-6 z-50 p-0 bg-transparent border-0 shadow-none outline-none group select-none ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100 cursor-grab active:cursor-grabbing'}`}
-          title="اسحبني لأي مكان في الشاشة أو انقر للتحدث مع يقين AI"
+          whileDrag={{ scale: 1.1, cursor: "grabbing" }}
+          whileHover={{ scale: 1.07 }}
+          whileTap={{ scale: 0.94 }}
+          aria-label="افتح المساعد المعرفي يقين"
+          className={`fixed bottom-20 sm:bottom-24 md:bottom-8 left-4 md:left-6 z-50 p-0 bg-transparent border-0 shadow-none outline-none group select-none ${
+            isOpen
+              ? "scale-0 opacity-0 pointer-events-none"
+              : "scale-100 opacity-100 cursor-grab active:cursor-grabbing"
+          }`}
+          title="اسحبني لأي مكان أو انقر للتحدث مع رفيق يقين المعرفي"
           style={{ touchAction: "none", userSelect: "none" }}
         >
-          {/* Pure Frameless Mascot Icon */}
-          <div className="relative w-12 h-12 md:w-16 md:h-16 flex items-center justify-center select-none pointer-events-none">
+          <div className="relative w-[52px] h-[52px] md:w-16 md:h-16 rounded-2xl bg-card border-2 border-accent/55 shadow-[0_14px_34px_-10px_rgba(13,92,75,0.45)] flex items-center justify-center p-1.5 select-none pointer-events-none overflow-hidden transition-colors group-hover:border-accent">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/15 via-transparent to-accent/15 pointer-events-none" />
             {!imgFailed ? (
-              <img 
-                src={imgSrc} 
-                alt="" 
+              <img
+                src={imgSrc}
+                alt="المساعد يقين"
                 onError={() => {
                   if (imgSrc === "/im/chat.png") {
                     setImgSrc("/logo/yaqeen_bot.png");
@@ -458,30 +479,30 @@ export function ChatBot() {
                     setImgFailed(true);
                   }
                 }}
-                className="w-full h-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.5)] select-none pointer-events-none" 
+                className="relative z-10 w-full h-full object-contain select-none pointer-events-none"
                 draggable={false}
               />
             ) : (
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gradient-to-tr from-emerald-500 via-teal-500 to-amber-400 p-0.5 shadow-2xl flex items-center justify-center pointer-events-auto">
-                <div className="w-full h-full rounded-[14px] bg-zinc-950 flex items-center justify-center">
-                  <Bot className="w-6 h-6 md:w-7 md:h-7 text-emerald-400" />
-                </div>
+              <div className="relative z-10 w-full h-full rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
+                <BookOpen className="w-6 h-6 md:w-7 md:h-7" />
               </div>
             )}
+            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-primary ring-2 ring-card" />
           </div>
         </motion.button>
       )}
 
-      {/* Chat Window Modal */}
+      {/* Sanctuary Scholar Chat Window */}
       <motion.div
         ref={modalRef}
+        dir="rtl"
         style={
-          isFullPage 
-            ? {} 
-            : isMobile 
-              ? {} 
+          isFullPage
+            ? {}
+            : isMobile
+              ? {}
               : {
-                  position: 'fixed',
+                  position: "fixed",
                   top: modalCoords.top !== undefined ? `${modalCoords.top}px` : undefined,
                   bottom: modalCoords.bottom !== undefined ? `${modalCoords.bottom}px` : undefined,
                   left: modalCoords.left !== undefined ? `${modalCoords.left}px` : undefined,
@@ -490,25 +511,28 @@ export function ChatBot() {
         }
         className={
           isFullPage
-            ? "relative w-full h-full flex flex-col bg-card border border-border rounded-none shadow-none"
+            ? "relative w-full h-full flex flex-col bg-card border border-border rounded-none shadow-none font-arabic"
             : isMobile
-              ? `fixed bottom-0 left-0 right-0 z-[1100] w-full h-[82vh] flex flex-col bg-card/95 backdrop-blur-2xl border-t border-border rounded-t-[2.5rem] shadow-2xl transition-all duration-300 origin-bottom ${
-                  isOpen ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-full opacity-0 pointer-events-none'
+              ? `sanctuary-modal fixed bottom-0 left-0 right-0 z-[1100] w-full h-[84vh] flex flex-col !rounded-b-none !rounded-t-[2rem] overflow-hidden transition-all duration-300 origin-bottom font-arabic ${
+                  isOpen
+                    ? "translate-y-0 opacity-100 pointer-events-auto"
+                    : "translate-y-full opacity-0 pointer-events-none"
                 }`
-              : `z-[1100] w-[390px] max-h-[580px] h-[580px] flex flex-col bg-card/95 backdrop-blur-2xl border border-foreground/15 rounded-3xl shadow-[0_25px_70px_rgba(0,0,0,0.6)] transition-all duration-300 ${
-                  isOpen ? 'scale-100 opacity-100 pointer-events-auto' : 'scale-0 opacity-0 pointer-events-none'
+              : `sanctuary-modal z-[1100] w-[400px] max-h-[600px] h-[600px] flex flex-col overflow-hidden transition-all duration-300 font-arabic ${
+                  isOpen
+                    ? "scale-100 opacity-100 pointer-events-auto"
+                    : "scale-0 opacity-0 pointer-events-none"
                 }`
         }
       >
-        
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-border bg-gradient-to-r from-foreground/5 via-foreground/[0.02] to-transparent rounded-t-3xl shrink-0 select-none">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-foreground/5 border border-foreground/15 flex items-center justify-center shadow-md overflow-hidden p-0.5">
+        <div className="sanctuary-header-bar flex items-center justify-between px-4 py-3.5 shrink-0 select-none">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-secondary border border-accent/40 flex items-center justify-center shadow-sm overflow-hidden p-1 shrink-0">
               {!imgFailed ? (
-                <img 
-                  src={imgSrc} 
-                  alt="" 
+                <img
+                  src={imgSrc}
+                  alt="المساعد يقين"
                   onError={() => {
                     if (imgSrc === "/im/chat.png") {
                       setImgSrc("/logo/yaqeen_bot.png");
@@ -516,48 +540,63 @@ export function ChatBot() {
                       setImgFailed(true);
                     }
                   }}
-                  className="w-full h-full object-contain" 
+                  className="w-full h-full object-contain"
                 />
               ) : (
                 <Bot className="w-5 h-5 text-primary" />
               )}
             </div>
-            <div>
-              <h3 className="font-bold text-foreground text-sm">
-                المساعد يقين
+            <div className="min-w-0">
+              <h3 className="font-black text-foreground text-sm truncate">
+                رفيق يقين المعرفي
               </h3>
-              <p className="text-[11px] text-foreground/70 font-bold flex items-center gap-1.5 mt-0.5">
-                <span className="w-2 h-2 rounded-full bg-foreground shadow-sm animate-pulse inline-block" />
-                متصل الآن - ذكاء اصطناعي قرآني
+              <p className="text-[11px] text-muted-foreground font-bold flex items-center gap-1.5 mt-0.5">
+                <span className="w-2 h-2 rounded-full bg-primary animate-pulse inline-block shrink-0" />
+                <span className="truncate">متصل • تدبر وتفسير ومسابقات قرآنية</span>
               </p>
             </div>
           </div>
+
           {!isFullPage && (
-            <button 
+            <button
               type="button"
-              onClick={() => setIsOpen(false)} 
-              className="p-2 text-foreground/40 hover:text-foreground hover:bg-foreground/10 rounded-full transition-colors"
+              onClick={() => setIsOpen(false)}
+              aria-label="إغلاق المحادثة"
+              className="w-9 h-9 rounded-xl bg-secondary/80 border border-border text-muted-foreground hover:text-foreground hover:border-accent/40 flex items-center justify-center transition-colors shrink-0"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
           )}
         </div>
 
-        {/* Messages */}
-        <div className={`flex-1 overflow-y-auto p-4 space-y-4 min-h-[300px] scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700 ${
-          isFullPage ? 'max-h-none' : 'max-h-[400px]'
-        }`}>
-          {messages.map((msg, idx) => (
-            <div key={msg.id} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-in fade-in slide-in-from-bottom-2 duration-300`}>
-              <div className={`max-w-[85%] rounded-2xl p-3 shadow-sm ${msg.role === "user" ? "bg-foreground text-background rounded-br-sm font-medium" : "bg-foreground/5 text-foreground border border-foreground/5 rounded-bl-sm"}`}>
+        <div className="sanctuary-gold-hairline shrink-0" />
+
+        {/* Messages Stream */}
+        <div
+          className={`flex-1 overflow-y-auto p-4 space-y-3.5 min-h-[260px] bg-background/40 custom-scrollbar ${
+            isFullPage ? "max-h-none" : ""
+          }`}
+        >
+          {messages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"} animate-in fade-in slide-in-from-bottom-2 duration-200`}
+            >
+              <div
+                className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 shadow-sm ${
+                  msg.role === "user"
+                    ? "bg-primary text-primary-foreground rounded-br-sm font-medium"
+                    : "bg-secondary border border-border text-foreground rounded-bl-sm"
+                }`}
+              >
                 <p className="text-sm leading-relaxed whitespace-pre-wrap">
                   {msg.role === "assistant" ? renderMessageContent(msg.content) : msg.content}
                 </p>
                 {msg.content === "" && msg.role === "assistant" && (
-                  <div className="flex gap-1 items-center h-5">
-                    <div className="w-1.5 h-1.5 bg-foreground/50 rounded-full animate-bounce"></div>
-                    <div className="w-1.5 h-1.5 bg-foreground/50 rounded-full animate-bounce delay-100"></div>
-                    <div className="w-1.5 h-1.5 bg-foreground/50 rounded-full animate-bounce delay-200"></div>
+                  <div className="flex gap-1.5 items-center h-5 px-1">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce" />
+                    <span className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce delay-100" />
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-bounce delay-200" />
                   </div>
                 )}
               </div>
@@ -566,23 +605,46 @@ export function ChatBot() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input */}
-        <form onSubmit={handleSubmit} className="p-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-border bg-card rounded-b-2xl shrink-0">
-          <div className="relative flex items-center">
+        {/* Crisp Quick-Prompt Pills */}
+        <div className="px-3.5 py-2 border-t border-border/70 bg-card/90 flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+          {QUICK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={isLoading}
+              onClick={() => sendMessageText(prompt)}
+              className="sanctuary-pill px-3 py-1.5 text-[11px] font-bold shrink-0 hover:border-accent/55 hover:text-primary transition-colors disabled:opacity-40"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+
+        {/* Clean Input Bar */}
+        <form
+          onSubmit={handleSubmit}
+          className="p-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-border bg-card shrink-0"
+        >
+          <div className="relative flex items-center gap-2">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="اسألني عن أي شيء..."
-              className="w-full pl-12 pr-4 py-3 bg-foreground/[0.03] border border-border focus:border-foreground/30 focus:bg-background rounded-xl text-sm transition-all outline-none text-foreground"
+              placeholder="اسأل عن آية، معنى كلمة، أو ابدأ مسابقة..."
+              className="sanctuary-input flex-1 py-2.5 pr-4 pl-12 text-sm font-medium placeholder:text-muted-foreground"
               dir="rtl"
             />
             <button
               type="submit"
               disabled={!input.trim() || isLoading}
-              className="absolute left-2 p-2 text-background bg-foreground hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-all"
+              aria-label="إرسال"
+              className="sanctuary-btn-primary absolute left-1.5 w-9 h-9 flex items-center justify-center rounded-xl transition-all disabled:opacity-35 disabled:cursor-not-allowed"
             >
-              {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} className="rtl:rotate-180" />}
+              {isLoading ? (
+                <Loader2 size={17} className="animate-spin" />
+              ) : (
+                <Send size={16} className="rtl:rotate-180" />
+              )}
             </button>
           </div>
         </form>

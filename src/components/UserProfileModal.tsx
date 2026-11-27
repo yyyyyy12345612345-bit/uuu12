@@ -418,19 +418,20 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-[3000] bg-black/50 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto no-scrollbar font-['Tajawal']">
+    <div className="fixed inset-0 z-[1200] bg-black/55 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto no-scrollbar font-arabic" dir="rtl">
       <div className="absolute inset-0" onClick={onClose} />
       
-      <div className="relative w-full max-w-lg bg-card border border-border rounded-[3rem] shadow-xl overflow-hidden animate-in zoom-in-95 duration-500">
+      <div className="sanctuary-modal relative w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300">
+        <div className="sanctuary-gold-hairline absolute top-0 inset-x-0 z-30" />
         <div className="absolute inset-0 islamic-pattern opacity-[0.03] pointer-events-none" />
         
         {/* Cover Backdrop */}
-        <div className="h-28 bg-gradient-to-r from-primary/30 to-purple-500/20 relative">
+        <div className="h-28 bg-gradient-to-l from-primary/25 via-accent/15 to-primary/10 relative border-b border-border/50">
           <button 
             onClick={onClose} 
-            className="absolute top-4 left-4 w-10 h-10 rounded-xl bg-foreground/10 hover:bg-foreground/20 text-foreground/70 hover:text-foreground flex items-center justify-center transition-all z-20"
+            className="absolute top-4 left-4 w-9 h-9 rounded-xl bg-card/85 hover:bg-card border border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-all z-20"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -439,67 +440,67 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
           <img 
             src={targetUser?.photoURL || "https://api.dicebear.com/9.x/avataaars/svg?seed=Yaqeen"} 
             alt="Avatar" 
-            className="w-24 h-24 rounded-full border-4 border-card bg-card shadow-2xl object-cover mb-4" 
+            className="w-24 h-24 rounded-full border-4 border-card bg-card shadow-xl object-cover mb-3 ring-2 ring-accent/40" 
           />
 
           <h3 className="text-2xl font-black text-foreground flex items-center gap-2">
             {targetUser?.displayName || "قارئ يقين"}
             {targetUser?.plan && targetUser.plan !== 'free' && (
-              <Crown className="w-5 h-5 text-primary fill-current animate-pulse" />
+              <Crown className="w-5 h-5 text-accent fill-current" />
             )}
           </h3>
-          <p className="text-primary text-xs font-bold font-mono tracking-widest mt-1">@{targetUser?.username}</p>
+          <p className="text-primary text-xs font-bold font-mono tracking-wider mt-0.5">@{targetUser?.username}</p>
           
-          <div className="flex items-center gap-2 text-foreground/40 text-[10px] font-black bg-foreground/5 px-3 py-1 rounded-full mt-3">
-            <MapPin className="w-3 h-3 text-primary" />
+          <div className="sanctuary-pill flex items-center gap-1.5 text-muted-foreground text-[11px] font-black px-3 py-1 mt-3">
+            <MapPin className="w-3.5 h-3.5 text-primary" />
             <span>{targetUser?.country || targetUser?.governorate || "مصر"}</span>
           </div>
 
           {/* Quick Stats Grid */}
-          <div className="grid grid-cols-1 gap-1 w-full max-w-sm mt-6 p-4 rounded-2xl bg-foreground/5 border border-border shadow-inner text-center">
+          <div className="sanctuary-surface grid grid-cols-1 gap-1 w-full max-w-sm mt-5 p-3.5 rounded-2xl text-center">
             <div>
-              <span className="block text-lg font-black text-foreground">{postsCount}</span>
-              <span className="text-[8px] text-foreground/35 font-bold uppercase tracking-widest">المنشورات</span>
+              <span className="block text-lg font-black text-foreground font-mono">{postsCount}</span>
+              <span className="text-[10px] text-muted-foreground font-bold">المنشورات</span>
             </div>
           </div>
 
           {/* Personal details with privacy */}
-          <div className="w-full max-w-sm space-y-3 mt-6">
+          <div className="w-full max-w-sm space-y-2.5 mt-4">
             {/* Phone */}
-            <div className="flex items-center justify-between p-4 bg-foreground/5 border border-border rounded-2xl">
+            <div className="sanctuary-surface flex items-center justify-between p-3.5 rounded-2xl">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
                   <Phone className="w-4 h-4" />
                 </div>
-                <span className="text-xs text-foreground/45 font-bold">رقم الهاتف</span>
+                <span className="text-xs text-muted-foreground font-bold">رقم الهاتف</span>
               </div>
               <span className="text-sm font-mono font-bold text-foreground flex items-center gap-1.5">
                 {canSeePhone() ? (
                   targetUser?.phoneNumber || "غير متوفر"
                 ) : (
                   <>
-                    <Lock className="w-3.5 h-3.5 text-foreground/20" />
-                    <span className="text-foreground/20 text-xs">خاص</span>
+                    <Lock className="w-3.5 h-3.5 text-muted-foreground/50" />
+                    <span className="text-muted-foreground/60 text-xs">خاص</span>
                   </>
                 )}
               </span>
             </div>
 
             {/* BirthDate */}
-            <div className="flex items-center justify-between p-4 bg-foreground/5 border border-border rounded-2xl">
+            <div className="sanctuary-surface flex items-center justify-between p-3.5 rounded-2xl">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-accent/12 text-accent flex items-center justify-center">
                   <Calendar className="w-4 h-4" />
                 </div>
-                <span className="text-xs text-foreground/45 font-bold">تاريخ الميلاد</span>
+                <span className="text-xs text-muted-foreground font-bold">تاريخ الميلاد</span>
               </div>
               <span className="text-sm font-mono font-bold text-foreground flex items-center gap-1.5">
                 {canSeeBirthDate() ? (
                   targetUser?.birthDate || "غير متوفر"
                 ) : (
                   <>
-                    <Lock className="w-3.5 h-3.5 text-foreground/20" />
-                    <span className="text-foreground/20 text-xs">خاص</span>
+                    <Lock className="w-3.5 h-3.5 text-muted-foreground/50" />
+                    <span className="text-muted-foreground/60 text-xs">خاص</span>
                   </>
                 )}
               </span>
@@ -507,20 +508,20 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
           </div>
 
           {/* Action Buttons */}
-          <div className="w-full max-w-sm mt-8 space-y-3 relative z-20">
+          <div className="w-full max-w-sm mt-6 space-y-2.5 relative z-20">
             {!myUid ? (
               <button
                 onClick={() => {
                   window.dispatchEvent(new CustomEvent("show_auth_gate"));
                   onClose();
                 }}
-                className="w-full py-4 bg-primary text-primary-foreground rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+                className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2"
               >
                 سجّل دخولك للتفاعل مع هذا القارئ
               </button>
             ) : userId === myUid ? (
-              <div className="w-full space-y-3">
-                <div className="w-full py-3.5 bg-primary/10 border border-primary/20 text-primary rounded-2xl font-black text-sm text-center flex items-center justify-center gap-2">
+              <div className="w-full space-y-2.5">
+                <div className="w-full py-3 bg-primary/10 border border-primary/25 text-primary rounded-2xl font-black text-sm text-center flex items-center justify-center gap-2">
                   <User className="w-4 h-4" />
                   هذا هو حسابك الشخصي
                 </div>
@@ -529,29 +530,28 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                     window.dispatchEvent(new CustomEvent("open_profile_settings"));
                     onClose();
                   }}
-                  className="w-full py-4 bg-primary text-primary-foreground rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+                  className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2"
                 >
-                  تعديل الملف الشخصي وإدارة الأصدقاء ⚙️
+                  تعديل الملف الشخصي وإدارة الأصدقاء
                 </button>
               </div>
             ) : (
               <>
-
                 {currentUserData?.blockedUsers?.includes(userId) ? (
-                  <div className="space-y-3 w-full">
-                    <div className="w-full py-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-2xl font-black text-sm text-center">
-                      لقد قمت بحظر هذا المستخدم 🚫
+                  <div className="space-y-2.5 w-full">
+                    <div className="w-full py-3.5 bg-destructive/10 border border-destructive/25 text-destructive rounded-2xl font-black text-sm text-center">
+                      لقد قمت بحظر هذا المستخدم
                     </div>
                     <button
                       onClick={handleUnblockUser}
                       disabled={actionLoading}
-                      className="force-dark w-full py-4 bg-emerald-500 text-white rounded-2xl font-black text-xs hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2"
+                      className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-xs flex items-center justify-center gap-2"
                     >
-                      إلغاء الحظر ✅
+                      إلغاء الحظر
                     </button>
                   </div>
                 ) : targetUser?.blockedUsers?.includes(myUid) ? (
-                  <div className="w-full py-4 bg-foreground/5 border border-border text-foreground/45 rounded-2xl font-black text-sm text-center">
+                  <div className="w-full py-3.5 bg-secondary border border-border text-muted-foreground rounded-2xl font-black text-sm text-center">
                     التفاعل غير متاح
                   </div>
                 ) : (
@@ -561,7 +561,7 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                       <button
                         onClick={handleAddFriend}
                         disabled={actionLoading}
-                        className="w-full py-4 bg-primary text-primary-foreground rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+                        className="sanctuary-btn-primary w-full py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2"
                       >
                         {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
                         إرسال طلب صداقة
@@ -572,19 +572,19 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                       <button
                         onClick={handleCancelRequest}
                         disabled={actionLoading}
-                        className="w-full py-4 bg-foreground/5 border border-border text-foreground/75 rounded-2xl font-black text-sm hover:bg-foreground/10 active:scale-95 transition-all flex items-center justify-center gap-2"
+                        className="w-full py-3.5 bg-secondary border border-border text-foreground rounded-2xl font-black text-sm hover:bg-secondary/80 active:scale-95 transition-all flex items-center justify-center gap-2"
                       >
                         {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Loader2 className="w-4 h-4 animate-pulse" />}
-                        طلب الصداقة معلق (إلغاء ❌)
+                        طلب الصداقة معلق (إلغاء)
                       </button>
                     )}
 
                     {relation === "received_pending" && (
-                      <div className="flex gap-3 w-full">
+                      <div className="flex gap-2.5 w-full">
                         <button
                           onClick={handleAcceptFriend}
                           disabled={actionLoading}
-                          className="force-dark flex-1 py-4 bg-emerald-500 text-white rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg flex items-center justify-center gap-2"
+                          className="sanctuary-btn-primary flex-1 py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2"
                         >
                           {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserCheck className="w-4 h-4" />}
                           قبول
@@ -592,7 +592,7 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                         <button
                           onClick={handleRejectRequest}
                           disabled={actionLoading}
-                          className="px-6 py-4 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-2xl font-black text-sm active:scale-95 transition-all border border-red-500/20 flex items-center justify-center"
+                          className="px-6 py-3.5 bg-destructive/10 hover:bg-destructive/20 text-destructive rounded-2xl font-black text-sm active:scale-95 transition-all border border-destructive/25 flex items-center justify-center"
                         >
                           رفض
                         </button>
@@ -600,33 +600,31 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                     )}
 
                     {relation === "friends" && (
-                      <div className="space-y-3 w-full">
-                        <div className="flex gap-3">
-                          {/* Chat */}
+                      <div className="space-y-2.5 w-full">
+                        <div className="flex gap-2.5">
                           <button
                             onClick={handleStartChat}
                             disabled={actionLoading}
-                            className="flex-1 py-4 bg-primary text-primary-foreground rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+                            className="sanctuary-btn-primary flex-1 py-3.5 rounded-2xl font-black text-sm flex items-center justify-center gap-2"
                           >
                             <MessageCircle className="w-4 h-4" />
                             محادثة
                           </button>
-                          {/* Duel */}
                           <button
                             onClick={handleStartDuel}
                             disabled={actionLoading}
-                            className="force-dark flex-1 py-4 bg-purple-600 hover:bg-purple-500 text-white rounded-2xl font-black text-sm hover:scale-[1.02] active:scale-95 transition-all shadow-lg flex items-center justify-center gap-2 border border-purple-500/30"
+                            className="flex-1 py-3.5 bg-accent/15 hover:bg-accent/25 text-accent rounded-2xl font-black text-sm active:scale-95 transition-all flex items-center justify-center gap-2 border border-accent/35"
                           >
                             <Swords className="w-4 h-4" />
                             مبارزة
                           </button>
                         </div>
                         
-                        <div className="flex gap-3 pt-2">
+                        <div className="flex gap-2.5 pt-1">
                           <button
                             onClick={handleUnfriend}
                             disabled={actionLoading}
-                            className="flex-1 py-3 bg-foreground/5 hover:bg-foreground/10 text-foreground/75 rounded-2xl font-black text-xs active:scale-95 transition-all border border-border flex items-center justify-center gap-2"
+                            className="flex-1 py-3 bg-secondary hover:bg-secondary/80 text-foreground rounded-2xl font-black text-xs active:scale-95 transition-all border border-border flex items-center justify-center gap-2"
                           >
                             <UserMinus className="w-3.5 h-3.5" />
                             إزالة الصداقة
@@ -635,9 +633,9 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                           <button
                             onClick={handleBlockUser}
                             disabled={actionLoading}
-                            className="flex-1 py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-2xl font-black text-xs active:scale-95 transition-all border border-red-500/20 flex items-center justify-center gap-2"
+                            className="flex-1 py-3 bg-destructive/10 hover:bg-destructive/20 text-destructive rounded-2xl font-black text-xs active:scale-95 transition-all border border-destructive/25 flex items-center justify-center gap-2"
                           >
-                            حظر نهائي 🚫
+                            حظر نهائي
                           </button>
                         </div>
                       </div>
@@ -647,9 +645,9 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
                       <button
                         onClick={handleBlockUser}
                         disabled={actionLoading}
-                        className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded-2xl font-black text-xs active:scale-95 transition-all border border-red-500/20 flex items-center justify-center gap-2 mt-2"
+                        className="w-full py-3 bg-destructive/10 hover:bg-destructive/20 text-destructive rounded-2xl font-black text-xs active:scale-95 transition-all border border-destructive/25 flex items-center justify-center gap-2 mt-1"
                       >
-                        حظر المستخدم 🚫
+                        حظر المستخدم
                       </button>
                     )}
                   </>

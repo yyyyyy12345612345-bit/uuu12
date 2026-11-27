@@ -661,9 +661,11 @@ export function DailyQuiz() {
   const currentQ = questions[currentIdx];
 
   return (
-    <div className="w-full relative py-8 px-5 md:px-10 bg-card border border-border rounded-[3.5rem] shadow-2xl overflow-hidden font-arabic select-none">
+    <div className="sanctuary-card w-full relative py-8 px-5 md:px-10 rounded-[2.25rem] shadow-xl overflow-hidden font-arabic select-none">
+      <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
+      <div className="sanctuary-canopy-glow" />
       {/* Background Islamic Pattern */}
-      <div className="absolute inset-0 z-0 opacity-[0.02] pointer-events-none islamic-pattern" />
+      <div className="absolute inset-0 z-0 opacity-[0.025] pointer-events-none islamic-pattern" />
 
       {/* Confetti Rendering */}
       {confetti.length > 0 && (
@@ -686,34 +688,34 @@ export function DailyQuiz() {
       )}
 
       {loadingAi ? (
-        <div className="py-24 flex flex-col items-center gap-6 relative z-10 animate-pulse">
-          <Loader2 className="w-16 h-16 text-primary animate-spin" />
+        <div className="py-20 flex flex-col items-center gap-5 relative z-10 animate-pulse">
+          <Loader2 className="w-14 h-14 text-primary animate-spin" />
           <div className="space-y-2 text-center">
-            <p className="text-primary font-black text-lg">جاري استدعاء خبير الذكاء الاصطناعي (Gemini AI) 🧠</p>
-            <p className="text-white/40 text-xs font-bold">يتم صياغة سؤال ديني مميز من كتاب الله وسنة رسوله...</p>
+            <p className="text-primary font-black text-lg">جاري استدعاء خبير الذكاء الاصطناعي</p>
+            <p className="text-muted-foreground text-xs font-bold">يتم صياغة سؤال ديني مميز من كتاب الله وسنة رسوله...</p>
           </div>
         </div>
       ) : mode === "score" ? (
         // Score screen for Completed Daily Limit
-        <div className="text-center py-12 space-y-8 animate-in zoom-in-95 duration-500 relative z-10">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-primary to-amber-500 text-black flex items-center justify-center mx-auto shadow-lg shadow-primary/20 animate-bounce">
-            <Trophy className="w-12 h-12" />
+        <div className="text-center py-10 space-y-7 animate-in zoom-in-95 duration-500 relative z-10">
+          <div className="w-22 h-22 rounded-full bg-gradient-to-br from-primary to-accent text-primary-foreground flex items-center justify-center mx-auto shadow-lg shadow-primary/25">
+            <Trophy className="w-11 h-11" />
           </div>
-          <div className="space-y-3">
-            <h3 className="text-3xl font-black text-foreground dark:text-white">أتممت تحدي المعرفة اليوم!</h3>
-            <p className="text-foreground/60 text-sm max-w-sm mx-auto">
+          <div className="space-y-2.5">
+            <h3 className="text-2xl md:text-3xl font-black text-foreground">أتممت تحدي المعرفة اليوم!</h3>
+            <p className="text-muted-foreground text-sm max-w-sm mx-auto">
               الحمد لله، لقد أجبت على تحديات اليوم المعرفية (20 سؤالاً كاملاً) وحصدت النقاط لتزيين ملفك الشخصي.
             </p>
           </div>
 
-          <div className="bg-foreground/[0.03] dark:bg-[#0c0d10] border border-border dark:border-white/5 rounded-3xl p-6 max-w-md mx-auto grid grid-cols-2 gap-4">
-            <div className="text-center border-l border-border dark:border-white/5">
+          <div className="sanctuary-surface rounded-3xl p-6 max-w-md mx-auto grid grid-cols-2 gap-4">
+            <div className="text-center border-l border-border">
               <span className="block text-4xl font-black text-primary font-mono">{score}/20</span>
-              <span className="text-[10px] text-foreground/40 dark:text-white/30 font-bold uppercase tracking-widest mt-1 block">الإجابات الصحيحة</span>
+              <span className="text-[11px] text-muted-foreground font-bold mt-1 block">الإجابات الصحيحة</span>
             </div>
             <div className="text-center">
-              <span className="block text-4xl font-black text-emerald-400 font-mono">+{score * 5}</span>
-              <span className="text-[10px] text-foreground/40 dark:text-white/30 font-bold uppercase tracking-widest mt-1 block">نقاط مكتسبة</span>
+              <span className="block text-4xl font-black text-accent font-mono">+{score * 5}</span>
+              <span className="text-[11px] text-muted-foreground font-bold mt-1 block">نقاط مكتسبة</span>
             </div>
           </div>
 
@@ -722,7 +724,7 @@ export function DailyQuiz() {
               onClick={() => {
                 setMode(null);
               }}
-              className="w-full py-4 bg-foreground/5 dark:bg-white/5 border border-border dark:border-white/10 hover:bg-foreground/10 dark:hover:bg-white/10 text-foreground dark:text-white font-black text-xs rounded-2xl transition-all"
+              className="sanctuary-btn-primary w-full py-3.5 font-black text-sm rounded-2xl transition-all"
             >
               الرجوع للقائمة الرئيسية
             </button>
@@ -731,87 +733,91 @@ export function DailyQuiz() {
       ) : mode === null ? (
         // Selection Mode Screen
         <div className="text-center py-6 space-y-8 relative z-10 animate-in fade-in duration-500">
-          <div className="space-y-3">
-            <h3 className="text-3xl font-black text-foreground dark:text-white">
-              {quizCompletedToday ? "لقد أكملت تحدي اليوم! 🎉" : "اختر نمط التحدي اليومي"}
+          <div className="space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-accent/10 border border-accent/25 text-accent text-[11px] font-black">
+              تحدي العلم والمعرفة اليومي
+            </span>
+            <h3 className="text-2xl md:text-3xl font-black text-foreground">
+              {quizCompletedToday ? "لقد أكملت تحدي اليوم بنجاح" : "اختر نمط التحدي اليومي"}
             </h3>
-            <p className="text-foreground/40 text-sm max-w-md mx-auto">
+            <p className="text-muted-foreground text-sm max-w-md mx-auto leading-relaxed">
               {quizCompletedToday 
                 ? `الحمد لله، لقد أجبت على 20 سؤالاً اليوم وحصلت على ${score * 5} نقطة. تفضل بزيارة الصفحة غداً لتحدي جديد!`
                 : "مجموع التحدي اليومي هو 20 سؤالاً دينية وثقافية. يمكنك الاختيار بين الأسئلة المعتادة أو التوليد بالذكاء الاصطناعي."}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl mx-auto">
             {/* Mode 1: Static Daily Quiz */}
             <div 
               onClick={quizCompletedToday ? undefined : startStaticQuiz}
-              className={`p-6 rounded-[2.5rem] border text-right transition-all duration-300 relative group flex flex-col justify-between min-h-[180px] ${
+              className={`sanctuary-surface p-6 rounded-3xl text-right transition-all duration-300 relative group flex flex-col justify-between min-h-[180px] ${
                 quizCompletedToday 
-                  ? "bg-foreground/[0.02] border-border/40 opacity-50 cursor-not-allowed" 
-                  : "bg-foreground/[0.03] dark:bg-black/20 border-border dark:border-white/5 hover:border-primary/30 cursor-pointer"
+                  ? "opacity-50 cursor-not-allowed" 
+                  : "hover:border-primary/40 hover:-translate-y-0.5 cursor-pointer"
               }`}
             >
               <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-foreground/5 dark:bg-white/5 border border-border dark:border-white/10 rounded-xl text-[9px] font-black uppercase text-foreground/60 dark:text-white/50 tracking-wider mb-3">
-                  تحدي أسئلة اليوم (20 سؤالاً) 📅
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-secondary border border-border rounded-xl text-[10px] font-black text-muted-foreground mb-3">
+                  تحدي أسئلة اليوم (20 سؤالاً)
                 </span>
-                <h4 className="text-lg font-black text-foreground dark:text-white group-hover:text-primary transition-colors">التحدي اليومي المعتاد</h4>
-                <p className="text-foreground/50 dark:text-white/40 text-xs mt-1 leading-relaxed">
+                <h4 className="text-lg font-black text-foreground group-hover:text-primary transition-colors">التحدي اليومي المعتاد</h4>
+                <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
                   20 سؤالاً عشوائياً تتصاعد في الصعوبة من السهل إلى أصعب المستويات، تختلف من شخص لآخر ومن يوم ليوم.
                 </p>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-border dark:border-white/5 pt-3">
-                <span className="text-[10px] text-primary font-black">
-                  {quizCompletedToday ? "تم إنجازه اليوم بنجاح ✅" : `التقدم اليومي: ${playedCount}/20 سؤالاً`}
+              <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
+                <span className="text-[11px] text-primary font-black">
+                  {quizCompletedToday ? "تم إنجازه اليوم بنجاح" : `التقدم اليومي: ${playedCount}/20 سؤالاً`}
                 </span>
-                {!quizCompletedToday && <span className="text-xs text-foreground/20 dark:text-white/20 group-hover:text-primary transition-colors">←</span>}
+                {!quizCompletedToday && <span className="text-xs text-muted-foreground group-hover:text-primary transition-colors">←</span>}
               </div>
             </div>
 
             {/* Mode 2: AI Dynamic Quiz */}
             <div 
               onClick={quizCompletedToday ? undefined : generateAiQuestion}
-              className={`p-6 rounded-[2.5rem] border text-right transition-all duration-300 relative group flex flex-col justify-between min-h-[180px] ${
+              className={`sanctuary-surface p-6 rounded-3xl text-right transition-all duration-300 relative group flex flex-col justify-between min-h-[180px] overflow-hidden ${
                 quizCompletedToday 
-                  ? "bg-foreground/[0.02] border-border/40 opacity-50 cursor-not-allowed" 
-                  : "bg-foreground/[0.03] dark:bg-black/20 border-border dark:border-white/5 hover:border-primary/30 cursor-pointer shadow-lg shadow-primary/5"
+                  ? "opacity-50 cursor-not-allowed" 
+                  : "hover:border-primary/40 hover:-translate-y-0.5 cursor-pointer"
               }`}
             >
-              <div className="absolute top-0 right-0 p-6 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity">
-                <Brain className="w-32 h-32" />
+              <div className="absolute top-0 left-0 p-5 opacity-[0.04] group-hover:opacity-[0.08] transition-opacity pointer-events-none">
+                <Brain className="w-28 h-28 text-primary" />
               </div>
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/20 text-primary border border-primary/20 rounded-xl text-[9px] font-black uppercase tracking-wider mb-3">
-                  توليد فوري بالذكاء الاصطناعي 🧠
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/12 text-primary border border-primary/25 rounded-xl text-[10px] font-black mb-3">
+                  توليد فوري بالذكاء الاصطناعي
                 </span>
-                <h4 className="text-lg font-black text-foreground dark:text-white group-hover:text-primary transition-colors">تحدي الذكاء الاصطناعي</h4>
-                <p className="text-foreground/50 dark:text-white/40 text-xs mt-1 leading-relaxed">
+                <h4 className="text-lg font-black text-foreground group-hover:text-primary transition-colors">تحدي الذكاء الاصطناعي</h4>
+                <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
                   أسئلة تفاعلية فورية تصاغ لك وتزداد صعوبة تدريجياً مع كل سؤال تجيب عليه لتصل لمستوى العلماء في السؤال الأخير!
                 </p>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-border dark:border-white/5 pt-3">
-                <span className="text-[10px] text-primary font-black">
-                  {quizCompletedToday ? "تم إنجازه اليوم بنجاح ✅" : `التقدم اليومي: ${playedCount}/20 سؤالاً`}
+              <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 relative z-10">
+                <span className="text-[11px] text-primary font-black">
+                  {quizCompletedToday ? "تم إنجازه اليوم بنجاح" : `التقدم اليومي: ${playedCount}/20 سؤالاً`}
                 </span>
-                {!quizCompletedToday && <span className="text-xs text-foreground/20 dark:text-white/20 group-hover:text-primary transition-colors">←</span>}
+                {!quizCompletedToday && <span className="text-xs text-muted-foreground group-hover:text-primary transition-colors">←</span>}
               </div>
             </div>
           </div>
 
           {quizCompletedToday && (
-            <div className="pt-4 max-w-xs mx-auto">
+            <div className="pt-2 max-w-xs mx-auto">
               <button 
                 onClick={() => setMode("score")}
-                className="w-full py-4 bg-primary text-primary-foreground font-black text-xs rounded-2xl hover:scale-[1.02] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+                className="sanctuary-btn-primary w-full py-3.5 font-black text-xs rounded-2xl flex items-center justify-center gap-2"
               >
-                <span>عرض تفاصيل درجاتك ونقاطك اليوم 🏆</span>
+                <Trophy className="w-4 h-4" />
+                <span>عرض تفاصيل درجاتك ونقاطك اليوم</span>
               </button>
             </div>
           )}
 
           {aiError && (
-            <div className="p-4 bg-red-500/10 border border-red-500/20 text-red-400 rounded-2xl text-xs max-w-md mx-auto flex items-center justify-center gap-2">
+            <div className="p-4 bg-destructive/10 border border-destructive/25 text-destructive rounded-2xl text-xs max-w-md mx-auto flex items-center justify-center gap-2 font-bold">
               <AlertCircle className="w-4 h-4" />
               <span>فشل الاتصال بالذكاء الاصطناعي، يرجى المحاولة مرة أخرى أو اختيار التحدي المعتاد.</span>
             </div>
@@ -821,58 +827,58 @@ export function DailyQuiz() {
         // Question Render Screen (Static or AI Mode)
         <div className="space-y-6 animate-in fade-in duration-500 relative z-10">
           {/* Top progress bar & Timer */}
-          <div className="flex items-center justify-between border-b border-border dark:border-white/5 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
             <button 
               onClick={() => {
                 setMode(null);
                 setTimerActive(false);
               }}
-              className="flex items-center gap-1.5 text-xs text-foreground/60 dark:text-white/40 hover:text-foreground dark:hover:text-white transition-colors"
+              className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-xl bg-secondary/60 border border-border"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>الرجوع</span>
             </button>
             
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               {/* Difficulty Badge */}
-              <div className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-300 ${
+              <div className={`px-3 py-1 rounded-xl text-[10px] font-black transition-all duration-300 ${
                 currentDifficulty === "easy" 
-                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                  ? "bg-primary/12 text-primary border border-primary/25"
                   : currentDifficulty === "medium"
-                    ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                    ? "bg-accent/12 text-accent border border-accent/25"
                     : currentDifficulty === "hard"
-                      ? "bg-orange-500/10 text-orange-400 border border-orange-500/20"
-                      : "bg-purple-500/10 text-purple-400 border border-purple-500/20 animate-pulse"
+                      ? "bg-orange-500/12 text-orange-500 border border-orange-500/25"
+                      : "bg-purple-500/12 text-purple-500 border border-purple-500/25"
               }`}>
                 {currentDifficulty === "easy" 
-                  ? "سهل 🟢" 
+                  ? "مستوى سهل" 
                   : currentDifficulty === "medium"
-                    ? "متوسط 🟡"
+                    ? "مستوى متوسط"
                     : currentDifficulty === "hard"
-                      ? "صعب 🟠"
-                      : "مستوى العلماء 🟣"}
+                      ? "مستوى صعب"
+                      : "مستوى العلماء"}
               </div>
 
               {/* Pulsing Timer Badge */}
-              <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all duration-300 ${
+              <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border transition-all duration-300 ${
                 timer <= 5 
-                  ? "bg-red-500/10 border-red-500/30 text-red-500 scale-105 animate-pulse" 
-                  : "bg-foreground/5 dark:bg-white/5 border-border dark:border-white/10 text-primary"
+                  ? "bg-destructive/12 border-destructive/30 text-destructive scale-105 animate-pulse" 
+                  : "bg-secondary border-border text-primary"
               }`}>
-                <Clock className="w-4 h-4 shrink-0" />
+                <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span className="text-xs font-black font-mono">
                   {timer} ثانية
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 border-r border-border dark:border-white/10 pr-4">
-                <Brain className="w-4 h-4 text-primary animate-pulse" />
-                <span className="text-xs text-foreground/80 dark:text-white/80 font-bold">
+              <div className="flex items-center gap-2 border-r border-border pr-3">
+                <Brain className="w-4 h-4 text-primary" />
+                <span className="text-xs text-foreground font-bold">
                   {mode === "ai" 
                     ? currentQ?.isFallback 
-                      ? `نمط الذكاء الاصطناعي - الاحتياطي ⚠️ (${playedCount + 1}/20)` 
-                      : `تحدي الذكاء الاصطناعي (Gemini AI) 🧠 (${playedCount + 1}/20)`
-                    : `السؤال ${currentIdx + 1} من 20 (إجمالي اليوم: ${playedCount + 1}/20)`}
+                      ? `الذكاء الاصطناعي الاحتياطي (${playedCount + 1}/20)` 
+                      : `تحدي الذكاء الاصطناعي (${playedCount + 1}/20)`
+                    : `السؤال ${currentIdx + 1} من 20 (${playedCount + 1}/20)`}
                 </span>
               </div>
             </div>
@@ -880,10 +886,10 @@ export function DailyQuiz() {
 
           {/* Visual countdown progress bar */}
           {timerActive && (
-            <div className="w-full h-1 bg-foreground/5 dark:bg-white/5 rounded-full overflow-hidden mt-1 relative">
+            <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden mt-1 relative">
               <div 
                 className={`absolute inset-y-0 right-0 transition-all duration-1000 ease-linear ${
-                  timer <= 5 ? "bg-red-500 animate-pulse" : "bg-gradient-to-l from-primary to-amber-500"
+                  timer <= 5 ? "bg-destructive" : "bg-gradient-to-l from-primary to-accent"
                 }`}
                 style={{ width: `${(timer / 20) * 100}%` }}
               />
@@ -891,26 +897,26 @@ export function DailyQuiz() {
           )}
 
           {/* Question text */}
-          <div className="py-4 text-center min-h-[90px] flex items-center justify-center">
-            <h4 className="text-xl md:text-2xl font-black text-foreground dark:text-white leading-relaxed">
+          <div className="py-4 text-center min-h-[85px] flex items-center justify-center">
+            <h4 className="text-xl md:text-2xl font-black text-foreground leading-relaxed">
               {currentQ?.question}
             </h4>
           </div>
 
           {/* Options */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {currentQ?.options.map((option, idx) => {
               const isSelected = selectedOpt === idx;
               const isCorrect = idx === currentQ.correctAnswerIndex;
               
-              let btnClass = "bg-foreground/[0.03] dark:bg-[#0c0d10] border-border dark:border-white/5 text-foreground/80 dark:text-white/80 hover:bg-foreground/[0.06] dark:hover:bg-white/5 hover:border-border dark:hover:border-white/10";
+              let btnClass = "sanctuary-surface text-foreground hover:border-primary/40 hover:bg-primary/[0.04]";
               if (isAnswered) {
                 if (isCorrect) {
-                  btnClass = "bg-emerald-500/10 border-emerald-500/50 text-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.1)] scale-[1.02]";
+                  btnClass = "bg-primary/15 border-primary text-primary shadow-md scale-[1.01]";
                 } else if (isSelected) {
-                  btnClass = "bg-red-500/10 border-red-500/50 text-red-400 scale-[0.98]";
+                  btnClass = "bg-destructive/12 border-destructive/50 text-destructive scale-[0.99]";
                 } else {
-                  btnClass = "bg-foreground/[0.015] dark:bg-[#0c0d10]/50 border-border dark:border-white/5 text-foreground/20 dark:text-white/20 opacity-40";
+                  btnClass = "bg-secondary/40 border-border/50 text-muted-foreground opacity-50";
                 }
               }
 
@@ -919,11 +925,11 @@ export function DailyQuiz() {
                   key={idx}
                   onClick={() => handleOptionClick(idx)}
                   disabled={isAnswered}
-                  className={`w-full py-4.5 px-6 rounded-2xl border text-right font-bold text-sm transition-all duration-300 flex items-center justify-between ${btnClass}`}
+                  className={`w-full py-4 px-5 rounded-2xl border text-right font-bold text-sm transition-all duration-300 flex items-center justify-between ${btnClass}`}
                 >
                   <span>{option}</span>
-                  {isAnswered && isCorrect && <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />}
-                  {isAnswered && isSelected && !isCorrect && <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />}
+                  {isAnswered && isCorrect && <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />}
+                  {isAnswered && isSelected && !isCorrect && <AlertCircle className="w-5 h-5 text-destructive shrink-0" />}
                 </button>
               );
             })}
@@ -931,17 +937,17 @@ export function DailyQuiz() {
 
           {/* Explanation / Feedback block */}
           {showExplanation && (
-            <div className="bg-foreground/[0.03] dark:bg-[#0c0d10] border border-border dark:border-white/5 rounded-2xl p-5 space-y-2 animate-in slide-in-from-bottom-2 duration-300 text-right">
-              <span className="text-[10px] font-black text-primary uppercase tracking-widest flex items-center gap-1.5 justify-end">
+            <div className="sanctuary-surface rounded-2xl p-5 space-y-2 animate-in slide-in-from-bottom-2 duration-300 text-right border-r-4 border-r-primary">
+              <span className="text-xs font-black text-primary flex items-center gap-1.5">
                 <span>
                   {selectedOpt === currentQ?.correctAnswerIndex 
-                    ? "إجابة صحيحة متميزة! (+5 نقاط)" 
+                    ? "إجابة صحيحة متميزة (+5 نقاط)" 
                     : selectedOpt === -1 
-                      ? "للأسف، انتهى الوقت! ⏱️" 
-                      : "إجابة خاطئة! 💡"}
+                      ? "انتهى الوقت المحدد للسؤال" 
+                      : "الفائدة العلمية:"}
                 </span>
               </span>
-              <p className="text-xs text-foreground/60 dark:text-white/60 leading-relaxed font-medium">
+              <p className="text-xs md:text-sm text-muted-foreground leading-relaxed font-medium">
                 {currentQ?.explanation}
               </p>
             </div>
@@ -951,13 +957,13 @@ export function DailyQuiz() {
           {isAnswered && (
             <button
               onClick={handleNext}
-              className="w-full py-4 bg-primary text-primary-foreground font-black text-sm rounded-2xl hover:scale-[1.01] active:scale-95 transition-all shadow-md flex items-center justify-center gap-2"
+              className="sanctuary-btn-primary w-full py-3.5 font-black text-sm rounded-2xl flex items-center justify-center gap-2"
             >
               <span>
                 {playedCount >= 20 
-                  ? "عرض النتيجة الإجمالية 🏆" 
+                  ? "عرض النتيجة الإجمالية" 
                   : mode === "ai" 
-                    ? "توليد سؤال ذكي جديد 🧠" 
+                    ? "توليد سؤال ذكي جديد" 
                     : "السؤال التالي"}
               </span>
               <ArrowLeft className="w-4 h-4 shrink-0 rotate-180" />

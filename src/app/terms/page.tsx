@@ -1,21 +1,32 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowRight, FileText } from "lucide-react";
+import { YaqeenLogo } from "@/components/YaqeenLogo";
 
 export const metadata = {
-  title: "شروط الخدمة | يقين",
+  title: "شروط الخدمة | يقين القرآن",
   description: "Terms of Service for Yaqeen Quran and Video Studio",
 };
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center py-16 px-6 font-['Tajawal',sans-serif] overflow-y-auto">
-      <div className="w-full max-w-3xl bg-card border border-border p-8 rounded-3xl space-y-8 shadow-lg">
-        <div className="flex justify-between items-center border-b border-border pb-6">
-          <Link href="/" className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5">
-            <ArrowLeft className="w-3.5 h-3.5" /> العودة للرئيسية
+    <div className="min-h-screen bg-background text-foreground flex flex-col items-center py-12 md:py-16 px-4 md:px-6 font-arabic overflow-y-auto" dir="rtl">
+      <div className="sanctuary-card relative w-full max-w-3xl p-7 md:p-10 rounded-[2rem] space-y-8 overflow-hidden">
+        <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
+        <div className="flex flex-wrap justify-between items-center gap-4 border-b border-border pb-6">
+          <div className="flex items-center gap-3">
+            <YaqeenLogo size="sm" variant="emblem" />
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-accent">
+                <FileText className="w-3.5 h-3.5 text-primary" />
+                الشروط والأحكام
+              </span>
+              <h1 className="text-xl md:text-2xl font-black text-foreground">شروط الخدمة · Terms of Service</h1>
+            </div>
+          </div>
+          <Link href="/" className="sanctuary-pill px-4 py-2 text-xs font-black text-primary hover:border-primary/40 flex items-center gap-1.5">
+            <ArrowRight className="w-3.5 h-3.5" /> العودة للرئيسية
           </Link>
-          <h1 className="text-2xl font-black text-foreground">شروط الخدمة | Terms of Service</h1>
         </div>
 
         <div className="space-y-6 text-right leading-relaxed text-sm text-foreground/85">

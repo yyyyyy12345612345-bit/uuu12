@@ -100,29 +100,29 @@ export function ReflectionTab({ verseText, verseKey, surahName }: ReflectionTabP
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 text-right font-['Tajawal']" dir="rtl">
+    <div className="space-y-6 animate-in fade-in duration-500 text-right font-arabic" dir="rtl">
       <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-          <PenTool className="w-6 h-6" />
+        <div className="w-12 h-12 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+          <PenTool className="w-5 h-5" />
         </div>
         <div>
           <h3 className="text-xl font-black text-foreground">تدبر ومشاركة</h3>
-          <p className="text-[10px] font-bold text-primary/40 uppercase tracking-widest">مذكرتك الشخصية في آيات القرآن الكريم</p>
+          <p className="text-xs font-bold text-accent">مذكرتك الشخصية في آيات القرآن الكريم</p>
         </div>
       </div>
 
-      <div className="bg-foreground/[0.02] border border-border p-6 rounded-[2.5rem] space-y-6">
+      <div className="sanctuary-surface p-6 rounded-3xl space-y-5">
         <div>
-          <label className="text-[10px] font-black text-foreground/35 uppercase tracking-widest block mb-3">ماذا فهمت أو تدبرت من هذه الآية؟</label>
+          <label className="text-xs font-black text-muted-foreground block mb-2.5">ماذا فهمت أو تدبرت من هذه الآية؟</label>
           <textarea
             value={reflectionText}
             onChange={(e) => setReflectionText(e.target.value.slice(0, 350))}
             placeholder="اكتب خاطرتك، تدبرك، أو الأثر الذي تركته هذه الآية في قلبك هنا..."
-            className="w-full min-h-[140px] bg-foreground/[0.03] dark:bg-black/35 border border-border rounded-2xl p-5 text-base md:text-lg text-foreground placeholder:text-foreground/20 outline-none focus:border-primary/50 transition-all font-bold resize-none leading-relaxed"
+            className="sanctuary-input w-full min-h-[140px] rounded-2xl p-4 text-base font-bold resize-none leading-relaxed"
           />
-          <div className="flex justify-between items-center mt-2 text-[10px] text-foreground/35 font-bold px-2">
+          <div className="flex justify-between items-center mt-2 text-[11px] text-muted-foreground font-bold px-1">
             <span>الحد الأقصى الموصى به: 350 حرفاً (للبطاقة الدعوية)</span>
-            <span className={reflectionText.length >= 350 ? "text-primary" : ""}>
+            <span className={reflectionText.length >= 350 ? "text-primary font-mono" : "font-mono"}>
               {reflectionText.length} / 350 حرف
             </span>
           </div>
@@ -133,10 +133,10 @@ export function ReflectionTab({ verseText, verseKey, surahName }: ReflectionTabP
           <button
             onClick={handleSaveReflection}
             disabled={saving || !reflectionText.trim()}
-            className={`flex-1 py-4 rounded-xl font-black text-sm flex items-center justify-center gap-3 transition-all border ${
+            className={`flex-1 py-3.5 rounded-xl font-black text-sm flex items-center justify-center gap-2.5 transition-all border ${
               savedSuccess
-                ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-                : "bg-foreground/5 border-border text-foreground/75 hover:bg-foreground/10 hover:text-foreground disabled:opacity-40 disabled:hover:bg-foreground/[0.02]"
+                ? "bg-primary/15 border-primary/35 text-primary"
+                : "bg-secondary border-border text-foreground hover:border-primary/40 disabled:opacity-40"
             }`}
           >
             {saving ? (
@@ -153,7 +153,7 @@ export function ReflectionTab({ verseText, verseKey, surahName }: ReflectionTabP
           <button
             onClick={() => setShowGenerator(true)}
             disabled={!reflectionText.trim()}
-            className="flex-1 py-4 rounded-xl bg-primary text-primary-foreground font-black text-sm flex items-center justify-center gap-3 transition-all shadow-md hover:scale-[1.01] active:scale-[0.99] disabled:opacity-40 disabled:hover:scale-100"
+            className="sanctuary-btn-primary flex-1 py-3.5 rounded-xl font-black text-sm flex items-center justify-center gap-2.5 disabled:opacity-40"
           >
             <PenTool className="w-4 h-4" />
             <span>صناعة بطاقة دعوية</span>

@@ -78,29 +78,30 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4" dir="rtl">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/95 backdrop-blur-xl animate-in fade-in duration-300" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-md animate-in fade-in duration-300" onClick={onClose} />
       
       {/* Modal Card */}
-      <div className="relative w-full max-w-2xl bg-background border border-border rounded-[3rem] shadow-[0_50px_100px_rgba(0,0,0,0.5)] flex flex-col max-h-[85vh] overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-10 duration-500">
+      <div className="sanctuary-modal relative w-full max-w-2xl rounded-[2rem] shadow-2xl flex flex-col max-h-[85vh] overflow-hidden animate-in zoom-in-95 slide-in-from-bottom-6 duration-300">
+        <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
         
         {/* Header */}
-        <div className="p-8 border-b border-border bg-foreground/[0.02] flex items-center justify-between shrink-0">
+        <div className="p-6 md:p-7 border-b border-border bg-secondary/40 flex items-center justify-between shrink-0">
           <div>
-            <h3 className="text-2xl font-black font-arabic mb-1 text-primary">محرك بحث الآيات</h3>
-            <p className="text-[10px] text-foreground/20 uppercase tracking-[0.3em] font-bold">Smart Video Selection System</p>
+            <h3 className="text-xl md:text-2xl font-black font-arabic mb-0.5 text-foreground">محرك بحث الآيات</h3>
+            <p className="text-[11px] text-accent font-bold">اختر أي آية من القرآن الكريم للاستوديو</p>
           </div>
           <button 
                 onClick={onClose} 
-                className="w-12 h-12 flex items-center justify-center bg-foreground/5 border border-border rounded-full hover:bg-foreground/10 transition-all group"
+                className="w-10 h-10 flex items-center justify-center bg-secondary border border-border rounded-xl hover:bg-secondary/80 transition-all group"
           >
-                <X className="w-5 h-5 text-foreground/40 group-hover:text-foreground" />
+                <X className="w-5 h-5 text-muted-foreground group-hover:text-foreground" />
           </button>
         </div>
 
         {/* Search Input */}
-        <div className="p-8 shrink-0 border-b border-border">
+        <div className="p-6 shrink-0 border-b border-border">
           <div className="relative">
             <input 
                autoFocus
@@ -108,39 +109,40 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
                onChange={(e) => setQuery(e.target.value)}
                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
                placeholder="اكتب كلمة من الآية... (مثلاً: الرحمن)"
-               className="w-full bg-foreground/[0.03] border border-border rounded-2xl py-6 pr-14 pl-6 text-foreground outline-none focus:border-primary/40 focus:bg-foreground/5 transition-all font-arabic text-xl"
+               className="sanctuary-input w-full rounded-2xl py-4.5 pr-14 pl-6 outline-none font-arabic text-lg font-bold"
             />
             <button 
                 onClick={handleSearch}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary border border-primary/20 hover:bg-primary hover:text-primary-foreground transition-all"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-primary text-primary-foreground rounded-xl flex items-center justify-center shadow-sm hover:opacity-90 transition-all"
             >
                 {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
             </button>
           </div>
+          {error && <p className="text-xs font-bold text-destructive mt-2.5 px-1">{error}</p>}
         </div>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto px-8 py-6 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto px-6 py-5 custom-scrollbar">
            {isLoading ? (
-             <div className="flex flex-col items-center justify-center py-20 gap-4">
-                <div className="w-12 h-12 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
-                <span className="text-xs font-bold text-primary/40 uppercase tracking-widest">جاري البحث في المصحف...</span>
+             <div className="flex flex-col items-center justify-center py-16 gap-4">
+                <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+                <span className="text-xs font-bold text-primary">جاري البحث في المصحف...</span>
              </div>
            ) : results.length > 0 ? (
-             <div className="flex flex-col gap-4">
+             <div className="flex flex-col gap-3.5">
                 {results.map((res: any, idx: number) => {
                     const [surahId, ayahId] = res.verse_key.split(':');
                     const surahName = surahsData.find(s => s.id === parseInt(surahId))?.name;
                     
                     return (
-                        <div key={idx} className="p-6 rounded-3xl bg-foreground/[0.02] border border-border hover:border-primary/20 hover:bg-foreground/[0.04] transition-all group">
-                            <div className="flex items-center justify-between mb-4 border-b border-border pb-3">
-                                <span className="text-[10px] text-primary font-bold">سورة {surahName}</span>
-                                <span className="text-[10px] text-foreground/20 font-mono italic">{res.verse_key}</span>
+                        <div key={idx} className="sanctuary-surface p-5 rounded-2xl hover:border-primary/35 transition-all group">
+                            <div className="flex items-center justify-between mb-3 border-b border-border/60 pb-2.5">
+                                <span className="text-xs text-primary font-black">سورة {surahName}</span>
+                                <span className="text-[11px] text-accent font-mono font-bold">{res.verse_key}</span>
                             </div>
 
                             <p 
-                                className="text-right text-xl font-arabic mb-6 leading-[2.2] text-foreground/90" 
+                                className="text-right text-lg md:text-xl font-arabic mb-5 leading-[2.1] text-foreground" 
                                 dangerouslySetInnerHTML={{ __html: res.renderedText }} 
                             />
                             
@@ -150,7 +152,7 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
                                         updateState({ surahId: surahId.toString(), startAyah: parseInt(ayahId), endAyah: parseInt(ayahId) });
                                         onClose();
                                     }}
-                                    className="flex-1 py-3 bg-primary/10 border border-primary/20 rounded-xl text-xs font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
+                                    className="sanctuary-btn-primary flex-1 py-2.5 rounded-xl text-xs font-black"
                                 >
                                     اختيار هذه الآية
                                 </button>
@@ -160,9 +162,9 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
                 })}
              </div>
            ) : query && !isLoading ? (
-             <div className="flex flex-col items-center justify-center py-20 text-foreground/20 text-center">
-                <Search className="w-12 h-12 mb-4 opacity-5" />
-                <p className="text-sm font-arabic">لا توجد نتائج.. حاول كتابة الكلمة بشكل مختلف</p>
+             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground text-center">
+                <Search className="w-10 h-10 mb-3 opacity-30" />
+                <p className="text-sm font-arabic font-bold">لا توجد نتائج.. حاول كتابة الكلمة بشكل مختلف</p>
              </div>
            ) : null}
         </div>
