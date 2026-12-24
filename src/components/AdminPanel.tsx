@@ -21,6 +21,7 @@ const SocialManagerPanel = dynamic(() => import("./admin/social/SocialManagerPan
 
 const NAV_ITEMS = [
   { id: 'stats', label: 'الإحصائيات', icon: LayoutDashboard },
+  { id: 'autopublish', label: 'النشر التلقائي كلود فلير', icon: Video, isLink: true, href: '/admin/autopublish' },
   { id: 'backgrounds', label: 'الخلفيات السحابية 🖼️', icon: ImageIcon, isLink: true, href: '/admin/backgrounds' },
   { id: 'push', label: 'الإشعارات', icon: BellRing },
   { id: 'performance', label: 'الأداء', icon: Activity },

@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "yaqeen-autopublish",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  // Runs every 15 minutes 24/7:
+  // - Checks Cairo hour for daily Portrait 9:16 Shorts (default 12:00 Cairo) & Landscape 16:9 Long (default 20:00 Cairo)
+  // - Supports active Multi-Time A/B Experiments across arbitrary Cairo hours
+  // - Polls HF Render Server for finished renders and publishes via Zernio API
+  // - Syncs YouTube views/likes/comments + Best Publish Time heatmap from Zernio every 2 hours
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "APP_BASE_URL": "https://yaqeenalquran.online",
+    "TIMEZONE": "Africa/Cairo"
+  }
+  // Required secret (never commit):
+  //   npx wrangler secret put CRON_SECRET
+}

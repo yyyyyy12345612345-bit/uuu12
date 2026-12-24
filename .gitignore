@@ -51,3 +51,4 @@ next-env.d.ts
 .open-next/
 .hf_token
 .hf_deploy_cache
+.wrangler/

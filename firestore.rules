@@ -304,6 +304,20 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().size() <= 20;
     }
 
+    // Cloudflare Auto-Publish Automation, Time-Slot Experiments & Analytics (Admin Only)
+    match /autopublish_config/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /autopublish_jobs/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /autopublish_experiments/{docId} {
+      allow read, write: if isAdmin();
+    }
+    match /autopublish_worker_logs/{docId} {
+      allow read, write: if isAdmin();
+    }
+
     // Default Fallback: DENY ALL BY DEFAULT FOR UNMATCHED PATHS
     match /{allPaths=**} {
       allow read, write: if false;
