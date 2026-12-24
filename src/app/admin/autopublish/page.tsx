@@ -221,7 +221,9 @@ export default function AutoPublishAdminPage() {
     async (path: string, init?: RequestInit) => {
       if (!user) throw new Error("غير مسجل الدخول");
       const token = await user.getIdToken();
-      const res = await fetch(path, {
+      const [basePath, qs] = path.split("?");
+      const normalizedPath = `${basePath.endsWith("/") ? basePath : `${basePath}/`}${qs ? `?${qs}` : ""}`;
+      const res = await fetch(normalizedPath, {
         ...init,
         headers: {
           "Content-Type": "application/json",

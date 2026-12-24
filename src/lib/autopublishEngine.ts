@@ -23,7 +23,7 @@ export interface VideoMetrics {
 }
 
 export interface ZernioBestTimeSlot {
-  dayOfWeek?: string | number;
+  dayOfWeek?: string | number | null;
   hourUtc?: number;
   hourCairo: number;
   score: number;
@@ -1007,7 +1007,18 @@ export async function syncZernioAnalyticsAndBestTimes(
         ? data.items
         : [];
       for (const p of posts) {
-        const ids = [p._id, p.id, p.postId, p.externalPostId, p.platformPostId].filter(Boolean);
+        const platformIds = Array.isArray(p.platforms)
+          ? p.platforms.flatMap((pl: any) => [pl?.platformPostId, pl?.externalPostId]).filter(Boolean)
+          : [];
+        const ids = [
+          p._id,
+          p.id,
+          p.latePostId,
+          p.postId,
+          p.externalPostId,
+          p.platformPostId,
+          ...platformIds,
+        ].filter(Boolean);
         for (const id of ids) analyticsByPostId.set(String(id), p);
       }
     }
@@ -1039,15 +1050,18 @@ export async function syncZernioAnalyticsAndBestTimes(
         ? btData.data
         : [];
       for (const s of rawSlots) {
-        const hUtc = Number(s.hour ?? s.hourUtc ?? 0);
+        const hUtc = Number(s.hour ?? s.hourUtc ?? s.hour_utc ?? 0);
         if (Number.isFinite(hUtc) && hUtc >= 0 && hUtc <= 23) {
           // Convert UTC hour -> Cairo (UTC+2 base)
           const hCairo = (hUtc + 2) % 24;
           zernioSlots.push({
-            dayOfWeek: s.dayOfWeek ?? s.day,
+            dayOfWeek: s.dayOfWeek ?? s.day_of_week ?? s.day ?? null,
             hourUtc: hUtc,
             hourCairo: hCairo,
-            score: Number(s.score ?? s.engagement ?? s.avgEngagement ?? 1) || 1,
+            score:
+              Number(
+                s.score ?? s.avg_engagement ?? s.avgEngagement ?? s.engagement ?? 1
+              ) || 1,
           });
         }
       }
@@ -1056,12 +1070,11 @@ export async function syncZernioAnalyticsAndBestTimes(
     console.warn("[AutoPublish] Zernio best-time fetch failed:", err);
   }
 
-  // 3. Match & update published autopublish_jobs
+  // 3. Match & update published autopublish_jobs (single-field orderBy avoids composite index requirement)
   const jobsSnap = await db
     .collection(JOBS_COLLECTION)
-    .where("status", "==", "published")
     .orderBy("createdAt", "desc")
-    .limit(100)
+    .limit(150)
     .get();
 
   let syncedPosts = 0;
@@ -1069,6 +1082,7 @@ export async function syncZernioAnalyticsAndBestTimes(
 
   for (const docSnap of jobsSnap.docs) {
     const job = docSnap.data() as AutoPublishJob;
+    if (job.status !== "published") continue;
     let raw =
       (job.zernioPostId && analyticsByPostId.get(job.zernioPostId)) ||
       (job.youtubeVideoId && analyticsByPostId.get(job.youtubeVideoId)) ||
@@ -1088,9 +1102,18 @@ export async function syncZernioAnalyticsAndBestTimes(
     }
 
     if (raw) {
-      const metricsPatch = extractPostMetrics(raw);
-      const ytUrl = raw?.platformPostUrl || raw?.url || job.youtubeUrl;
-      const ytId = raw?.platformPostId || raw?.externalPostId || job.youtubeVideoId;
+      const ytPlat = Array.isArray(raw?.platforms)
+        ? raw.platforms.find((pl: any) => pl?.platform === "youtube")
+        : null;
+      const metricsPatch = extractPostMetrics(
+        raw?.analytics ? raw : ytPlat?.analytics ? ytPlat : raw
+      );
+      const ytUrl = raw?.platformPostUrl || ytPlat?.platformPostUrl || raw?.url || job.youtubeUrl;
+      const ytId =
+        raw?.platformPostId ||
+        ytPlat?.platformPostId ||
+        raw?.externalPostId ||
+        job.youtubeVideoId;
       const mergedMetrics: VideoMetrics = {
         ...job.metrics,
         ...metricsPatch,
@@ -1377,15 +1400,19 @@ async function getActiveExperimentForFormat(
   db: admin.firestore.Firestore,
   format: VideoFormat
 ): Promise<TimeSlotExperiment | null> {
+  // Single-field where avoids requiring a Firestore composite index
   const snap = await db
     .collection(EXPERIMENTS_COLLECTION)
     .where("status", "==", "active")
-    .where("format", "==", format)
-    .limit(1)
+    .limit(20)
     .get();
-  if (snap.empty) return null;
-  const d = snap.docs[0];
-  return { ...(d.data() as TimeSlotExperiment), id: d.id };
+  for (const d of snap.docs) {
+    const exp = d.data() as TimeSlotExperiment;
+    if (exp.format === format) {
+      return { ...exp, id: d.id };
+    }
+  }
+  return null;
 }
 
 function getNextUntestedHourForExperiment(exp: TimeSlotExperiment): number | null {

@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "autopublish_jobs",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "autopublish_experiments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "format", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
