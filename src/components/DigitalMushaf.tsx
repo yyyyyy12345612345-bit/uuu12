@@ -48,10 +48,37 @@ function renderWithLafzAlJalalah(text: string) {
   });
 }
 
+function sanitizeTajweedHtml(rawHtml: string): string {
+  if (!rawHtml) return "";
+  // Strip trailing end-of-verse marker spans
+  const withoutEnd = rawHtml.replace(/\s*<span\s+class=["']?end["']?[^>]*>.*?<\/span>/gi, "");
+  // Strip dangerous tag blocks completely
+  const strippedBlocks = withoutEnd.replace(/<(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\/\1>/gi, "");
+  // Strictly whitelist ONLY <tajweed class="...">, <span>, </tajweed>, </span>, <bdi>, </bdi>
+  return strippedBlocks.replace(/<\/?([a-zA-Z0-9-]+)([^>]*)>/g, (match, tagName: string, attrs: string) => {
+    const tag = tagName.toLowerCase();
+    const isClosing = match.startsWith("</");
+    if (tag === "tajweed") {
+      if (isClosing) return "</tajweed>";
+      const classMatch = attrs.match(/\bclass\s*=\s*(?:"([a-zA-Z0-9_\-\s]+)"|'([a-zA-Z0-9_\-\s]+)'|([a-zA-Z0-9_\-]+))/i);
+      const safeClass = classMatch ? (classMatch[1] || classMatch[2] || classMatch[3] || "").trim() : "";
+      return safeClass ? `<tajweed class="${safeClass}">` : "<tajweed>";
+    }
+    if (tag === "span") {
+      return isClosing ? "</span>" : "<span>";
+    }
+    if (tag === "bdi") {
+      return isClosing ? "</bdi>" : "<bdi>";
+    }
+    return "";
+  });
+}
+
 export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boolean }) {
   const { state, updateState } = useEditor();
   const [pages, setPages] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
+  const [maxLoadedPage, setMaxLoadedPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [isPlayingPage, setIsPlayingPage] = useState(false);
   const [currentPlayingVerse, setCurrentPlayingVerse] = useState<{pageIndex: number, verseIndex: number} | null>(null);
@@ -79,6 +106,7 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
   const audioRef = useRef<HTMLAudioElement>(null);
   const observerTarget = useRef(null);
   const loadingRef = useRef(false);
+  const consecutiveAudioErrorsRef = useRef(0);
 
   async function fetchPageBatch(startPage: number, clear = false) {
     if (loadingRef.current || startPage > 604) return;
@@ -134,9 +162,15 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
             });
         }
         if (newPagesData.length > 0) {
-            setCurrentPage(startPage);
-            localStorage.setItem("last_read_page", startPage.toString());
-            logAppEvent("change_page", { page: startPage });
+            const lastPageInBatch = newPagesData[newPagesData.length - 1].page;
+            if (clear) {
+                setCurrentPage(startPage);
+                setMaxLoadedPage(lastPageInBatch);
+                localStorage.setItem("last_read_page", startPage.toString());
+                logAppEvent("change_page", { page: startPage });
+            } else {
+                setMaxLoadedPage(prev => Math.max(prev, lastPageInBatch));
+            }
         }
     } catch (error) {
         console.error('Error fetching pages:', error);
@@ -188,15 +222,15 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
   useEffect(() => {
     const observer = new IntersectionObserver(
       entries => {
-        if (entries[0].isIntersecting && !loadingRef.current && currentPage < 604) {
-          fetchPageBatch(currentPage + 1);
+        if (entries[0].isIntersecting && !loadingRef.current && maxLoadedPage < 604) {
+          fetchPageBatch(maxLoadedPage + 1);
         }
       },
       { threshold: 0.1, rootMargin: '1500px' }
     );
     if (observerTarget.current) observer.observe(observerTarget.current);
     return () => observer.disconnect();
-  }, [pages, currentPage]);
+  }, [maxLoadedPage]);
 
   useEffect(() => {
     const pointsObserver = new IntersectionObserver(
@@ -221,7 +255,7 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
     return () => pointsObserver.disconnect();
   }, [pages, isPlayingPage]);
 
-  const playVerse = (pIdx: number, vIdx: number) => {
+  const playVerse = (pIdx: number, vIdx: number, isAutoAdvance = false) => {
     const verse = pages[pIdx]?.verses[vIdx];
     if (!verse) return;
     if (isTafseerMode) {
@@ -229,6 +263,10 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
         const sName = surahsData.find(s => s.id === parseInt(sId))?.name || "";
         setSelectedVerseForDetail({ verseKey: verse.verse_key, surahName: sName });
         return;
+    }
+
+    if (!isAutoAdvance) {
+        consecutiveAudioErrorsRef.current = 0;
     }
 
     const isSameVerse = currentPlayingVerse?.pageIndex === pIdx && currentPlayingVerse?.verseIndex === vIdx;
@@ -266,11 +304,29 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
   };
 
   const handleAudioEnd = () => {
+    consecutiveAudioErrorsRef.current = 0;
     if (isPlayingPage && currentPlayingVerse) {
         const { pageIndex, verseIndex } = currentPlayingVerse;
-        if (verseIndex + 1 < pages[pageIndex].verses.length) playVerse(pageIndex, verseIndex + 1);
-        else if (pageIndex + 1 < pages.length) playVerse(pageIndex + 1, 0);
+        if (verseIndex + 1 < pages[pageIndex].verses.length) playVerse(pageIndex, verseIndex + 1, true);
+        else if (pageIndex + 1 < pages.length) playVerse(pageIndex + 1, 0, true);
     }
+  };
+
+  const handleAudioError = () => {
+    if (!isPlayingPage || !currentPlayingVerse) return;
+    consecutiveAudioErrorsRef.current += 1;
+    if (consecutiveAudioErrorsRef.current >= 2) {
+        setIsPlayingPage(false);
+        setCurrentPlayingVerse(null);
+        setPlaybackState('paused');
+        if (audioRef.current) {
+            audioRef.current.pause();
+        }
+        return;
+    }
+    const { pageIndex, verseIndex } = currentPlayingVerse;
+    if (verseIndex + 1 < pages[pageIndex].verses.length) playVerse(pageIndex, verseIndex + 1, true);
+    else if (pageIndex + 1 < pages.length) playVerse(pageIndex + 1, 0, true);
   };
 
   const filteredSurahs = surahsData.filter(s =>
@@ -297,7 +353,12 @@ export function DigitalMushaf({ isTafseerMode = false }: { isTafseerMode?: boole
           <div className="absolute inset-0 islamic-pattern opacity-45" />
       </div>
 
-      <audio ref={audioRef} onEnded={handleAudioEnd} onError={handleAudioEnd} />
+      <audio
+        ref={audioRef}
+        onPlay={() => { consecutiveAudioErrorsRef.current = 0; }}
+        onEnded={handleAudioEnd}
+        onError={handleAudioError}
+      />
 
       {/* Architectural Sanctuary Header Bar */}
       <header className="sanctuary-header-bar h-14 md:h-16 shrink-0 px-3 md:px-8 flex items-center justify-between z-[100]">
@@ -800,7 +861,7 @@ const MushafPage = React.memo(({ pData, pIdx, currentPlayingVerse, playVerse, mu
                                 >
                                     <span className="font-uthman-taha font-['Uthman_Taha_Naskh',_'Amiri'] inline font-bold antialiased leading-[3] md:leading-[3.6]" style={{ fontSize: `${mushafFontSize}px` }}>
                                         {verse.text_uthmani_tajweed ? (
-                                            <span dangerouslySetInnerHTML={{ __html: verse.text_uthmani_tajweed.replace(/\s*<span class="?end"?[^>]*>.*?<\/span>/gi, '') }} />
+                                            <span dangerouslySetInnerHTML={{ __html: sanitizeTajweedHtml(verse.text_uthmani_tajweed) }} />
                                         ) : (
                                             renderWithLafzAlJalalah(plainVerseText)
                                         )}

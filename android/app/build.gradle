@@ -16,23 +16,45 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def releaseKeystorePath = project.findProperty('YAQEEN_KEYSTORE_FILE') ?: System.getenv('YAQEEN_KEYSTORE_FILE')
+    def releaseKeystorePassword = project.findProperty('YAQEEN_KEYSTORE_PASSWORD') ?: System.getenv('YAQEEN_KEYSTORE_PASSWORD')
+    def releaseKeyAlias = project.findProperty('YAQEEN_KEY_ALIAS') ?: System.getenv('YAQEEN_KEY_ALIAS')
+    def releaseKeyPassword = project.findProperty('YAQEEN_KEY_PASSWORD') ?: System.getenv('YAQEEN_KEY_PASSWORD')
+    def hasReleaseSigning = releaseKeystorePath && releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseKeystorePath).exists()
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else {
+                logger.warn("WARNING: YAQEEN_KEYSTORE_FILE / signing credentials not configured; falling back to debug signingConfig for release build.")
+                signingConfig signingConfigs.debug
+            }
         }
         debug {
             minifyEnabled false
             shrinkResources false
         }
     }
-    
+
     // Performance optimizations
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
     }
     
     buildFeatures {
@@ -84,8 +106,8 @@ dependencies {
 
     // Google Sign-In & Credentials (FIX for getCredentialAsync error)
     implementation "com.google.android.gms:play-services-auth:21.2.0"
-    implementation "androidx.credentials:credentials:1.3.0-rc01"
-    implementation "androidx.credentials:credentials-play-services-auth:1.3.0-rc01"
+    implementation "androidx.credentials:credentials:1.3.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.3.0"
 }
 
 apply from: 'capacitor.build.gradle'

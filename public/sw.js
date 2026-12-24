@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quran-pwa-v26';
+const CACHE_NAME = 'quran-pwa-v27';
 const STATIC_CACHE_NAME = 'quran-static-assets-v5';
 const AUDIO_CACHE_NAME = 'quran-audio-v2';
 const FONT_CACHE_NAME = 'quran-fonts-v2';
@@ -11,7 +11,6 @@ const ASSETS_TO_CACHE = [
   '/logo/icon-192.png',
   '/logo/icon-512.png',
   '/im/chat.png',
-  '/data/surahs.json',
   '/mushaf-bg.jpg.png'
 ];
 
@@ -50,41 +49,7 @@ self.addEventListener('fetch', (event) => {
   // Bypass service worker caching on localhost / development environment
   if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.port === '3000') return;
 
-  // Bypass external APIs and third-party services
-  if (
-    url.hostname.includes('aladhan.com') ||
-    url.hostname.includes('openstreetmap.org') ||
-    url.hostname.includes('ipwho.is') ||
-    url.hostname.includes('ip-api.com') ||
-    url.hostname.includes('ipapi.co') ||
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('firebaseio.com')
-  ) {
-    return;
-  }
-
-  // 1. Audio files (.mp3) - Cache on demand (Cache-First)
-  if (url.pathname.endsWith('.mp3') || request.destination === 'audio') {
-    event.respondWith(
-      caches.open(AUDIO_CACHE_NAME).then((cache) => {
-        return cache.match(request).then((cachedResponse) => {
-          if (cachedResponse) return cachedResponse;
-
-          return fetch(request).then((networkResponse) => {
-            if (networkResponse.status === 200) {
-              cache.put(request, networkResponse.clone());
-            }
-            return networkResponse;
-          }).catch(() => {
-            return new Response('Audio not available offline', { status: 503 });
-          });
-        });
-      })
-    );
-    return;
-  }
-
-  // 2. Google Fonts & Font files - Cache-First (highly static)
+  // 1. Google Fonts & Font files - Cache-First (handled BEFORE general googleapis.com bypass)
   if (
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com' ||
@@ -103,6 +68,40 @@ self.addEventListener('fetch', (event) => {
               cache.put(request, networkResponse.clone());
             }
             return networkResponse;
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // Bypass external APIs and third-party services
+  if (
+    url.hostname.includes('aladhan.com') ||
+    url.hostname.includes('openstreetmap.org') ||
+    url.hostname.includes('ipwho.is') ||
+    url.hostname.includes('ip-api.com') ||
+    url.hostname.includes('ipapi.co') ||
+    url.hostname.includes('googleapis.com') ||
+    url.hostname.includes('firebaseio.com')
+  ) {
+    return;
+  }
+
+  // 2. Audio files (.mp3) - Cache on demand (Cache-First)
+  if (url.pathname.endsWith('.mp3') || request.destination === 'audio') {
+    event.respondWith(
+      caches.open(AUDIO_CACHE_NAME).then((cache) => {
+        return cache.match(request).then((cachedResponse) => {
+          if (cachedResponse) return cachedResponse;
+
+          return fetch(request).then((networkResponse) => {
+            if (networkResponse.status === 200) {
+              cache.put(request, networkResponse.clone());
+            }
+            return networkResponse;
+          }).catch(() => {
+            return new Response('Audio not available offline', { status: 503 });
           });
         });
       })

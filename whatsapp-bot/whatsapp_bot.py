@@ -1,8 +1,11 @@
 import asyncio
 import random
 import os
+import re
 from datetime import datetime
 from playwright.async_api import async_playwright, TimeoutError as PwTimeout
+
+PHONE_RE = re.compile(r"^\d{7,15}$")
 
 # ── Extreme stealth script ──────────────────────────────────────────
 EXTREME_STEALTH = """
@@ -27,7 +30,7 @@ WebGLRenderingContext.prototype.getParameter = (function(orig) {
   return function(p) {
     if (p === 37445) return 'Intel Inc.';
     if (p === 37446) return 'Intel Iris OpenGL Engine';
-    return orig(p);
+    return orig.call(this, p);
   };
 })(WebGLRenderingContext.prototype.getParameter);
 
@@ -64,8 +67,27 @@ def generate_safe_message(otp_code: str, reason: str = "التحقق من الح
     return f"{g} {e1}\n\n{o}\n\n{c}\n⏱️ {now.strftime('%I:%M:%S %p')} {e2}"
 
 
-async def _try_capture_qr(browser_type: str, engine, phone_number: str, message: str) -> tuple[bool, str]:
-    """Try to capture QR using a specific browser engine."""
+async def _save_qr_screenshot(page, viewport: dict, qr_path: str) -> int:
+    w, h = viewport["width"], viewport["height"]
+    qr_s = min(w, h) // 3
+    tmp_path = f"{qr_path}.tmp.png"
+    await page.screenshot(path=tmp_path, clip={
+        "x": (w - qr_s) // 2, "y": (h - qr_s) // 2 - 20,
+        "width": qr_s, "height": qr_s + 40,
+    })
+    os.replace(tmp_path, qr_path)
+    return os.path.getsize(qr_path) if os.path.exists(qr_path) else 0
+
+
+async def _try_capture_qr(
+    browser_type: str,
+    engine,
+    phone_number: str,
+    message: str,
+    wait_for_scan: bool = False,
+    scan_timeout_sec: int = 120,
+) -> tuple[bool, str]:
+    """Try to send OTP or capture QR using a specific browser engine."""
     qr_path = "qr_code.png"
     if os.path.exists(qr_path):
         os.remove(qr_path)
@@ -79,9 +101,12 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
 
     try:
         if browser_type == "firefox":
-            browser = await engine.launch(headless=True)
-            context = await browser.new_context(
-                viewport=viewport, user_agent=ua, locale="ar-SA",
+            context = await engine.launch_persistent_context(
+                user_data_dir="./whatsapp_session_ff",
+                headless=True,
+                viewport=viewport,
+                user_agent=ua,
+                locale="ar-SA",
                 timezone_id="Asia/Riyadh",
             )
             page = await context.new_page()
@@ -99,10 +124,10 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
             if browser_type == "chromium":
                 await context.add_init_script(EXTREME_STEALTH)
 
-        # Check if we have a valid session
+        # Check if we have a valid session (skip sending if wait_for_scan / QR-only mode)
         has_session = False
         session_path = "./whatsapp_session"
-        if os.path.exists(session_path):
+        if not wait_for_scan and phone_number and os.path.exists(session_path):
             for root, dirs, files in os.walk(session_path):
                 for f in files:
                     fp = os.path.join(root, f)
@@ -111,6 +136,8 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
                         break
 
         if has_session:
+            if not PHONE_RE.fullmatch(phone_number):
+                return False, "invalid_phone_number"
             await page.goto(
                 f"https://web.whatsapp.com/send?phone={phone_number}",
                 wait_until="domcontentloaded", timeout=40000,
@@ -132,7 +159,10 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
         else:
             await page.goto("https://web.whatsapp.com", wait_until="domcontentloaded", timeout=40000)
             await asyncio.sleep(3)
-            await page.wait_for_load_state("networkidle")
+            try:
+                await page.wait_for_load_state("networkidle", timeout=15000)
+            except PwTimeout:
+                pass
             await asyncio.sleep(2)
 
             qr_found = False
@@ -145,14 +175,37 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
 
             if qr_found:
                 await asyncio.sleep(1)
-                w, h = viewport["width"], viewport["height"]
-                qr_s = min(w, h) // 3
-                await page.screenshot(path=qr_path, clip={
-                    "x": (w - qr_s) // 2, "y": (h - qr_s) // 2 - 20,
-                    "width": qr_s, "height": qr_s + 40,
-                })
-                size = os.path.getsize(qr_path) if os.path.exists(qr_path) else 0
+                size = await _save_qr_screenshot(page, viewport, qr_path)
                 print(f"[Bot] ✅ QR captured via {browser_type} ({size} bytes)")
+
+                if wait_for_scan:
+                    # Keep the browser context open while the user scans the QR so WhatsApp persists the session!
+                    print(f"[Bot] ⏳ Waiting up to {scan_timeout_sec}s for QR scan on {browser_type}...")
+                    elapsed = 0
+                    poll_interval = 3
+                    while elapsed < scan_timeout_sec:
+                        await asyncio.sleep(poll_interval)
+                        elapsed += poll_interval
+                        logged_in = await page.query_selector(
+                            "#pane-side, div[data-testid='chat-list'], div[contenteditable='true']"
+                        )
+                        if logged_in:
+                            print(f"[Bot] ✅ QR scanned & WhatsApp logged in on {browser_type}! Saving session...")
+                            await asyncio.sleep(3)
+                            if os.path.exists(qr_path):
+                                try:
+                                    os.remove(qr_path)
+                                except OSError:
+                                    pass
+                            return True, "logged_in"
+                        # Periodically refresh QR screenshot in case WhatsApp rotated the QR code
+                        if elapsed % 15 == 0:
+                            try:
+                                if await page.query_selector("canvas"):
+                                    await _save_qr_screenshot(page, viewport, qr_path)
+                            except Exception:
+                                pass
+                    print(f"[Bot] ⌛ QR scan wait timed out after {scan_timeout_sec}s")
                 return True, "qr_ready"
             else:
                 await page.screenshot(path="debug.png")
@@ -167,54 +220,66 @@ async def _try_capture_qr(browser_type: str, engine, phone_number: str, message:
         print(f"[Bot] ❌ {browser_type} failed: {e}")
         return False, str(e)
     finally:
-        try:
-            await context.close()
-        except:
-            pass
-        try:
-            await browser.close()
-        except:
-            pass
+        if context:
+            try:
+                await context.close()
+            except Exception:
+                pass
+        if browser:
+            try:
+                await browser.close()
+            except Exception:
+                pass
 
 
 async def send_whatsapp_otp(phone_number: str, otp_code: str, reason: str = "التحقق من الحساب") -> tuple[bool, str]:
+    clean_phone = str(phone_number or "").strip()
+    if not PHONE_RE.fullmatch(clean_phone):
+        return False, "invalid_phone_number"
     message = generate_safe_message(otp_code, reason)
 
     async with async_playwright() as p:
         # 1. Try Chromium first (most compatible)
         if p.chromium:
-            ok, err = await _try_capture_qr("chromium", p.chromium, phone_number, message)
+            ok, err = await _try_capture_qr("chromium", p.chromium, clean_phone, message)
             if ok:
                 return ok, err
 
         # 2. Try Firefox (less detected)
         if p.firefox:
-            ok, err = await _try_capture_qr("firefox", p.firefox, phone_number, message)
+            ok, err = await _try_capture_qr("firefox", p.firefox, clean_phone, message)
             if ok:
                 return ok, err
 
         # 3. Try WebKit (least detected)
         if p.webkit:
-            ok, err = await _try_capture_qr("webkit", p.webkit, phone_number, message)
+            ok, err = await _try_capture_qr("webkit", p.webkit, clean_phone, message)
             if ok:
                 return ok, err
 
     return False, "all_browsers_failed"
 
 
-async def generate_qr_only() -> bool:
-    """Just open WhatsApp Web and capture QR — no message sending."""
+async def generate_qr_only(scan_timeout_sec: int = 120) -> bool:
+    """Open WhatsApp Web, capture QR, and keep the browser open until scanned or timed out."""
     async with async_playwright() as p:
         for browser_type in ["chromium", "firefox", "webkit"]:
             engine = getattr(p, browser_type, None)
             if not engine:
                 continue
             try:
-                ok, err = await _try_capture_qr(browser_type, engine, "", "")
+                ok, status = await _try_capture_qr(
+                    browser_type, engine, "", "",
+                    wait_for_scan=True,
+                    scan_timeout_sec=scan_timeout_sec,
+                )
                 if ok:
-                    print(f"[QR] ✅ QR captured with {browser_type}")
+                    print(f"[QR] ✅ QR flow completed with {browser_type} ({status})")
                     return True
-                print(f"[QR] ❌ {browser_type} failed: {err}")
+                print(f"[QR] ❌ {browser_type} failed: {status}")
+            except asyncio.CancelledError:
+                print(f"[QR] 🛑 QR session cancelled on {browser_type}")
+                raise
             except Exception as e:
                 print(f"[QR] 💥 {browser_type} exception: {e}")
     return False

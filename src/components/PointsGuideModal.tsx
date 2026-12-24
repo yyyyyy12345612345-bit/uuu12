@@ -21,8 +21,10 @@ export function PointsGuideModal({ isOpen, onClose }: PointsGuideModalProps) {
       color: "text-accent",
       bg: "bg-accent/15 border border-accent/30",
       items: [
-        { label: "قراءة صفحة كاملة", points: "+5 نقاط", detail: "بشرط القراءة لمدة 10 ثوانٍ" },
-        { label: "قراءة آية واحدة", points: "+0.2 نقطة", detail: "بشرط القراءة لمدة ثانيتين" }
+        { label: "قراءة صفحة (المصحف الرقمي)", points: "+3 إلى +6 نقاط", detail: "3 نقاط للقراءة لمدة 10 ثوانٍ، و6 نقاط مع الاستماع (بحد يومي 100 نقطة)" },
+        { label: "قراءة آية واحدة", points: "+0.1 إلى +0.2 نقطة", detail: "بشرط التوقف لمدة ثانيتين (0.2 مع الاستماع)" },
+        { label: "تسجيل صفحة بالورد اليومي", points: "+2 نقطة", detail: "من لوحة يومياتي (بحد 20 صفحة للمكافأة يومياً)" },
+        { label: "إتمام يوم في خطة الورد المخصصة", points: "+15 نقطة", detail: "مكافأة إنجاز الورد اليومي المخطط" }
       ]
     },
     {
@@ -31,8 +33,8 @@ export function PointsGuideModal({ isOpen, onClose }: PointsGuideModalProps) {
       color: "text-primary",
       bg: "bg-primary/12 border border-primary/25",
       items: [
-        { label: "الاستماع (كل 30 ثانية)", points: "+1 نقطة", detail: "مكافأة دورية مستمرة" },
-        { label: "إكمال سورة كاملة", points: "+10 نقاط", detail: "مكافأة ختم السورة" }
+        { label: "الاستماع (كل 30 ثانية)", points: "+1 نقطة", detail: "مكافأة دورية مستمرة (بحد يومي 200 نقطة)" },
+        { label: "إكمال سورة كاملة", points: "+10 نقاط", detail: "مكافأة ختم السورة (مرة واحدة لكل سورة)" }
       ]
     },
     {
@@ -41,26 +43,28 @@ export function PointsGuideModal({ isOpen, onClose }: PointsGuideModalProps) {
       color: "text-emerald-600 dark:text-emerald-400",
       bg: "bg-emerald-500/12 border border-emerald-500/25",
       items: [
-        { label: "قراءة ذكر (يومياتي)", points: "+1 نقطة", detail: "أذكار الصباح، المساء، والنوم" },
+        { label: "قراءة ذكر (يومياتي)", points: "+1 نقطة", detail: "أذكار الصباح، المساء، والنوم (بحد يومي 200 نقطة للأذكار)" },
         { label: "قراءة ذكر (المكتبة)", points: "+0.5 نقطة", detail: "كنوز الأذكار النبوية" }
       ]
     },
     {
-      category: "السبحة الإلكترونية",
+      category: "السبحة والذكر اليومي",
       icon: Fingerprint,
       color: "text-accent",
       bg: "bg-accent/15 border border-accent/30",
       items: [
-        { label: "كل 99 تسبيحة", points: "+3 نقاط", detail: "تشجيعاً على كثرة الذكر" }
+        { label: "السبحة الإلكترونية (كل 99 تسبيحة)", points: "+3 نقاط", detail: "دورة كاملة من التسبيح والتحميد والتكبير" },
+        { label: "الاستغفار والصلاة على النبي ﷺ", points: "+1 نقطة", detail: "لكل ذكر في عداد الاستغفار أو الصلاة على النبي (بحد 1,000 يومياً لكل منهما)" }
       ]
     },
     {
-      category: "التحديات (Quests)",
+      category: "التحديات والمسابقات (Quests)",
       icon: Target,
       color: "text-rose-600 dark:text-rose-400",
       bg: "bg-rose-500/12 border border-rose-500/25",
       items: [
-        { label: "المهام اليومية", points: "نقاط متغيرة", detail: "تظهر في لوحة المتصدرين" }
+        { label: "التحدي المعرفي اليومي", points: "حتى +100 نقطة", detail: "20 سؤالاً يومياً (+5 نقاط لكل إجابة صحيحة)" },
+        { label: "المهام اليومية وتحدي المجلس", points: "نقاط متغيرة", detail: "تظهر في يومياتي ولوحة الشرف (+50 نقطة لمشاركة المجلس اليومية)" }
       ]
     }
   ];
@@ -258,7 +262,7 @@ export function PointsGuideModal({ isOpen, onClose }: PointsGuideModalProps) {
             {/* Footer */}
             <div className="relative z-10 px-6 py-4 border-t border-border bg-secondary/40 text-center">
               <p className="text-[10px] font-black text-muted-foreground uppercase tracking-[0.3em]">
-                نظام النقاط العالمي V 21 - يقين القرآن
+                نظام النقاط العالمي V 22 - يقين القرآن
               </p>
             </div>
           </motion.div>

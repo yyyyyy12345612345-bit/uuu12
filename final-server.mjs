@@ -16,18 +16,31 @@ import fs from "fs";
 import os from "os";
 import { Readable } from "stream";
 import { finished } from "stream/promises";
-import { exec, spawn } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "50mb" }));
 
 const RENDERS_DIR = path.resolve(os.tmpdir(), "renders_output");
+const WORK_ROOT = path.resolve(os.tmpdir(), "yaqeen_remotion_work");
 if (!fs.existsSync(RENDERS_DIR)) fs.mkdirSync(RENDERS_DIR, { recursive: true });
+if (!fs.existsSync(WORK_ROOT)) fs.mkdirSync(WORK_ROOT, { recursive: true });
 
-app.use("/assets", express.static(os.tmpdir()));
+// Strictly scoped audio asset route (never expose os.tmpdir()!)
+app.get("/assets/:workId/:filename", (req, res) => {
+  const { workId, filename } = req.params;
+  if (!/^work-\d{10,16}$/.test(workId) || !/^audio-\d+\.mp3$/.test(filename)) {
+    return res.status(400).json({ error: "Invalid asset path" });
+  }
+  const resolved = path.resolve(WORK_ROOT, workId, filename);
+  if (!resolved.startsWith(WORK_ROOT + path.sep) || !fs.existsSync(resolved)) {
+    return res.status(404).json({ error: "Asset not found" });
+  }
+  res.sendFile(resolved, { dotfiles: "deny" });
+});
 app.use("/download", express.static(RENDERS_DIR));
 
 let cachedBundleLocation = null;
@@ -61,7 +74,9 @@ async function downloadFile(url, dest) {
 // ═══════════════════════════════════════
 async function getAudioDuration(filePath) {
   try {
-    const { stdout } = await execAsync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${filePath}"`);
+    const { stdout } = await execFileAsync("ffprobe", [
+      "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", filePath,
+    ]);
     return parseFloat(stdout.trim()) || 5;
   } catch { return 5; }
 }
@@ -98,7 +113,7 @@ app.get("/status/:jobId", (req, res) => {
 async function renderFinalStable(jobId, data) {
   const { verses, backgroundUrl } = data;
   const requestId = jobId.split("-")[1];
-  const tempDir = path.resolve(os.tmpdir(), `work-${requestId}`);
+  const tempDir = path.resolve(WORK_ROOT, `work-${requestId}`);
   if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true });
 
   const finalOutputName = `${jobId}.mp4`;
@@ -131,22 +146,22 @@ async function renderFinalStable(jobId, data) {
     // 3. 🔊 دمج الصوت بـ filter_complex — بدون أي فجوات
     // ═══════════════════════════════════════
     const mergedAudioPath = path.resolve(tempDir, "merged-gapless.aac");
-    
-    const audioInputs = audioPaths.map((p, i) => `-i "${p.replace(/\\/g, "/")}"`).join(" ");
-    const filterParts = audioPaths.map((_, i) => 
+    const audioInputArgs = audioPaths.flatMap((p) => ["-i", p.replace(/\\/g, "/")]);
+    const audioFilterParts = audioPaths.map((_, i) =>
       `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`
     ).join(";");
     const concatInputs = audioPaths.map((_, i) => `[a${i}]`).join("");
     // 🛡️ درع كسر البصمة الرقمية لحقوق النشر (Anti-Copyright Stealth Filter)
-    const isAntiCopyright = req.body?.antiCopyright !== false;
+    const isAntiCopyright = data?.antiCopyright !== false;
     const stealthChain = isAntiCopyright
       ? `;[raw_aout]asetrate=44629,atempo=0.988142,aresample=44100,equalizer=f=120:t=q:w=1.5:g=1.4,equalizer=f=3200:t=q:w=1.2:g=1.2,aecho=0.88:0.88:32|48:0.14|0.08,alimiter=limit=0.96[aout]`
       : ``;
     const outTag = isAntiCopyright ? `[raw_aout]` : `[aout]`;
-    const concatFilter = `${filterParts};${concatInputs}concat=n=${audioPaths.length}:v=0:a=1${outTag}${stealthChain}`;
-    
-    await execAsync(
-      `ffmpeg ${audioInputs} -filter_complex "${concatFilter}" -map "[aout]" -c:a aac -b:a 192k -ar 44100 "${mergedAudioPath}" -y`,
+    const concatFilter = `${audioFilterParts};${concatInputs}concat=n=${audioPaths.length}:v=0:a=1${outTag}${stealthChain}`;
+
+    await execFileAsync(
+      "ffmpeg",
+      [...audioInputArgs, "-filter_complex", concatFilter, "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-y", mergedAudioPath],
       { maxBuffer: 50 * 1024 * 1024 }
     );
 
@@ -232,15 +247,17 @@ async function renderFinalStable(jobId, data) {
     // 6. 🛠️ الدمج النهائي — الخلفية + الفيديو + الصوت المدمج
     // ═══════════════════════════════════════
     // استخدام الصوت المدمج (gapless) بدلاً من صوت Remotion
-    const bgInputArg = isVideoBg
-      ? `-stream_loop -1 -i "${bgPath}"`
-      : `-loop 1 -i "${bgPath}"`;
+    const bgInputArgs = isVideoBg
+      ? ["-stream_loop", "-1", "-i", bgPath]
+      : ["-loop", "1", "-i", bgPath];
 
     // التحقق من وجود صوت في الفيديو
     let hasAudio = false;
     if (isVideoBg) {
       try {
-        const { stdout } = await execAsync(`ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 "${bgPath}"`);
+        const { stdout } = await execFileAsync("ffprobe", [
+          "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", bgPath,
+        ]);
         if (stdout.trim().includes("audio")) {
           hasAudio = true;
         }
@@ -250,21 +267,35 @@ async function renderFinalStable(jobId, data) {
     }
 
     // blend + overlay لدمج النص فوق الخلفية مع الحفاظ على الشفافية
-    const filterParts = [
+    const videoFilterParts = [
       `[0:v]scale=720:1280:force_original_aspect_ratio=increase:force_divisible_by=2,crop=720:1280,setsar=1[bg]`,
       `[1:v]scale=720:1280[txt]`,
       `[bg][txt]blend=all_mode=screen:all_opacity=1,format=yuv420p[out]`
     ];
     if (hasAudio) {
-      filterParts.push(`[0:a]volume=0.25[bga];[2:a][bga]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
+      videoFilterParts.push(`[0:a]volume=0.25[bga];[2:a][bga]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
     }
-    const filterComplex = filterParts.join(";");
+    const filterComplex = videoFilterParts.join(";");
 
-    const audioMapping = hasAudio ? `-map "[aout]" -c:a aac -b:a 192k -ar 44100` : `-map 2:a -c:a copy`;
+    const audioMapArgs = hasAudio
+      ? ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "44100"]
+      : ["-map", "2:a", "-c:a", "copy"];
 
-    const ffmpegMergeCmd = `ffmpeg ${bgInputArg} -i "${overlayVideoPath}" -i "${mergedAudioPath}" -filter_complex "${filterComplex}" -map "[out]" ${audioMapping} -c:v libx264 -preset medium -crf 20 -shortest -movflags +faststart "${finalOutputPath}" -y`;
-
-    await execAsync(ffmpegMergeCmd, { maxBuffer: 100 * 1024 * 1024 });
+    await execFileAsync(
+      "ffmpeg",
+      [
+        ...bgInputArgs,
+        "-i", overlayVideoPath,
+        "-i", mergedAudioPath,
+        "-filter_complex", filterComplex,
+        "-map", "[out]",
+        ...audioMapArgs,
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+        "-shortest", "-movflags", "+faststart",
+        "-y", finalOutputPath,
+      ],
+      { maxBuffer: 100 * 1024 * 1024 }
+    );
 
     // ✅ نجاح
     const host = "yousef891238-render-server.hf.space";

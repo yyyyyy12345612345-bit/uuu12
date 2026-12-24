@@ -26,7 +26,7 @@ export const VARIED_CATEGORIES_BACKGROUNDS = [
   { type: "image" as const, src: "https://images.pexels.com/photos/2049422/pexels-photo-2049422.jpeg", poster: "", tags: ["سماء", "sky", "sunset", "طولي"] },
   
   // ==========================================
-  // SNOW / ثلج / تلج (200 items approx)
+  // SNOW / ثلج / تلج
   // ==========================================
   { type: "image" as const, src: "https://images.pexels.com/photos/624015/pexels-photo-624015.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "شتاء", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/547115/pexels-photo-547115.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "شتاء", "طولي"] },
@@ -37,34 +37,23 @@ export const VARIED_CATEGORIES_BACKGROUNDS = [
   { type: "image" as const, src: "https://images.pexels.com/photos/6646922/pexels-photo-6646922.jpeg", poster: "", tags: ["ثلج", "snow", "mountains", "جبال", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/1670187/pexels-photo-1670187.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "شتاء", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/1102912/pexels-photo-1102912.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
-  // ... adding more snow IDs
-  { type: "image" as const, src: "https://images.pexels.com/photos/414612/pexels-photo-414612.jpeg", poster: "", tags: ["ثلج", "snow", "mountains", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/325185/pexels-photo-325185.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/259659/pexels-photo-259659.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/355241/pexels-photo-355241.jpeg", poster: "", tags: ["ثلج", "snow", "ski", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/2088170/pexels-photo-2088170.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/1533720/pexels-photo-1533720.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/1366919/pexels-photo-1366919.jpeg", poster: "", tags: ["ثلج", "snow", "peak", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/325185/pexels-photo-325185.jpeg", poster: "", tags: ["ثلج", "snow", "winter", "طولي"] },
 
   // ==========================================
-  // MOSQUES / ISLAMIC / مساجد (200 items approx)
+  // MOSQUES / ISLAMIC / مساجد
   // ==========================================
   { type: "image" as const, src: "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "مكة", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/2826415/pexels-photo-2826415.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "مسجد", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/1252869/pexels-photo-1252869.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "صلاة", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/3214995/pexels-photo-3214995.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "فن", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/2233416/pexels-photo-2233416.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "قبة", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/3639540/pexels-photo-3639540.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/6633920/pexels-photo-6633920.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "صحراء", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/13444002/pexels-photo-13444002.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/13444004/pexels-photo-13444004.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/13444001/pexels-photo-13444001.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "إسلامي", "طولي"] },
-  // ... adding more mosque IDs
-  { type: "image" as const, src: "https://images.pexels.com/photos/1252869/pexels-photo-1252869.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/2826415/pexels-photo-2826415.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },
-  { type: "image" as const, src: "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/4346403/pexels-photo-4346403.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/4346401/pexels-photo-4346401.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },
   { type: "image" as const, src: "https://images.pexels.com/photos/4346399/pexels-photo-4346399.jpeg", poster: "", tags: ["مساجد", "mosque", "islamic", "طولي"] },

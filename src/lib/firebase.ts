@@ -16,17 +16,20 @@ let analytics: any = null;
 let initPromise: Promise<void> | null = null;
 
 export async function initFirebase(): Promise<void> {
+  if (app && auth && db) return;
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    const { initializeApp, getApps, getApp } = await import("firebase/app");
-    const { getAuth } = await import("firebase/auth");
-    const { initializeFirestore } = await import("firebase/firestore");
-    const { getStorage } = await import("firebase/storage");
     try {
+      const { initializeApp, getApps, getApp } = await import("firebase/app");
+      const { getAuth } = await import("firebase/auth");
+      const { initializeFirestore, getFirestore } = await import("firebase/firestore");
       app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
       auth = getAuth(app);
-      db = initializeFirestore(app, { experimentalForceLongPolling: true });
-      storage = getStorage(app);
+      try {
+        db = initializeFirestore(app, { experimentalForceLongPolling: true });
+      } catch {
+        db = getFirestore(app);
+      }
       if (typeof window !== "undefined") {
         try {
           const { getAnalytics } = await import("firebase/analytics");
@@ -36,6 +39,7 @@ export async function initFirebase(): Promise<void> {
         }
       }
     } catch (error) {
+      initPromise = null;
       console.error("[Firebase] Initialization error:", error);
     }
   })();

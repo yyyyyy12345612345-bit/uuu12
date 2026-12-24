@@ -3,134 +3,145 @@ import * as fs from "fs";
 import * as path from "path";
 import { verifyAdminRequest } from "@/lib/adminAuth";
 
-export async function GET(req: Request) {
+function parseRecitersArray(arrayStr: string): any[] {
   try {
-    // 🔒 Require verified Admin Firebase ID Token
+    return JSON.parse(arrayStr);
+  } catch {
+    const withoutComments = arrayStr.replace(
+      /"(?:\\.|[^"\\])*"|\/\/[^\r\n]*|\/\*[\s\S]*?\*\//g,
+      (match) => (match.startsWith('"') ? match : "")
+    );
+    const cleaned = withoutComments.replace(/,(\s*[\]}])/g, "$1");
+    return JSON.parse(cleaned);
+  }
+}
+
+export async function GET() {
+  return NextResponse.json(
+    { error: "Method Not Allowed. Use POST." },
+    { status: 405, headers: { Allow: "POST" } }
+  );
+}
+
+export async function POST(req: Request) {
+  try {
+    // Require verified Admin Firebase ID Token
     const authCheck = await verifyAdminRequest(req);
     if (!authCheck.ok) {
       return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
     }
+
     const filePath = path.join(process.cwd(), "src", "data", "reciters.ts");
     if (!fs.existsSync(filePath)) {
       return NextResponse.json({ error: `File not found at ${filePath}` }, { status: 404 });
     }
 
     const content = fs.readFileSync(filePath, "utf8");
-
-    // Extract the array using match
-    const arrayMatch = content.match(/export const RECITERS: Reciter\[\] = (\[[\s\S]*?\]);/);
-    if (!arrayMatch) {
+    const markerRegex = /export const RECITERS: Reciter\[\] = (\[[\s\S]*?\]);/;
+    const arrayMatch = content.match(markerRegex);
+    if (!arrayMatch || arrayMatch.index === undefined) {
       return NextResponse.json({ error: "Could not find RECITERS array in file" }, { status: 400 });
     }
 
-    const arrayStr = arrayMatch[1];
-    // Safely evaluate or parse the array using JSON.parse instead of unsafe-eval/new Function
     let reciters: any[];
     try {
-      reciters = JSON.parse(arrayStr);
-    } catch (e) {
-      try {
-        const cleanedStr = arrayStr
-          .replace(/\/\/.*$/gm, "") // remove comments
-          .replace(/,(\s*[\]}])/g, "$1"); // remove trailing commas
-        reciters = JSON.parse(cleanedStr);
-      } catch (err: any) {
-        return NextResponse.json({ error: `Failed to parse array: ${err.message}` }, { status: 400 });
+      reciters = parseRecitersArray(arrayMatch[1]);
+      if (!Array.isArray(reciters)) {
+        throw new Error("RECITERS is not an array");
       }
+    } catch (err: any) {
+      return NextResponse.json({ error: `Failed to parse array: ${err.message}` }, { status: 400 });
     }
 
     console.log(`[FIX RECITERS] Loaded ${reciters.length} reciters.`);
 
-    // 1. We will rebuild the list of reciters, fixing mismatches and adding Murattal/Mujawwad versions
     const updatedReciters: any[] = [];
     const seenIds = new Set<string>();
 
-    // We will define standard templates for the main reciters to ensure they are 100% correct
     const mainReciters = [
       {
         id: "basit_murattal",
         name: "عبدالباسط عبدالصمد (مرتل)",
         folder: "basit",
         mp3quranServer: "server7.mp3quran.net/basit",
-        everyAyahFolder: "Abdul_Basit_Murattal_192kbps"
+        everyAyahFolder: "Abdul_Basit_Murattal_192kbps",
       },
       {
         id: "basit_mujawwad",
         name: "عبدالباسط عبدالصمد (مجود)",
         folder: "basit_mjwd",
         mp3quranServer: "server7.mp3quran.net/basit/Almusshaf-Al-Mojawwad",
-        everyAyahFolder: "Abdul_Basit_Mujawwad_128kbps"
+        everyAyahFolder: "Abdul_Basit_Mujawwad_128kbps",
       },
       {
         id: "minsh_murattal",
         name: "محمد صديق المنشاوي (مرتل)",
         folder: "minsh",
         mp3quranServer: "server10.mp3quran.net/minsh",
-        everyAyahFolder: "Minshawy_Murattal_128kbps"
+        everyAyahFolder: "Minshawy_Murattal_128kbps",
       },
       {
         id: "minsh_mujawwad",
         name: "محمد صديق المنشاوي (مجود)",
         folder: "minsh_mjwd",
         mp3quranServer: "server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad",
-        everyAyahFolder: "Minshawy_Mujawwad_192kbps"
+        everyAyahFolder: "Minshawy_Mujawwad_192kbps",
       },
       {
         id: "husr_murattal",
         name: "محمود خليل الحصري (مرتل)",
         folder: "husr",
         mp3quranServer: "server13.mp3quran.net/husr",
-        everyAyahFolder: "Husary_128kbps"
+        everyAyahFolder: "Husary_128kbps",
       },
       {
         id: "husr_mujawwad",
         name: "محمود خليل الحصري (مجود)",
         folder: "husr_mjwd",
         mp3quranServer: "server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad",
-        everyAyahFolder: "Husary_Mujawwad_64kbps"
+        everyAyahFolder: "Husary_Mujawwad_64kbps",
       },
       {
         id: "hani_rifai",
         name: "هاني الرفاعي",
         folder: "hani",
         mp3quranServer: "server8.mp3quran.net/hani",
-        everyAyahFolder: "Hani_Rifai_192kbps"
+        everyAyahFolder: "Hani_Rifai_192kbps",
       },
       {
         id: "juhani",
         name: "عبدالله عواد الجهني",
         folder: "jhn",
         mp3quranServer: "server13.mp3quran.net/jhn",
-        everyAyahFolder: "Abdullaah_3awwaad_Al-Juhaynee_128kbps"
-      }
+        everyAyahFolder: "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+      },
     ];
 
-    // Add main reciters first so they have priority and clean IDs
     for (const r of mainReciters) {
       updatedReciters.push(r);
       seenIds.add(r.id);
     }
 
-    // Now process all other reciters in the list
-    for (let r of reciters) {
-      // Skip the old basit, minsh, husr, juhani, hani entries to avoid duplicates of the main ones we just added
-      const oldSkipIds = ["basit", "minsh", "husr", "juhani", "hani_rifai", "basit_murattal", "basit_mujawwad", "minsh_murattal", "minsh_mujawwad", "husr_murattal", "husr_mujawwad"];
-      if (oldSkipIds.includes(r.id)) continue;
-      
-      // Skip if the name matches the main ones we manually added
-      const mainNames = [
-        "عبدالباسط عبدالصمد", "محمد صديق المنشاوي", "محمود خليل الحصري", 
-        "هاني الرفاعي", "عبدالله عواد الجهني"
+    for (const r of reciters) {
+      const oldSkipIds = [
+        "basit", "minsh", "husr", "juhani", "hani_rifai",
+        "basit_murattal", "basit_mujawwad", "minsh_murattal",
+        "minsh_mujawwad", "husr_murattal", "husr_mujawwad",
       ];
-      if (mainNames.some(name => r.name.includes(name))) continue;
+      if (oldSkipIds.includes(r.id)) continue;
+
+      const mainNames = [
+        "عبدالباسط عبدالصمد", "محمد صديق المنشاوي", "محمود خليل الحصري",
+        "هاني الرفاعي", "عبدالله عواد الجهني",
+      ];
+      if (mainNames.some((name) => r.name.includes(name))) continue;
 
       let id = r.id;
-      let name = r.name;
-      let folder = r.folder;
-      let mp3quranServer = r.mp3quranServer;
+      const name = r.name;
+      const folder = r.folder;
+      const mp3quranServer = r.mp3quranServer;
       let everyAyahFolder = r.everyAyahFolder;
 
-      // Fix known ID-Name mismatches from original list
       if (id === "mohammad_rifaat" && name === "حمد الدغريري") {
         id = "hamad_daghriri";
       } else if (id === "sayed_nakashibandi" && name === "صلاح الهاشم") {
@@ -179,13 +190,9 @@ export async function GET(req: Request) {
         id = "mohammed_alsaeed";
       }
 
-      // If ID is a duplicate, rename it based on folder name to ensure uniqueness
       if (seenIds.has(id) || id === "Rewayat-Hafs-A-n-Assem" || !id) {
-        // Clean folder name to make a nice ID
-        const cleanFolder = folder.replace(/[^a-zA-Z0-9_]/g, "");
-        let newId = cleanFolder || "reciter";
-        
-        // Resolve collissions
+        const cleanFolder = String(folder || "").replace(/[^a-zA-Z0-9_]/g, "");
+        const newId = cleanFolder || "reciter";
         let counter = 1;
         let finalId = newId;
         while (seenIds.has(finalId)) {
@@ -195,11 +202,10 @@ export async function GET(req: Request) {
         id = finalId;
       }
 
-      // Auto-populate everyAyahFolder for supported sheikhs on everyayah.com if not already set
       if (!everyAyahFolder) {
-        const lowerName = name.toLowerCase();
-        const lowerId = id.toLowerCase();
-        
+        const lowerName = String(name).toLowerCase();
+        const lowerId = String(id).toLowerCase();
+
         if (lowerId === "maher" || lowerName.includes("المعيقلي")) {
           everyAyahFolder = "Maher_AlMuaiqly_64kbps";
         } else if (lowerId === "sds" || lowerName.includes("السديس")) {
@@ -275,228 +281,226 @@ export async function GET(req: Request) {
 
       seenIds.add(id);
       updatedReciters.push({
+        ...r,
         id,
         name,
         folder,
         mp3quranServer,
-        ...(everyAyahFolder ? { everyAyahFolder } : {})
+        ...(everyAyahFolder ? { everyAyahFolder } : {}),
       });
     }
 
-    // Add new reciters if they don't already exist in the list
     const extraReciters = [
       {
         id: "minsh_teacher",
         name: "محمد صديق المنشاوي (المعلم)",
         folder: "minsh_teacher",
         mp3quranServer: "server10.mp3quran.net/minsh/Almusshaf-Al-Mo-lim",
-        everyAyahFolder: "Minshawy_Teacher_128kbps"
+        everyAyahFolder: "Minshawy_Teacher_128kbps",
       },
       {
         id: "husr_teacher",
         name: "محمود خليل الحصري (المعلم)",
         folder: "husr_teacher",
         mp3quranServer: "server13.mp3quran.net/husr",
-        everyAyahFolder: "Husary_Muallim_128kbps"
+        everyAyahFolder: "Husary_Muallim_128kbps",
       },
-      // --- Extra Bitrates & Versions ---
       {
         id: "basit_murattal_64kbps",
         name: "عبدالباسط عبدالصمد (مرتل - 64kbps)",
         folder: "basit",
         mp3quranServer: "server7.mp3quran.net/basit",
-        everyAyahFolder: "Abdul_Basit_Murattal_64kbps"
+        everyAyahFolder: "Abdul_Basit_Murattal_64kbps",
       },
       {
         id: "basit_64kbps_explorer",
         name: "عبدالباسط عبدالصمد (مرتل - 64kbps - QuranExplorer)",
         folder: "basit",
         mp3quranServer: "server7.mp3quran.net/basit",
-        everyAyahFolder: "AbdulSamad_64kbps_QuranExplorer.Com"
+        everyAyahFolder: "AbdulSamad_64kbps_QuranExplorer.Com",
       },
       {
         id: "basfar_32kbps",
         name: "عبدالله بصفر (مرتل - 32kbps)",
         folder: "bsfr",
         mp3quranServer: "server6.mp3quran.net/bsfr",
-        everyAyahFolder: "Abdullah_Basfar_32kbps"
+        everyAyahFolder: "Abdullah_Basfar_32kbps",
       },
       {
         id: "basfar_192kbps",
         name: "عبدالله بصفر (مرتل - 192kbps)",
         folder: "bsfr",
         mp3quranServer: "server6.mp3quran.net/bsfr",
-        everyAyahFolder: "Abdullah_Basfar_192kbps"
+        everyAyahFolder: "Abdullah_Basfar_192kbps",
       },
       {
         id: "sds_64kbps",
         name: "عبدالرحمن السديس (مرتل - 64kbps)",
         folder: "sds",
         mp3quranServer: "server11.mp3quran.net/sds",
-        everyAyahFolder: "Abdurrahmaan_As-Sudais_64kbps"
+        everyAyahFolder: "Abdurrahmaan_As-Sudais_64kbps",
       },
       {
         id: "shatri_64kbps",
         name: "أبو بكر الشاطري (مرتل - 64kbps)",
         folder: "shatri",
         mp3quranServer: "server11.mp3quran.net/shatri",
-        everyAyahFolder: "Abu_Bakr_Ash-Shaatree_64kbps"
+        everyAyahFolder: "Abu_Bakr_Ash-Shaatree_64kbps",
       },
       {
         id: "shatri_128kbps_space",
         name: "أبو بكر الشاطري (مرتل - 128kbps - مسافات)",
         folder: "shatri",
         mp3quranServer: "server11.mp3quran.net/shatri",
-        everyAyahFolder: "Abu Bakr Ash-Shaatree_128kbps"
+        everyAyahFolder: "Abu Bakr Ash-Shaatree_128kbps",
       },
       {
         id: "ajm_64kbps_explorer",
         name: "أحمد بن علي العجمي (مرتل - 64kbps - QuranExplorer)",
         folder: "ajm",
         mp3quranServer: "server10.mp3quran.net/ajm",
-        everyAyahFolder: "Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com"
+        everyAyahFolder: "Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com",
       },
       {
         id: "afasy_64kbps",
         name: "مشاري العفاسي (مرتل - 64kbps)",
         folder: "afs",
         mp3quranServer: "server8.mp3quran.net/afs",
-        everyAyahFolder: "Alafasy_64kbps"
+        everyAyahFolder: "Alafasy_64kbps",
       },
       {
         id: "hani_rifai_64kbps",
         name: "هاني الرفاعي (مرتل - 64kbps)",
         folder: "hani",
         mp3quranServer: "server8.mp3quran.net/hani",
-        everyAyahFolder: "Hani_Rifai_64kbps"
+        everyAyahFolder: "Hani_Rifai_64kbps",
       },
       {
         id: "husr_murattal_64kbps",
         name: "محمود خليل الحصري (مرتل - 64kbps)",
         folder: "husr",
         mp3quranServer: "server13.mp3quran.net/husr",
-        everyAyahFolder: "Husary_64kbps"
+        everyAyahFolder: "Husary_64kbps",
       },
       {
         id: "husr_mujawwad_128kbps",
         name: "محمود خليل الحصري (مجود - 128kbps)",
         folder: "husr_mjwd",
         mp3quranServer: "server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad",
-        everyAyahFolder: "Husary_128kbps_Mujawwad"
+        everyAyahFolder: "Husary_128kbps_Mujawwad",
       },
       {
         id: "hudhaify_32kbps",
         name: "علي بن عبدالرحمن الحذيفي (مرتل - 32kbps)",
         folder: "hthfi",
         mp3quranServer: "server9.mp3quran.net/hthfi",
-        everyAyahFolder: "Hudhaify_32kbps"
+        everyAyahFolder: "Hudhaify_32kbps",
       },
       {
         id: "hudhaify_64kbps",
         name: "علي بن عبدالرحمن الحذيفي (مرتل - 64kbps)",
         folder: "hthfi",
         mp3quranServer: "server9.mp3quran.net/hthfi",
-        everyAyahFolder: "Hudhaify_64kbps"
+        everyAyahFolder: "Hudhaify_64kbps",
       },
       {
         id: "akdr_32kbps",
         name: "إبراهيم الأخضر (مرتل - 32kbps)",
         folder: "akdr",
         mp3quranServer: "server6.mp3quran.net/akdr",
-        everyAyahFolder: "Ibrahim_Akhdar_32kbps"
+        everyAyahFolder: "Ibrahim_Akhdar_32kbps",
       },
       {
         id: "maher_128kbps",
         name: "ماهر المعيقلي (مرتل - 128kbps)",
         folder: "maher",
         mp3quranServer: "server12.mp3quran.net/maher",
-        everyAyahFolder: "MaherAlMuaiqly128kbps"
+        everyAyahFolder: "MaherAlMuaiqly128kbps",
       },
       {
         id: "minsh_murattal_16kbps",
         name: "محمد صديق المنشاوي (مرتل - 16kbps)",
         folder: "minsh",
         mp3quranServer: "server10.mp3quran.net/minsh",
-        everyAyahFolder: "Menshawi_16kbps"
+        everyAyahFolder: "Menshawi_16kbps",
       },
       {
         id: "minsh_murattal_32kbps",
         name: "محمد صديق المنشاوي (مرتل - 32kbps)",
         folder: "minsh",
         mp3quranServer: "server10.mp3quran.net/minsh",
-        everyAyahFolder: "Menshawi_32kbps"
+        everyAyahFolder: "Menshawi_32kbps",
       },
       {
         id: "minsh_mujawwad_64kbps",
         name: "محمد صديق المنشاوي (مجود - 64kbps)",
         folder: "minsh_mjwd",
         mp3quranServer: "server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad",
-        everyAyahFolder: "Minshawy_Mujawwad_64kbps"
+        everyAyahFolder: "Minshawy_Mujawwad_64kbps",
       },
       {
         id: "tblawi_64kbps",
         name: "محمد الطبلاوي (مرتل - 64kbps)",
         folder: "tblawi",
         mp3quranServer: "server12.mp3quran.net/tblawi",
-        everyAyahFolder: "Mohammad_al_Tablaway_64kbps"
+        everyAyahFolder: "Mohammad_al_Tablaway_64kbps",
       },
       {
         id: "ayyoub_64kbps",
         name: "محمد أيوب (مرتل - 64kbps)",
         folder: "ayyub",
         mp3quranServer: "server16.mp3quran.net/ayyoub2/Rewayat-Hafs-A-n-Assem",
-        everyAyahFolder: "Muhammad_Ayyoub_64kbps"
+        everyAyahFolder: "Muhammad_Ayyoub_64kbps",
       },
       {
         id: "ayyoub_32kbps",
         name: "محمد أيوب (مرتل - 32kbps)",
         folder: "ayyub",
         mp3quranServer: "server16.mp3quran.net/ayyoub2/Rewayat-Hafs-A-n-Assem",
-        everyAyahFolder: "Muhammad_Ayyoub_32kbps"
+        everyAyahFolder: "Muhammad_Ayyoub_32kbps",
       },
       {
         id: "jbrl_64kbps",
         name: "محمد جبريل (مرتل - 64kbps)",
         folder: "jbrl",
         mp3quranServer: "server8.mp3quran.net/jbrl",
-        everyAyahFolder: "Muhammad_Jibreel_64kbps"
+        everyAyahFolder: "Muhammad_Jibreel_64kbps",
       },
       {
         id: "shuraim_128kbps_space",
         name: "سعود الشريم (مرتل - 128kbps - مسافات)",
         folder: "shur",
         mp3quranServer: "server7.mp3quran.net/shur",
-        everyAyahFolder: "Saood bin Ibraaheem Ash-Shuraym_128kbps"
+        everyAyahFolder: "Saood bin Ibraaheem Ash-Shuraym_128kbps",
       },
       {
         id: "shur_64kbps",
         name: "سعود الشريم (مرتل - 64kbps)",
         folder: "shur",
         mp3quranServer: "server7.mp3quran.net/shur",
-        everyAyahFolder: "Saood_ash-Shuraym_64kbps"
+        everyAyahFolder: "Saood_ash-Shuraym_64kbps",
       },
       {
         id: "ajm_128kbps_clean",
         name: "أحمد بن علي العجمي (مرتل - 128kbps)",
         folder: "ajm",
         mp3quranServer: "server10.mp3quran.net/ajm",
-        everyAyahFolder: "ahmed_ibn_ali_al_ajamy_128kbps"
+        everyAyahFolder: "ahmed_ibn_ali_al_ajamy_128kbps",
       },
-      // --- Translations & روايات ---
       {
         id: "warsh_ibrahim_aldosary",
         name: "إبراهيم الدوسري (رواية ورش عن نافع)",
         folder: "warsh_aldosary",
         mp3quranServer: "server10.mp3quran.net/ibrahim_dosri/Rewayat-Warsh-A-n-Nafi",
-        everyAyahFolder: "warsh/warsh_ibrahim_aldosary_128kbps"
+        everyAyahFolder: "warsh/warsh_ibrahim_aldosary_128kbps",
       },
       {
         id: "warsh_basit",
         name: "عبدالباسط عبدالصمد (رواية ورش عن نافع)",
         folder: "warsh_basit",
         mp3quranServer: "server7.mp3quran.net/basit/Rewayat-Warsh-A-n-Nafi",
-        everyAyahFolder: "warsh/warsh_Abdul_Basit_128kbps"
-      }
+        everyAyahFolder: "warsh/warsh_Abdul_Basit_128kbps",
+      },
     ];
 
     for (const er of extraReciters) {
@@ -506,19 +510,9 @@ export async function GET(req: Request) {
       }
     }
 
-    // Construct the file content
-    const newContent = `export interface Reciter {
-  id: string;
-  name: string;
-  folder: string;
-  mp3quranServer: string;
-  everyAyahFolder?: string; // Standard EveryAyah folder name
-}
+    const headerPrefix = content.slice(0, arrayMatch.index);
+    const newContent = `${headerPrefix}export const RECITERS: Reciter[] = ${JSON.stringify(updatedReciters, null, 2)};\n`;
 
-export const RECITERS: Reciter[] = ${JSON.stringify(updatedReciters, null, 2)};
-`;
-
-    // Write file back
     let readOnly = false;
     try {
       fs.writeFileSync(filePath, newContent, "utf8");
@@ -528,16 +522,29 @@ export const RECITERS: Reciter[] = ${JSON.stringify(updatedReciters, null, 2)};
       readOnly = true;
     }
 
+    if (readOnly) {
+      return NextResponse.json(
+        {
+          success: false,
+          readOnly: true,
+          originalCount: reciters.length,
+          fixedCount: updatedReciters.length,
+          error:
+            "بيئة التشغيل للقراءة فقط (مثل Vercel) ولا يمكن كتابة الملفات على القرص. يرجى تشغيل هذه الأداة محلياً ورفع التحديث إلى GitHub.",
+          message: "بيئة قراءة فقط: لم يتم حفظ التعديلات على القرص.",
+        },
+        { status: 501 }
+      );
+    }
+
     return NextResponse.json({
       success: true,
-      readOnly,
+      readOnly: false,
       originalCount: reciters.length,
       fixedCount: updatedReciters.length,
-      message: readOnly 
-        ? "بيئة التشغيل للقراءة فقط (مثل Vercel). تم معالجة البيانات بنجاح في الذاكرة ولكن لم يتم كتابتها على القرص. يرجى تشغيل هذه الأداة محلياً (Localhost) وتحديث الملف ثم رفعه إلى GitHub."
-        : "Successfully fixed duplicate IDs, mismatched names, and added Minshawi/Abdul Basit/Husary Murattal and Mujawwad versions!"
+      message:
+        "Successfully fixed duplicate IDs, mismatched names, and added Minshawi/Abdul Basit/Husary Murattal and Mujawwad versions!",
     });
-
   } catch (error: any) {
     console.error("[FIX RECITERS] Error:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });

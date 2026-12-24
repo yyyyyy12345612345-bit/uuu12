@@ -22,7 +22,7 @@ import rateLimit from "express-rate-limit";
 
 import {
   PORT, RENDERS_DIR, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS,
-  MAX_QUEUE_SIZE, ENABLE_DEBUG,
+  MAX_QUEUE_SIZE, ENABLE_DEBUG, EXTRA_CORS_ORIGINS,
 } from "./config.js";
 import { logger } from "./lib/logger.js";
 import { requireApiKey } from "./lib/auth.js";
@@ -36,21 +36,33 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 
-const ALLOWED_ORIGINS = [
+const ALLOWED_ORIGINS = new Set([
   "https://yaqeenalquran.online",
+  "https://www.yaqeenalquran.online",
   "https://yaqeen-app.vercel.app",
   "capacitor://localhost",
   "http://localhost",
   "http://localhost:3000",
-];
+  ...EXTRA_CORS_ORIGINS,
+]);
+
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const u = new URL(origin);
+    if (u.protocol === "https:" && (u.hostname === "yaqeenalquran.online" || u.hostname.endsWith(".yaqeenalquran.online"))) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin) || origin.endsWith(".vercel.app") || origin.endsWith(".yaqeenalquran.online")) {
-      callback(null, true);
-    } else {
-      callback(null, false);
-    }
+    callback(null, isAllowedOrigin(origin));
   },
   credentials: true,
 }));
@@ -117,10 +129,28 @@ app.get("/telegram-proxy/:fileId", async (req, res) => {
     }
 
     const tgDirectUrl = `https://api.telegram.org/file/bot${token}/${getFileData.result.file_path}`;
+    const isHead = req.method === "HEAD";
     const headers = {};
-    if (req.headers.range) headers["Range"] = req.headers.range;
+    if (req.headers.range && !isHead) headers["Range"] = req.headers.range;
 
-    const videoRes = await fetch(tgDirectUrl, { headers });
+    const videoRes = await fetch(tgDirectUrl, {
+      method: isHead ? "HEAD" : "GET",
+      headers,
+      signal: AbortSignal.timeout(30000),
+    });
+
+    if (isHead && (videoRes.status === 405 || videoRes.status === 501)) {
+      res.status(200);
+      res.setHeader("Content-Type", "video/mp4");
+      res.setHeader("Accept-Ranges", "bytes");
+      if (getFileData.result.file_size) {
+        res.setHeader("Content-Length", String(getFileData.result.file_size));
+      }
+      res.setHeader("Cache-Control", "public, max-age=86400, immutable");
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      return res.end();
+    }
+
     res.status(videoRes.status);
     for (const [key, value] of videoRes.headers.entries()) {
       if (["content-type", "content-length", "content-range", "accept-ranges"].includes(key.toLowerCase())) {
@@ -130,7 +160,10 @@ app.get("/telegram-proxy/:fileId", async (req, res) => {
     res.setHeader("Cache-Control", "public, max-age=86400, immutable");
     res.setHeader("Access-Control-Allow-Origin", "*");
 
-    if (!videoRes.body) return res.end();
+    if (isHead || !videoRes.body) {
+      try { await videoRes.body?.cancel(); } catch {}
+      return res.end();
+    }
     const stream = Readable.fromWeb(videoRes.body);
     stream.on("error", (e) => logger.error("stream_pipe_error", { error: e.message }));
     res.on("close", () => stream.destroy()); // العميل قفل الاتصال → وقّف التحميل

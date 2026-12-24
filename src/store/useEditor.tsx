@@ -16,10 +16,11 @@ export type ViewType =
   | "mushaf-tafseer"
   | "mushaf-choice"
   | "rank"
+  | "chat"
   | "admin";
 
 /**
- * أنواع الرسوم المتحركة للنص (16 نوع)
+ * أنواع الرسوم المتحركة للنص (17 نوع)
  */
 export type AnimationType =
   | "fade"

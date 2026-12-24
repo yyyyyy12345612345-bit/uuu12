@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { getAdminAuth } from "@/lib/firebaseAdmin";
-import { isVerifiedAdminToken } from "@/lib/adminAuth";
+import { isVerifiedAdminToken, createOAuthStateSession } from "@/lib/adminAuth";
+
+const YOUTUBE_OAUTH_COOKIE = "yaqeen_youtube_oauth_state";
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const token = searchParams.get("token");
+    const requestUrl = new URL(request.url);
+    const token =
+      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ||
+      requestUrl.searchParams.get("token")?.trim();
 
     if (!token) {
       return NextResponse.json({ error: "Missing admin token" }, { status: 400 });
@@ -24,19 +28,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Forbidden: Admin access only" }, { status: 403 });
     }
 
-    // 2. Build YouTube OAuth URL
+    // 2. Build YouTube OAuth URL with opaque random CSRF state bound to signed HttpOnly cookie
     const clientId = process.env.YOUTUBE_CLIENT_ID;
-    if (!clientId) {
+    const clientSecret = process.env.YOUTUBE_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
       return NextResponse.json(
-        { error: "Server Configuration Error: Missing YOUTUBE_CLIENT_ID" },
+        { error: "Server Configuration Error: Missing YouTube OAuth credentials" },
         { status: 500 }
       );
     }
 
-    const requestUrl = new URL(request.url);
     const redirectUri = `${requestUrl.origin}/api/auth/youtube/callback`;
 
-    // Scopes: YouTube upload + manage videos
+    const { state, setCookieHeader } = createOAuthStateSession({
+      cookieName: YOUTUBE_OAUTH_COOKIE,
+      uid: decodedToken.uid,
+      origin: requestUrl.origin,
+      isSecure: requestUrl.protocol === "https:",
+      providerSecret: clientSecret,
+    });
+
     const scope = [
       "https://www.googleapis.com/auth/youtube.upload",
       "https://www.googleapis.com/auth/youtube",
@@ -49,10 +60,11 @@ export async function GET(request: Request) {
     authUrl.searchParams.set("scope", scope);
     authUrl.searchParams.set("access_type", "offline");
     authUrl.searchParams.set("prompt", "consent");
-    authUrl.searchParams.set("state", token); // Pass Firebase ID token as state
+    authUrl.searchParams.set("state", state);
 
-    return NextResponse.redirect(authUrl.toString());
-
+    const response = NextResponse.redirect(authUrl.toString());
+    response.headers.set("Set-Cookie", setCookieHeader);
+    return response;
   } catch (error: any) {
     console.error("[YouTube Auth Init Error]:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

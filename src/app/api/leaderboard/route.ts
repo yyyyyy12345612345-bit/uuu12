@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAdminApp } from "@/lib/firebaseAdmin";
 import admin from "firebase-admin";
 
-export const revalidate = 60; // كاش لمدة دقيقة على سيرفرات الحافة
+export const dynamic = "force-dynamic"; // dynamic query params; CDN edge caching via Cache-Control header
 
 export async function GET(req: Request) {
   try {
@@ -35,6 +35,7 @@ export async function GET(req: Request) {
           displayName: d.displayName || d.username || "قارئ",
           photoURL: d.photoURL || "",
           country: d.country || "",
+          governorate: d.governorate || "",
           gender: d.gender || "",
           totalPoints: Number(d.totalPoints) || 0,
           quranPoints: Number(d.quranPoints) || 0,

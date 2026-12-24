@@ -33,7 +33,7 @@
 ## 🏗️ 3. الحلول المعمارية والبرمجية المنفذة (Implemented Solutions)
 
 ### أولاً: معمارية التوجيه المزدوج لخلفيات تليجرام (Dual-Routing Architecture)
-تم تعديل مسار [`src/app/api/background/[fileId]/route.ts`](file:///d:/شغل/New%20folder%20(2)/uuu12-main/uuu12-main/src/app/api/background/%5BfileId%5D/route.ts) ليعمل بذكاء حسب هوية العميل:
+تم تعديل مسار [`src/app/api/background/[fileId]/route.ts`](file:///d:/شغل/Yaqeen-Quran-App/uuu12-main/uuu12-main/src/app/api/background/%5BfileId%5D/route.ts) ليعمل بذكاء حسب هوية العميل:
 ```mermaid
 graph TD
     A[طلب فيديو الخلفية /api/background/:fileId] --> B{من هو العميل؟}
@@ -61,7 +61,7 @@ graph TD
 ---
 
 ### ثالثاً: محرك تشخيص وإدارة الأخطاء الاحترافي (Diagnostic Engine)
-تم إنشاء ملف مخصص [`lib/errors.js`](file:///d:/شغل/New%20folder%20(2)/uuu12-main/uuu12-main/lib/errors.js) وكلاس `RenderError` مع 10 مراحل صلبة:
+تم إنشاء ملف مخصص [`lib/errors.js`](file:///d:/شغل/Yaqeen-Quran-App/uuu12-main/uuu12-main/lib/errors.js) وكلاس `RenderError` مع 10 مراحل صلبة:
 - `FONTS`: فحص وتحميل الخطوط المخصصة واسم الخط المتعطل.
 - `BACKGROUND_DOWNLOAD`: تحميل ملف الخلفية مع الرابط وسبب الفشل.
 - `BACKGROUND_PROCESS`: معالجة وتحجيم أبعاد الفيديو عبر FFmpeg مع التقاط stderr.

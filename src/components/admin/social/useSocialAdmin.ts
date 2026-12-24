@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { db, auth } from "../../../lib/firebase";
 import { collection, getDocs, doc, deleteDoc, query, orderBy, limit } from "firebase/firestore";
 
@@ -7,6 +7,23 @@ export const useSocialAdmin = () => {
   const [tiktokLogs, setTiktokLogs] = useState<any[]>([]);
   const [isTiktokLoading, setIsTiktokLoading] = useState(false);
   const [isRetryingTiktok, setIsRetryingTiktok] = useState<Record<string, boolean>>({});
+  const messageListenerRef = useRef<((event: MessageEvent) => void) | null>(null);
+  const popupCheckIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const cleanupOAuthListener = () => {
+    if (messageListenerRef.current) {
+      window.removeEventListener("message", messageListenerRef.current);
+      messageListenerRef.current = null;
+    }
+    if (popupCheckIntervalRef.current) {
+      clearInterval(popupCheckIntervalRef.current);
+      popupCheckIntervalRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => cleanupOAuthListener();
+  }, []);
 
   const fetchTikTokData = async () => {
     if (!db) return;
@@ -14,7 +31,7 @@ export const useSocialAdmin = () => {
     try {
       const accountsSnap = await getDocs(collection(db, "tiktok_accounts"));
       const accList: any[] = [];
-      accountsSnap.forEach(d => accList.push(d.data()));
+      accountsSnap.forEach(d => accList.push({ id: d.id, ...d.data() }));
       setTiktokAccounts(accList);
 
       const logsSnap = await getDocs(
@@ -42,19 +59,34 @@ export const useSocialAdmin = () => {
       const left = window.screen.width / 2 - width / 2;
       const top = window.screen.height / 2 - height / 2;
 
+      cleanupOAuthListener();
+
       const popup = window.open(
         `/api/auth/tiktok?token=${encodeURIComponent(token)}`,
         "TikTokAuth",
         `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=yes`
       );
 
+      if (!popup) {
+        alert("تعذر فتح نافذة الربط. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.");
+        return;
+      }
+
       const handleMessage = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
         if (event.data?.type === "TIKTOK_LINKED" && event.data?.success) {
           fetchTikTokData();
-          window.removeEventListener("message", handleMessage);
+          cleanupOAuthListener();
         }
       };
+      messageListenerRef.current = handleMessage;
       window.addEventListener("message", handleMessage);
+
+      popupCheckIntervalRef.current = setInterval(() => {
+        if (popup.closed) {
+          cleanupOAuthListener();
+        }
+      }, 500);
     } catch (e: any) {
       alert(`خطأ: ${e.message}`);
     }

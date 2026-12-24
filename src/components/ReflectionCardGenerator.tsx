@@ -198,13 +198,13 @@ export function ReflectionCardGenerator({
     // 8. Draw User Reflection Title
     currentY += 60;
     ctx.fillStyle = activeStyle.accentColor;
-    ctx.font = "black 28px Tajawal, sans-serif";
+    ctx.font = "900 28px Tajawal, sans-serif";
     ctx.fillText("خاطرة وتدبر العبد:", W / 2, currentY);
 
     // 9. Draw Reflection Text
     currentY += 60;
     ctx.fillStyle = activeStyle.textColor;
-    ctx.font = "medium 34px Tajawal, sans-serif";
+    ctx.font = "500 34px Tajawal, sans-serif";
     
     const reflectionLines = wrapText(ctx, reflectionText, W - 250);
     const reflectionLineHeight = 55;

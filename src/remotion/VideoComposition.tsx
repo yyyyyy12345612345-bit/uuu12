@@ -10,7 +10,8 @@ import {
   Audio,
   Sequence,
   Easing,
-  staticFile
+  staticFile,
+  random
 } from "remotion";
 
 const isVideoUrl = (url?: string) => {
@@ -134,14 +135,15 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   showVerseText = false,
 }) => {
   const { durationInFrames, fps } = useVideoConfig();
+  const safeFps = fps || 30;
   const frame = useCurrentFrame();
   const resolvedBg = resolveMedia(backgroundUrl);
   const cssFilter = FILTER_MAP[filter] || "none";
   const fontImport = FONT_IMPORTS[fontFamily] || FONT_IMPORTS["Amiri"];
 
   // Detox Timer calculation
-  const totalSeconds = durationInFrames / (fps || 30);
-  const elapsedSeconds = frame / (fps || 30);
+  const totalSeconds = durationInFrames / safeFps;
+  const elapsedSeconds = frame / safeFps;
   const remainingSeconds = Math.max(0, Math.ceil(totalSeconds - elapsedSeconds));
   const mins = Math.floor(remainingSeconds / 60);
   const secs = remainingSeconds % 60;
@@ -153,75 +155,6 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=${fontImport}&display=swap');
         @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Rubik:wght@700;800;900&family=Inter:wght@800;900&family=IBM+Plex+Sans+Arabic:wght@700;800&display=swap');
-        
-        @keyframes dustMove {
-          0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
-          50% { opacity: 0.5; }
-          100% { transform: translateY(-1000px) translateX(100px) scale(0.5); opacity: 0; }
-        }
-
-        @keyframes rayMove {
-          0% { transform: rotate(-20deg) translateX(-10%); opacity: 0.2; }
-          50% { transform: rotate(-15deg) translateX(0%); opacity: 0.4; }
-          100% { transform: rotate(-20deg) translateX(-10%); opacity: 0.2; }
-        }
-
-        @keyframes bokehMove {
-           0% { transform: translate(0, 0); opacity: 0.3; }
-           50% { transform: translate(50px, -50px); opacity: 0.6; }
-           100% { transform: translate(-50px, 50px); opacity: 0.3; }
-        }
-
-        @keyframes snowMove {
-          0% { transform: translateY(-20px) translateX(0) rotate(0deg); opacity: 0; }
-          10% { opacity: 0.8; }
-          90% { opacity: 0.8; }
-          100% { transform: translateY(1100px) translateX(80px) rotate(360deg); opacity: 0; }
-        }
-
-        @keyframes rainMove {
-          0% { transform: translateY(-100px) translateX(0); opacity: 0.6; }
-          100% { transform: translateY(1200px) translateX(-100px); opacity: 0.6; }
-        }
-
-        @keyframes firefliesMove {
-          0% { transform: translate(0, 0) scale(0.8); opacity: 0.2; }
-          50% { transform: translate(80px, -80px) scale(1.2); opacity: 0.9; }
-          100% { transform: translate(-40px, -150px) scale(0.8); opacity: 0.2; }
-        }
-
-        @keyframes smokeMove {
-          0% { transform: translateY(200px) translateX(0) scale(1) rotate(0deg); opacity: 0; filter: blur(20px); }
-          30% { opacity: 0.25; filter: blur(35px); }
-          100% { transform: translateY(-1200px) translateX(200px) scale(3) rotate(90deg); opacity: 0; filter: blur(60px); }
-        }
-
-        @keyframes sparkleFade {
-          0%, 100% { transform: scale(0); opacity: 0; }
-          50% { transform: scale(1.2) rotate(45deg); opacity: 0.9; }
-        }
-
-        @keyframes grainAnimation {
-          0%, 100% { transform: translate(0, 0); }
-          10% { transform: translate(-1%, -1%); }
-          20% { transform: translate(-2%, 1%); }
-          30% { transform: translate(1%, -2%); }
-          40% { transform: translate(-1%, 3%); }
-          50% { transform: translate(-2%, 1%); }
-          60% { transform: translate(1%, 2%); }
-          75% { transform: translate(-2%, -2%); }
-          90% { transform: translate(2%, 1%); }
-        }
-
-        @keyframes lightLeakMove {
-          0%, 100% { transform: translate(-10%, -10%) scale(1); opacity: 0.15; }
-          50% { transform: translate(10%, 10%) scale(1.3); opacity: 0.45; }
-        }
-
-        @keyframes auroraMove {
-          0%, 100% { transform: skewY(-5deg) translateY(0); filter: hue-rotate(0deg); }
-          50% { transform: skewY(5deg) translateY(-20px); filter: hue-rotate(45deg); }
-        }
       `}</style>
 
       <AbsoluteFill style={{ backgroundColor: backgroundUrl ? 'black' : 'transparent' }} />
@@ -255,210 +188,322 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         }} />
       )}
 
-      {/* ── تأثير Overlays (12 تأثير احترافي) ── */}
+      {/* ── تأثير Overlays (12 تأثير احترافي — حتمي 100% مبني على frame) ── */}
       {overlay === "dust" && (
         <AbsoluteFill style={{ pointerEvents: 'none' }}>
-          {[...Array(30)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              bottom: '-20px',
-              left: `${Math.random() * 100}%`,
-              width: `${Math.random() * 6 + 2}px`,
-              height: `${Math.random() * 6 + 2}px`,
-              background: 'white',
-              borderRadius: '50%',
-              filter: 'blur(1px)',
-              animation: `dustMove ${Math.random() * 10 + 10}s linear infinite`,
-              animationDelay: `-${Math.random() * 20}s`
-            }} />
-          ))}
+          {[...Array(30)].map((_, i) => {
+            const leftPct = random(`dust-left-${i}`) * 100;
+            const size = random(`dust-size-${i}`) * 6 + 2;
+            const period = (random(`dust-dur-${i}`) * 10 + 10) * safeFps;
+            const delayFrames = random(`dust-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const ty = -1000 * p;
+            const tx = 100 * p;
+            const scale = 1 - 0.5 * p;
+            const opacity = Math.sin(p * Math.PI) * 0.5;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                bottom: '-20px',
+                left: `${leftPct}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                background: 'white',
+                borderRadius: '50%',
+                filter: 'blur(1px)',
+                transform: `translateY(${ty}px) translateX(${tx}px) scale(${scale})`,
+                opacity,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
-      {overlay === "rays" && (
-        <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          <div style={{
-            position: 'absolute',
-            top: '-50%',
-            left: '-10%',
-            width: '200%',
-            height: '200%',
-            background: 'repeating-linear-gradient(90deg, transparent, transparent 5%, rgba(255,255,255,0.05) 10%, transparent 15%)',
-            filter: 'blur(40px)',
-            animation: 'rayMove 15s ease-in-out infinite',
-          }} />
-        </AbsoluteFill>
-      )}
+      {overlay === "rays" && (() => {
+        const period = 15 * safeFps;
+        const p = (frame % period) / period;
+        const wave = (1 - Math.cos(p * Math.PI * 2)) / 2;
+        const rot = -20 + wave * 5;
+        const tx = -10 + wave * 10;
+        const opacity = 0.2 + wave * 0.2;
+        return (
+          <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
+            <div style={{
+              position: 'absolute',
+              top: '-50%',
+              left: '-10%',
+              width: '200%',
+              height: '200%',
+              background: 'repeating-linear-gradient(90deg, transparent, transparent 5%, rgba(255,255,255,0.05) 10%, transparent 15%)',
+              filter: 'blur(40px)',
+              transform: `rotate(${rot}deg) translateX(${tx}%)`,
+              opacity,
+            }} />
+          </AbsoluteFill>
+        );
+      })()}
 
       {overlay === "bokeh" && (
         <AbsoluteFill style={{ pointerEvents: 'none' }}>
-          {[...Array(12)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              top: `${Math.random() * 100}%`,
-              left: `${Math.random() * 100}%`,
-              width: `${Math.random() * 200 + 100}px`,
-              height: `${Math.random() * 200 + 100}px`,
-              background: `radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%)`,
-              borderRadius: '50%',
-              animation: `bokehMove ${Math.random() * 20 + 20}s ease-in-out infinite`,
-              animationDelay: `-${Math.random() * 20}s`
-            }} />
-          ))}
+          {[...Array(12)].map((_, i) => {
+            const topPct = random(`bokeh-top-${i}`) * 100;
+            const leftPct = random(`bokeh-left-${i}`) * 100;
+            const size = random(`bokeh-size-${i}`) * 200 + 100;
+            const period = (random(`bokeh-dur-${i}`) * 20 + 20) * safeFps;
+            const delayFrames = random(`bokeh-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const angle = p * Math.PI * 2;
+            const tx = Math.sin(angle) * 50;
+            const ty = -Math.sin(angle) * 50;
+            const opacity = 0.3 + ((1 - Math.cos(angle)) / 2) * 0.3;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                top: `${topPct}%`,
+                left: `${leftPct}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                background: `radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%)`,
+                borderRadius: '50%',
+                transform: `translate(${tx}px, ${ty}px)`,
+                opacity,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
       {overlay === "rain" && (
         <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          {[...Array(60)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              top: `${Math.random() * -20}%`,
-              left: `${Math.random() * 120}%`,
-              width: '1px',
-              height: `${Math.random() * 40 + 30}px`,
-              background: 'rgba(174,194,224,0.4)',
-              transform: 'rotate(15deg)',
-              animation: `rainMove ${Math.random() * 0.8 + 0.8}s linear infinite`,
-              animationDelay: `-${Math.random() * 2}s`
-            }} />
-          ))}
+          {[...Array(60)].map((_, i) => {
+            const topPct = random(`rain-top-${i}`) * -20;
+            const leftPct = random(`rain-left-${i}`) * 120;
+            const height = random(`rain-h-${i}`) * 40 + 30;
+            const period = (random(`rain-dur-${i}`) * 0.8 + 0.8) * safeFps;
+            const delayFrames = random(`rain-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const ty = -100 + p * 1300;
+            const tx = -100 * p;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                top: `${topPct}%`,
+                left: `${leftPct}%`,
+                width: '1px',
+                height: `${height}px`,
+                background: 'rgba(174,194,224,0.4)',
+                opacity: 0.6,
+                transform: `translate(${tx}px, ${ty}px) rotate(15deg)`,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
       {overlay === "snow" && (
         <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          {[...Array(50)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              top: '-20px',
-              left: `${Math.random() * 100}%`,
-              width: `${Math.random() * 6 + 2}px`,
-              height: `${Math.random() * 6 + 2}px`,
-              background: 'white',
-              borderRadius: '50%',
-              boxShadow: '0 0 5px white',
-              animation: `snowMove ${Math.random() * 8 + 8}s linear infinite`,
-              animationDelay: `-${Math.random() * 15}s`
-            }} />
-          ))}
+          {[...Array(50)].map((_, i) => {
+            const leftPct = random(`snow-left-${i}`) * 100;
+            const size = random(`snow-size-${i}`) * 6 + 2;
+            const period = (random(`snow-dur-${i}`) * 8 + 8) * safeFps;
+            const delayFrames = random(`snow-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const ty = -20 + p * 1120;
+            const tx = 80 * p + Math.sin(p * Math.PI * 2) * 20;
+            const rot = p * 360;
+            const opacity = p < 0.1 ? (p / 0.1) * 0.8 : p > 0.9 ? ((1 - p) / 0.1) * 0.8 : 0.8;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                top: '-20px',
+                left: `${leftPct}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                background: 'white',
+                borderRadius: '50%',
+                boxShadow: '0 0 5px white',
+                transform: `translate(${tx}px, ${ty}px) rotate(${rot}deg)`,
+                opacity,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
       {overlay === "fireflies" && (
         <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          {[...Array(25)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              bottom: `${Math.random() * 100}%`,
-              left: `${Math.random() * 100}%`,
-              width: `${Math.random() * 5 + 3}px`,
-              height: `${Math.random() * 5 + 3}px`,
-              background: '#D4AF37',
-              borderRadius: '50%',
-              boxShadow: '0 0 15px #D4AF37, 0 0 30px #FFD700',
-              animation: `firefliesMove ${Math.random() * 12 + 10}s ease-in-out infinite`,
-              animationDelay: `-${Math.random() * 20}s`
-            }} />
-          ))}
+          {[...Array(25)].map((_, i) => {
+            const bottomPct = random(`ff-bot-${i}`) * 100;
+            const leftPct = random(`ff-left-${i}`) * 100;
+            const size = random(`ff-size-${i}`) * 5 + 3;
+            const period = (random(`ff-dur-${i}`) * 12 + 10) * safeFps;
+            const delayFrames = random(`ff-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const wave = Math.sin(p * Math.PI);
+            const tx = Math.sin(p * Math.PI * 2) * 80 - p * 40;
+            const ty = -150 * p;
+            const scale = 0.8 + wave * 0.4;
+            const opacity = 0.2 + wave * 0.7;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                bottom: `${bottomPct}%`,
+                left: `${leftPct}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                background: '#D4AF37',
+                borderRadius: '50%',
+                boxShadow: '0 0 15px #D4AF37, 0 0 30px #FFD700',
+                transform: `translate(${tx}px, ${ty}px) scale(${scale})`,
+                opacity,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
       {overlay === "smoke" && (
         <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          {[...Array(8)].map((_, i) => (
-            <div key={i} style={{
-              position: 'absolute',
-              bottom: '-150px',
-              left: `${Math.random() * 100}%`,
-              width: `${Math.random() * 300 + 200}px`,
-              height: `${Math.random() * 300 + 200}px`,
-              background: 'radial-gradient(circle, rgba(255,255,255,0.06) 0%, transparent 70%)',
-              borderRadius: '50%',
-              animation: `smokeMove ${Math.random() * 20 + 20}s ease-out infinite`,
-              animationDelay: `-${Math.random() * 25}s`
-            }} />
-          ))}
+          {[...Array(8)].map((_, i) => {
+            const leftPct = random(`smoke-left-${i}`) * 100;
+            const size = random(`smoke-size-${i}`) * 300 + 200;
+            const period = (random(`smoke-dur-${i}`) * 20 + 20) * safeFps;
+            const delayFrames = random(`smoke-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const ty = 200 - 1400 * p;
+            const tx = 200 * p;
+            const scale = 1 + 2 * p;
+            const rot = 90 * p;
+            const blurPx = 20 + 40 * p;
+            const opacity = p < 0.3 ? (p / 0.3) * 0.25 : ((1 - p) / 0.7) * 0.25;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                bottom: '-150px',
+                left: `${leftPct}%`,
+                width: `${size}px`,
+                height: `${size}px`,
+                background: 'radial-gradient(circle, rgba(255,255,255,0.06) 0%, transparent 70%)',
+                borderRadius: '50%',
+                transform: `translate(${tx}px, ${ty}px) scale(${scale}) rotate(${rot}deg)`,
+                filter: `blur(${blurPx}px)`,
+                opacity,
+              }} />
+            );
+          })}
         </AbsoluteFill>
       )}
 
       {overlay === "sparkle" && (
         <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden' }}>
-          {[...Array(20)].map((_, i) => (
-            <div key={i} style={{
+          {[...Array(20)].map((_, i) => {
+            const topPct = random(`spark-top-${i}`) * 90;
+            const leftPct = random(`spark-left-${i}`) * 90;
+            const period = (random(`spark-dur-${i}`) * 3 + 2) * safeFps;
+            const delayFrames = random(`spark-delay-${i}`) * period;
+            const p = ((frame + delayFrames) % period) / period;
+            const wave = Math.sin(p * Math.PI);
+            const scale = wave * 1.2;
+            const rot = wave * 45;
+            const opacity = wave * 0.9;
+            return (
+              <div key={i} style={{
+                position: 'absolute',
+                top: `${topPct}%`,
+                left: `${leftPct}%`,
+                width: '12px',
+                height: '12px',
+                background: '#FFD700',
+                clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
+                boxShadow: '0 0 10px #FFD700',
+                transform: `scale(${scale}) rotate(${rot}deg)`,
+                opacity,
+              }} />
+            );
+          })}
+        </AbsoluteFill>
+      )}
+
+      {overlay === "film_grain" && (() => {
+        const step = Math.floor(frame / Math.max(1, Math.round(safeFps / 15)));
+        const gx = (random(`grain-x-${step}`) - 0.5) * 4;
+        const gy = (random(`grain-y-${step}`) - 0.5) * 4;
+        return (
+          <AbsoluteFill style={{ 
+            pointerEvents: 'none', 
+            overflow: 'hidden',
+            opacity: 0.12,
+            mixBlendMode: 'overlay'
+          }}>
+            <div style={{
               position: 'absolute',
-              top: `${Math.random() * 90}%`,
-              left: `${Math.random() * 90}%`,
-              width: '12px',
-              height: '12px',
-              background: '#FFD700',
-              clipPath: 'polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)',
-              boxShadow: '0 0 10px #FFD700',
-              animation: `sparkleFade ${Math.random() * 3 + 2}s ease-in-out infinite`,
-              animationDelay: `-${Math.random() * 5}s`
+              top: '-50%',
+              left: '-50%',
+              width: '200%',
+              height: '200%',
+              backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
+              transform: `translate(${gx}%, ${gy}%)`,
             }} />
-          ))}
-        </AbsoluteFill>
-      )}
+          </AbsoluteFill>
+        );
+      })()}
 
-      {overlay === "film_grain" && (
-        <AbsoluteFill style={{ 
-          pointerEvents: 'none', 
-          overflow: 'hidden',
-          opacity: 0.12,
-          mixBlendMode: 'overlay'
-        }}>
-          <div style={{
-            position: 'absolute',
-            top: '-50%',
-            left: '-50%',
-            width: '200%',
-            height: '200%',
-            backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E")`,
-            animation: 'grainAnimation 0.5s steps(1) infinite'
-          }} />
-        </AbsoluteFill>
-      )}
+      {overlay === "light_leak" && (() => {
+        const period = 12 * safeFps;
+        const p = (frame % period) / period;
+        const wave = (1 - Math.cos(p * Math.PI * 2)) / 2;
+        const shift = -10 + wave * 20;
+        const scale = 1 + wave * 0.3;
+        const opacity = 0.15 + wave * 0.3;
+        return (
+          <AbsoluteFill style={{ 
+            pointerEvents: 'none', 
+            overflow: 'hidden',
+            mixBlendMode: 'screen'
+          }}>
+            <div style={{
+              position: 'absolute',
+              top: '-20%',
+              left: '-20%',
+              width: '140%',
+              height: '140%',
+              background: 'radial-gradient(circle at 10% 20%, rgba(255, 99, 71, 0.4) 0%, rgba(255, 165, 0, 0.2) 40%, transparent 70%)',
+              filter: 'blur(60px)',
+              transform: `translate(${shift}%, ${shift}%) scale(${scale})`,
+              opacity,
+            }} />
+          </AbsoluteFill>
+        );
+      })()}
 
-      {overlay === "light_leak" && (
-        <AbsoluteFill style={{ 
-          pointerEvents: 'none', 
-          overflow: 'hidden',
-          mixBlendMode: 'screen'
-        }}>
-          <div style={{
-            position: 'absolute',
-            top: '-20%',
-            left: '-20%',
-            width: '140%',
-            height: '140%',
-            background: 'radial-gradient(circle at 10% 20%, rgba(255, 99, 71, 0.4) 0%, rgba(255, 165, 0, 0.2) 40%, transparent 70%)',
-            filter: 'blur(60px)',
-            animation: 'lightLeakMove 12s ease-in-out infinite'
-          }} />
-        </AbsoluteFill>
-      )}
-
-      {overlay === "aurora" && (
-        <AbsoluteFill style={{ 
-          pointerEvents: 'none', 
-          overflow: 'hidden',
-          mixBlendMode: 'color-dodge',
-          opacity: 0.5
-        }}>
-          <div style={{
-            position: 'absolute',
-            top: '-10%',
-            left: '-10%',
-            width: '120%',
-            height: '60%',
-            background: 'linear-gradient(90deg, rgba(0,255,136,0.3) 0%, rgba(0,136,255,0.3) 50%, rgba(200,0,255,0.3) 100%)',
-            filter: 'blur(80px)',
-            transformOrigin: 'top center',
-            animation: 'auroraMove 15s ease-in-out infinite'
-          }} />
-        </AbsoluteFill>
-      )}
+      {overlay === "aurora" && (() => {
+        const period = 15 * safeFps;
+        const p = (frame % period) / period;
+        const wave = (1 - Math.cos(p * Math.PI * 2)) / 2;
+        const skew = -5 + wave * 10;
+        const ty = -wave * 20;
+        const hue = wave * 45;
+        return (
+          <AbsoluteFill style={{ 
+            pointerEvents: 'none', 
+            overflow: 'hidden',
+            mixBlendMode: 'color-dodge',
+            opacity: 0.5
+          }}>
+            <div style={{
+              position: 'absolute',
+              top: '-10%',
+              left: '-10%',
+              width: '120%',
+              height: '60%',
+              background: 'linear-gradient(90deg, rgba(0,255,136,0.3) 0%, rgba(0,136,255,0.3) 50%, rgba(200,0,255,0.3) 100%)',
+              filter: `blur(80px) hue-rotate(${hue}deg)`,
+              transformOrigin: 'top center',
+              transform: `skewY(${skew}deg) translateY(${ty}px)`,
+            }} />
+          </AbsoluteFill>
+        );
+      })()}
 
       <AbsoluteFill style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.95), transparent, rgba(0,0,0,0.6))' }} />
 
@@ -679,11 +724,14 @@ const VerseComponent = ({ verse, surahName, textColor, fontSize, fontWeight, fon
     const bounce = interpolate(frame, [0, fadeIn], [150, 0], { easing: Easing.out(Easing.bounce), extrapolateRight: 'clamp' });
     animationStyles.transform = `scale(${baseScale}) translateY(${bounce + textVerticalOffset}px)`;
   } else if (animation === "glitch") {
-    const jitterX = Math.random() > 0.92 ? (Math.random() - 0.5) * 16 : 0;
-    const jitterY = Math.random() > 0.92 ? (Math.random() - 0.5) * 16 : 0;
+    const trigX = random(`glitch-tx-${verse.id}-${frame}`);
+    const trigY = random(`glitch-ty-${verse.id}-${frame}`);
+    const trigH = random(`glitch-th-${verse.id}-${frame}`);
+    const jitterX = trigX > 0.92 ? (random(`glitch-dx-${verse.id}-${frame}`) - 0.5) * 16 : 0;
+    const jitterY = trigY > 0.92 ? (random(`glitch-dy-${verse.id}-${frame}`) - 0.5) * 16 : 0;
     animationStyles.transform = `scale(${baseScale}) translate(${jitterX}px, ${jitterY + textVerticalOffset}px)`;
-    if (Math.random() > 0.94) {
-      animationStyles.filter = `hue-rotate(${Math.random() * 360}deg) saturate(3)`;
+    if (trigH > 0.94) {
+      animationStyles.filter = `hue-rotate(${random(`glitch-hue-${verse.id}-${frame}`) * 360}deg) saturate(3)`;
     }
   } else if (animation === "elastic") {
     const t = frame / fadeIn;

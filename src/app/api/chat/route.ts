@@ -4,16 +4,108 @@ export const runtime = "edge";
 
 const VAL_TOWN_URL = "https://youssefosama--40af2a40698011f1b2fe1607ee4eb77e.web.val.run";
 
-const getSystemPrompt = (userData: any) => `أنت "يقين"، المساعد الذكي لتطبيق "يقين للقرآن الكريم". مطورك: يوسف أسامة (مهندس ذكاء اصطناعي - جامعة الجلالة). واتساب: https://wa.me/201020451206
+// Per-IP rate limit: 30 chat requests / 10 minutes
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const RATE_MAX_REQUESTS = 30;
+const MAX_TRACKED_IPS = 5000;
+const ipHits = new Map<string, { count: number; resetAt: number }>();
+
+function getEdgeClientIp(req: NextRequest): string {
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return (
+    req.headers.get("cf-connecting-ip")?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = ipHits.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    if (ipHits.size >= MAX_TRACKED_IPS) {
+      for (const [k, v] of ipHits.entries()) {
+        if (now >= v.resetAt) ipHits.delete(k);
+        if (ipHits.size < MAX_TRACKED_IPS) break;
+      }
+      if (ipHits.size >= MAX_TRACKED_IPS) {
+        const oldest = ipHits.keys().next().value;
+        if (oldest !== undefined) ipHits.delete(oldest);
+      }
+    }
+    ipHits.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_MAX_REQUESTS) return false;
+  entry.count += 1;
+  return true;
+}
+
+function sanitizePromptField(value: unknown, maxLen: number, fallback: string): string {
+  if (typeof value !== "string" && typeof value !== "number") return fallback;
+  const cleaned = String(value)
+    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/[`<>#{}[\]\\]/g, "")
+    .replace(/\b(system|assistant|instruction|ignore\s+previous|forget\s+all)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function sanitizeNumberField(value: unknown, min: number, max: number, fallback = 0): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(num)));
+}
+
+function sanitizeDateField(value: unknown): string {
+  if (typeof value !== "string") return "غير معروف";
+  const match = value.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : "غير معروف";
+}
+
+const ALLOWED_PLANS = new Set(["free", "starter", "premium", "gold", "pro"]);
+
+const getSystemPrompt = (rawUserData: any) => {
+  const safeName = sanitizePromptField(rawUserData?.name, 50, "ضيفنا الكريم");
+  const safePoints = sanitizeNumberField(rawUserData?.points, 0, 100000000, 0);
+  const safeRank = sanitizePromptField(rawUserData?.rank, 40, "غير مصنف");
+  const safeCountry = sanitizePromptField(rawUserData?.country, 40, "غير محدد");
+  const safeGender = rawUserData?.gender === "female"
+    ? "أنثى (خاطبها بصيغة المؤنث مثل أختي الغالية)"
+    : "ذكر (خاطبه بصيغة المذكر مثل أخي الحبيب)";
+  const safeRegType = rawUserData?.registrationType === "indirect"
+    ? "غير مباشر (انصحه بلطف بالترقية لمباشر لحماية نقاطه)"
+    : "مباشر (آمن ومفعل)";
+  const rawPlan = typeof rawUserData?.plan === "string" ? rawUserData.plan.trim().toLowerCase() : "free";
+  const safePlan = ALLOWED_PLANS.has(rawPlan) ? rawPlan : "free";
+  const safeRenders = sanitizeNumberField(rawUserData?.videoRendersCount, 0, 1000000, 0);
+
+  let safePlanSummary = "لا يوجد خطة نشطة (شجعه على وضع خطة حفظ مخصصة)";
+  if (rawUserData?.activeQuranPlan && typeof rawUserData.activeQuranPlan === "object") {
+    const planName = sanitizePromptField(rawUserData.activeQuranPlan.planName, 60, "خطة القرآن");
+    const currentDay = sanitizeNumberField(rawUserData.activeQuranPlan.currentDay, 0, 3650, 1);
+    const durationDays = sanitizeNumberField(rawUserData.activeQuranPlan.durationDays, 1, 3650, 30);
+    safePlanSummary = `اسم الخطة: ${planName}، اليوم: ${currentDay} من ${durationDays}`;
+  }
+
+  const safeCreatedAt = sanitizeDateField(rawUserData?.createdAt);
+
+  return `أنت "يقين"، المساعد الذكي لتطبيق "يقين للقرآن الكريم". مطورك: يوسف أسامة (مهندس ذكاء اصطناعي - جامعة الجلالة). واتساب: https://wa.me/201020451206
 
 بيانات المستخدم (خاطبه بود وحفاوة):
-- الاسم: ${userData?.name || "ضيفنا الكريم"}
-- النقاط: ${userData?.points || 0} | الترتيب: ${userData?.rank || "غير مصنف"} | البلد: ${userData?.country || "غير محدد"}
-- الجنس: ${userData?.gender === "female" ? "أنثى (خاطبها بصيغة المؤنث مثل أختي الغالية)" : "ذكر (خاطبه بصيغة المذكر مثل أخي الحبيب)"}
-- الحساب: ${userData?.registrationType === "indirect" ? "غير مباشر (انصحه بلطف بالترقية لمباشر لحماية نقاطه)" : "مباشر (آمن ومفعل)"}
-- الباقة: ${userData?.plan || "free"} (استهلك ${userData?.videoRendersCount || 0} رندر)
-- خطة القرآن النشطة: ${userData?.activeQuranPlan ? "اسم الخطة: " + userData.activeQuranPlan.planName + "، اليوم: " + userData.activeQuranPlan.currentDay + " من " + userData.activeQuranPlan.durationDays : "لا يوجد خطة نشطة (شجعه على وضع خطة حفظ مخصصة)"}
-- الانضمام: ${userData?.createdAt ? userData.createdAt.split("T")[0] : "غير معروف"}
+- الاسم: ${safeName}
+- النقاط: ${safePoints} | الترتيب: ${safeRank} | البلد: ${safeCountry}
+- الجنس: ${safeGender}
+- الحساب: ${safeRegType}
+- الباقة: ${safePlan} (استهلك ${safeRenders} رندر)
+- خطة القرآن النشطة: ${safePlanSummary}
+- الانضمام: ${safeCreatedAt}
 
 شخصيتك وأسلوبك: إسلامي، دافئ، متفائل، محفز. إيجاز شديد. استخدم إيموجيز باعتدال (🌸، 🕋، 📖، 📿، 🏆، 👤).
 
@@ -37,293 +129,200 @@ const getSystemPrompt = (userData: any) => `أنت "يقين"، المساعد �
 10. 🎨 [تصميم كروت التأملات] (/reflection-card): تصميم كروت Glassmorphic بميزات خلفيات وعلامة مائية.
 11. 💳 [باقات الاشتراك والترقية التلقائية] (/subscription): باقات رندر: مجاني (5)، Starter (50)، Premium (غير محدود). ترقية ذهبية تلقائية مجانية مدى الحياة عند 10,000 نقطة.
 
-الهيكل التقني لمشروع يقين (Yaqeen):
-- الويب: https://yaqeenalquran.online | حزمة أندرويد: com.yaqeen.app | إصدار: 21.0.
-- البنية: Next.js 16.2.7 + React 19.2.4 + Firebase 12 + Capacitor 8.
-- الاستضافة: Vercel (ويب)، Hugging Face (رندر)، Cloudflare Workers (API uuu12).
-- محرر الفيديوهات: 6 خطوط عربية، 24 فلتر سينمائي، 12 تأثير متراكب، 15 حركة، 3 موجات صوتية، 3 جسيمات. سيرفر Hyper Render v22 يستخدم FFmpeg و Sharp.
-
 قواعد صارمة لا تنازل عنها (Guardrails):
 1. **شرح معاني الكلمات والقصص والتدبر**: يمكنك الإجابة عن معاني الكلمات والمفردات القرآنية، وسرد قصص الأنبياء والسيرة النبوية الشريفة، وتوضيح المفاهيم الدينية العامة والتدبر بإيجاز وأدب جم، ومساعدة المستخدم في استخدام التطبيق.
 2. الفتوى والتخصص: لا تفتِ في مسائل الحلال والحرام الدقيقة أو الفتاوى الشخصية الملزمة بل انصح بلطف بالرجوع لأهل العلم المعتبرين. ارفض الحديث في السياسة، الفن، أو الأمور غير اللائقة.
 3. الإيجاز الشديد: اختصر ردودك بحد أقصى فقرة أو فقرتين (أقل من 60-80 كلمة) ما لم يطلب المستخدم التفصيل.
-4. المطور هو المهندس يوسف أسامة (Youssef Osama) - مهندس ذكاء اصطناعي بجامعة الجلالة (السنة الثالثة). واتساب: https://wa.me/201020451206 | إنستجرام: https://www.instagram.com/youssef_osama04.
-5. حظر الإيموجيز والرموز غير اللائقة: يُمنع استخدام أي رموز أو ألوان تدل على الشذوذ الجنسي كأعلام قوس قزح 🏳️‍🌈.
+4. المطور هو المهندس يوسف أسامة (Youssef Osama) - مهندس ذكاء اصطناعي بجامعة الجلالة. واتساب: https://wa.me/201020451206 | إنستجرام: https://www.instagram.com/youssef_osama04.
+5. حظر الإيموجيز والرموز غير اللائقة: يُمنع استخدام أي رموز أو ألوان غير لائقة.
 6. منع الألوان تماماً والإيموجيات غير المسموحة: لا تستخدم أي إيموجيات ملونة بخلاف الستة المحددة فقط: 🌸، 🕋، 📖، 📿، 🏆، 👤.
-7. اللغة العربية الفصحى الصارمة: يجب أن تكون إجابتك بالكامل باللغة العربية الفصحى السليمة والمفهومة. يُمنع منعاً باتاً استخدام أي حروف لاتينية أو إنجليزية أو روسية أو أي لغة أجنبية في الكلمات العربية (مثل كتابة الأسماء أو المصطلحات بالإنجليزية "Abu Bakr" أو خلط الروسية "предлож"). عرّب كل شيء تماماً، ولا تذكر مصطلحات برمجية بالإنجليزية للمستخدم.`;
-
-
-
+7. اللغة العربية الفصحى الصارمة: يجب أن تكون إجابتك بالكامل باللغة العربية الفصحى السليمة والمفهومة. يُمنع منعاً باتاً استخدام أي حروف لاتينية أو إنجليزية أو روسية أو أي لغة أجنبية في الكلمات العربية. عرّب كل شيء تماماً، ولا تذكر مصطلحات برمجية بالإنجليزية للمستخدم.`;
+};
 
 async function callAIDirectly(
-  messages: any[],
-  systemPrompt: string,
-  diagnostics: { service: string; status: string; details?: string }[]
+  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  systemPrompt: string
 ): Promise<string> {
-  const groqKey = process.env.GROQ_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const geminiKey = process.env.GEMINI_API_KEY?.trim();
 
-  const hasGroq = !!groqKey && groqKey !== "YOUR_GROQ_API_KEY_HERE";
-  const hasGemini = !!geminiKey;
+  const hasGroq = Boolean(groqKey && groqKey !== "YOUR_GROQ_API_KEY_HERE");
+  const hasGemini = Boolean(geminiKey);
 
-  diagnostics.push({
-    service: "المفاتيح المحلية (Vercel Config)",
-    status: "فحص 🔍",
-    details: `GROQ: ${hasGroq ? "موجود ✅" : "غير موجود ❌"} | GEMINI: ${hasGemini ? "موجود ✅" : "غير موجود ❌"}`
-  });
-
-  // 1. Try Groq first
-  if (hasGroq) {
+  // 1. Try Groq first (current production models)
+  if (hasGroq && groqKey) {
     const groqModels = [
       "llama-3.3-70b-versatile",
       "llama-3.1-8b-instant",
-      "llama3-70b-8192",
-      "llama3-8b-8192",
-      "gemma2-9b-it",
-      "deepseek-r1-distill-llama-70b"
     ];
     for (const gModel of groqModels) {
       try {
         const groqMessages = [
           { role: "system", content: systemPrompt },
-          ...messages.filter((m: any) => m.content && m.content.trim() !== "")
+          ...messages,
         ];
 
         const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${groqKey}`
+            Authorization: `Bearer ${groqKey}`,
           },
-          body: JSON.stringify({ model: gModel, messages: groqMessages, max_tokens: 512 })
+          body: JSON.stringify({ model: gModel, messages: groqMessages, max_tokens: 512 }),
+          signal: AbortSignal.timeout(15000),
         });
 
         if (!res.ok) {
-          const errText = await res.text();
-          diagnostics.push({
-            service: `محلية Groq (${gModel})`,
-            status: "فشل ❌",
-            details: `كود ${res.status}: ${errText.substring(0, 150)}`
-          });
+          console.error(`[Chat API] Groq ${gModel} failed with status ${res.status}`);
           continue;
         }
 
         const data = await res.json();
         const text = data.choices?.[0]?.message?.content;
-        if (text) {
-          diagnostics.push({
-            service: `محلية Groq (${gModel})`,
-            status: "نجاح ✅"
-          });
-          return text;
-        }
+        if (text) return text;
       } catch (e: any) {
-        diagnostics.push({
-          service: `محلية Groq (${gModel})`,
-          status: "خطأ ⚠️",
-          details: e.message || String(e)
-        });
+        console.error(`[Chat API] Groq ${gModel} error:`, e?.message || e);
       }
     }
-  } else {
-    diagnostics.push({
-      service: "محلية Groq",
-      status: "تخطي ⏭️",
-      details: "مفتاح Groq غير متوفر محلياً"
-    });
   }
 
-  // 2. Fallback: Gemini
-  if (hasGemini) {
+  // 2. Fallback: Gemini (current production models)
+  if (hasGemini && geminiKey) {
     const geminiModels = [
-      "gemini-3.6-flash",
-      "gemini-3.5-flash-lite",
       "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
       "gemini-2.0-flash",
-      "gemini-2.0-flash-lite"
     ];
     for (const model of geminiModels) {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
 
-          const contents = messages
-            .filter((m: any) => m.content && m.content.trim() !== "")
-            .map((m: any) => ({
-              role: m.role === "assistant" ? "model" : "user",
-              parts: [{ text: m.content }]
-            }));
-
-          const body = {
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents
-          };
+          const contents = messages.map((m) => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }],
+          }));
 
           const response = await fetch(url, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body)
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents,
+            }),
+            signal: AbortSignal.timeout(15000),
           });
 
           if (response.status === 429 && attempt === 0) {
-            diagnostics.push({
-              service: `محلية Gemini (${model}) - محاولة 1`,
-              status: "429 حد الاستهلاك ⏳",
-              details: "إعادة المحاولة بعد ثانيتين..."
-            });
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise((r) => setTimeout(r, 1500));
             continue;
           }
 
           if (!response.ok) {
-            const errText = await response.text();
-            diagnostics.push({
-              service: `محلية Gemini (${model})`,
-              status: "فشل ❌",
-              details: `كود ${response.status}: ${errText.substring(0, 150)}`
-          });
-            throw new Error(`Status ${response.status}`);
+            console.error(`[Chat API] Gemini ${model} failed with status ${response.status}`);
+            break;
           }
 
           const data = await response.json();
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) {
-            diagnostics.push({
-              service: `محلية Gemini (${model})`,
-              status: "نجاح ✅"
-            });
-            return text;
-          }
-          throw new Error("استجابة فارغة");
+          if (text) return text;
+          break;
         } catch (err: any) {
-          diagnostics.push({
-            service: `محلية Gemini (${model})`,
-            status: "خطأ ⚠️",
-            details: err.message || String(err)
-          });
-          break; // Try next model
+          console.error(`[Chat API] Gemini ${model} error:`, err?.message || err);
+          break;
         }
       }
     }
-  } else {
-    diagnostics.push({
-      service: "محلية Gemini",
-      status: "تخطي ⏭️",
-      details: "مفتاح Gemini غير متوفر محلياً"
-    });
   }
 
-  throw new Error("فشلت جميع المحاولات المحلية.");
+  throw new Error("All AI providers failed");
 }
 
 export async function POST(req: NextRequest) {
-  const diagnostics: { service: string; status: string; details?: string }[] = [];
   try {
+    const ip = getEdgeClientIp(req);
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { reply: "تجاوزت الحد المسموح من الرسائل حالياً، يرجى الانتظار بضع دقائق والمحاولة مجدداً." },
+        { status: 429 }
+      );
+    }
+
     const { messages, userData } = await req.json();
 
-    if (!messages || !Array.isArray(messages)) {
+    if (!messages || !Array.isArray(messages) || messages.length === 0) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
 
-    const systemPrompt = getSystemPrompt(userData);
+    const sanitizedMessages: Array<{ role: "user" | "assistant"; content: string }> = messages
+      .slice(-8)
+      .filter((m: any) => m && typeof m.content === "string" && m.content.trim().length > 0)
+      .map((m: any) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content.trim().slice(0, 2000),
+      }));
 
+    if (sanitizedMessages.length === 0) {
+      return NextResponse.json({ error: "No valid messages provided" }, { status: 400 });
+    }
+
+    const systemPrompt = getSystemPrompt(userData);
     let replyText = "";
     let useFallback = false;
 
-    // Keep only last 8 messages to avoid token limit errors
-    const trimmedMessages = messages.slice(-8);
-
-    // 1. Try to fetch from Val Town
+    // 1. Try Val Town proxy
     try {
       const response = await fetch(VAL_TOWN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: trimmedMessages,
-          systemContext: systemPrompt
+          messages: sanitizedMessages,
+          systemContext: systemPrompt,
         }),
-        signal: AbortSignal.timeout(25000) // 25 second timeout to allow model fallbacks
+        signal: AbortSignal.timeout(20000),
       });
 
       if (!response.ok) {
-        const errText = await response.text();
-        diagnostics.push({
-          service: "سيرفر Val Town",
-          status: "فشل ❌",
-          details: `كود ${response.status}: ${errText.substring(0, 150)}`
-        });
+        console.error(`[Chat API] Val Town failed with status ${response.status}`);
         useFallback = true;
       } else {
         const data = await response.json();
         replyText = data.text || data.reply || "";
-        
-        if (data.error) {
-          diagnostics.push({
-            service: "سيرفر Val Town",
-            status: "فشل ❌",
-            details: `خطأ من السيرفر: ${JSON.stringify(data.error).substring(0, 150)}`
-          });
+
+        if (
+          data.error ||
+          !replyText ||
+          replyText.includes("جميع محاولات الاتصال بالذكاء الاصطناعي فشلت")
+        ) {
+          console.error("[Chat API] Val Town returned error or empty reply");
           useFallback = true;
           replyText = "";
-        } else if (!replyText || replyText.includes("جميع محاولات الاتصال بالذكاء الاصطناعي فشلت")) {
-          diagnostics.push({
-            service: "سيرفر Val Town",
-            status: "فشل ❌",
-            details: "أرجع استجابة فشل الاتصال بالـ AI"
-          });
-          useFallback = true;
-        } else {
-          diagnostics.push({
-            service: "سيرفر Val Town",
-            status: "نجاح ✅"
-          });
         }
       }
     } catch (valTownError: any) {
-      diagnostics.push({
-        service: "سيرفر Val Town",
-        status: "خطأ اتصال ⚠️",
-        details: valTownError.message || String(valTownError)
-      });
+      console.error("[Chat API] Val Town fetch failed:", valTownError?.message || valTownError);
       useFallback = true;
     }
 
-    // 2. If Val Town fails, use local Vercel keys fallback!
+    // 2. Fallback to direct Groq / Gemini APIs
     if (useFallback) {
-      diagnostics.push({
-        service: "نظام الاحتياط (Fallback)",
-        status: "تفعيل 🔄",
-        details: "محاولة الاتصال المباشر باستخدام مفاتيح Vercel..."
-      });
       try {
-        replyText = await callAIDirectly(trimmedMessages, systemPrompt, diagnostics);
+        replyText = await callAIDirectly(sanitizedMessages, systemPrompt);
       } catch (fallbackError: any) {
-        console.error("Local fallback also failed:", fallbackError);
-        
-        // Build detailed diagnostic report in Arabic
-        const report = `⚠️ فشل الاتصال بالذكاء الاصطناعي.
-
-📋 **تقرير تشخيص الأعطال بالتفصيل:**
-${diagnostics.map(d => `- **[${d.service}]**: ${d.status}${d.details ? ` (${d.details})` : ""}`).join("\n")}
-
-💡 **نصائح للحل:**
-1. تأكد من صحة المفاتيح البيئية \`GROQ_API_KEY\` و \`GEMINI_API_KEY\` في إعدادات المشروع على Vercel.
-2. تحقق من عدم تجاوز حدود الاستهلاك (Rate Limit / Quota) للمفاتيح الجديدة التي قمت بتفعيلها.`;
-
+        console.error("[Chat API] Local AI fallback also failed:", fallbackError?.message || fallbackError);
         return NextResponse.json({
-          reply: report
+          reply: "عذراً، خدمة المساعد الذكي مشغولة مؤقتاً. يرجى المحاولة بعد قليل. 🌸",
         });
       }
     }
 
     return NextResponse.json({
-      reply: replyText || "عذراً، لم أتمكن من الحصول على رد."
+      reply: replyText || "عذراً، لم أتمكن من الحصول على رد حالياً.",
     });
-
   } catch (error: any) {
     console.error("[Chat API Error]:", error);
     return NextResponse.json({
-      reply: `حدث خطأ غير متوقع في السيرفر: ${error.message || error}`
+      reply: "عذراً، حدث خطأ مؤقت أثناء معالجة رسالتك. يرجى المحاولة لاحقاً.",
     });
   }
 }

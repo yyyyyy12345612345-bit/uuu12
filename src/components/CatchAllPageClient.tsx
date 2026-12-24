@@ -1,17 +1,15 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { motion } from "framer-motion";
 import nextDynamic from "next/dynamic";
 import { useEditor } from "@/store/useEditor";
-import { useRouter } from "next/navigation";
 import { useInstantPathname, getViewFromPathname, navigateInstantly } from "@/lib/navigation";
-import { Settings, X, Download, Menu, User, Sun, Moon } from "lucide-react";
+import { Settings, X, Download, Menu, User, Sun, Moon, BookOpen, ImageIcon, LayoutTemplate, Music, Type, SlidersHorizontal } from "lucide-react";
+import surahsData from "@/data/surahs.json";
 import { useTheme } from "@/components/ThemeProvider";
 import { YaqeenLogo } from "@/components/YaqeenLogo";
 import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
-import { db, auth } from "@/lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { auth } from "@/lib/firebase";
 
 const ComponentLoader = () => (
   <div className="flex h-full w-full items-center justify-center p-8">
@@ -44,10 +42,10 @@ const AppInstallModal = nextDynamic(() => import("@/components/AppInstallModal")
 const ChatBot = nextDynamic(() => import("@/components/ChatBot").then(mod => mod.ChatBot), { ssr: false });
 const FeedbackButton = nextDynamic(() => import("@/components/FeedbackButton").then(mod => mod.FeedbackButton), { ssr: false });
 const SettingsModal = nextDynamic(() => import("@/components/SettingsModal").then(mod => mod.SettingsModal), { ssr: false });
-const AppSettingsModal = nextDynamic(() => import("@/components/AppSettingsModal").then(mod => mod.AppSettingsModal), { ssr: false });
 const UserProfileModal = nextDynamic(() => import("@/components/UserProfileModal").then(mod => mod.UserProfileModal), { ssr: false });
 const DirectChatModal = nextDynamic(() => import("@/components/DirectChatModal").then(mod => mod.DirectChatModal), { ssr: false });
 const TimelineVideoEditor = nextDynamic(() => import("@/components/TimelineVideoEditor").then(mod => mod.TimelineVideoEditor), { loading: () => <ComponentLoader />, ssr: false });
+const AdminPanel = nextDynamic(() => import("@/components/AdminPanel").then(mod => mod.AdminPanel), { loading: () => <ComponentLoader />, ssr: false });
 
 // Error Boundary for CatchAll
 class CatchAllErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean; error?: Error }> {
@@ -109,16 +107,19 @@ function CatchAllContent() {
   const { state } = useEditor();
   const { theme, toggleTheme } = useTheme();
   const pathname = useInstantPathname();
-  const router = useRouter();
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const [isRenderOpen, setIsRenderOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isMobileControlsOpen, setIsMobileControlsOpen] = useState(false);
+  const [mobileStudioTab, setMobileStudioTab] = useState<string>("bg");
+  const activeVideoSurahName = useMemo(
+    () => surahsData.find((s) => s.id.toString() === state.surahId)?.name || "الفاتحة",
+    [state.surahId]
+  );
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
   const [isPointsGuideOpen, setIsPointsGuideOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isAppSettingsOpen, setIsAppSettingsOpen] = useState(false);
   const [isAppInstallOpen, setIsAppInstallOpen] = useState(false);
   const [selectedProfileUserId, setSelectedProfileUserId] = useState<string | null>(null);
   const [chatPartnerId, setChatPartnerId] = useState<string | null>(null);
@@ -147,7 +148,7 @@ function CatchAllContent() {
       setIsProfileOpen(true);
     };
     const handleOpenInstallModal = () => {
-      window.open('/download/', '_blank');
+      setIsAppInstallOpen(true);
     };
     window.addEventListener('show_user_profile', handleShowProfile);
     window.addEventListener('open_direct_chat', handleOpenChat);
@@ -175,14 +176,6 @@ function CatchAllContent() {
     }
   }, [pathname]);
 
-  const [visited, setVisited] = useState<Record<string, boolean>>({ 'mushaf-choice': true });
-
-  useEffect(() => {
-    if (activeView && !visited[activeView]) {
-      setVisited(prev => ({ ...prev, [activeView]: true }));
-    }
-  }, [activeView, visited]);
-
   // Handle URL Hash for Menu State
   useEffect(() => {
     const handleHash = () => {
@@ -199,7 +192,6 @@ function CatchAllContent() {
 
   // Prevent any rendering until hydration is complete to stop Next.js 16 mismatch
   const [isClient, setIsClient] = useState(false);
-  const [videoError, setVideoError] = useState(false);
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -245,7 +237,7 @@ function CatchAllContent() {
       )}
 
       {/* Mobile Top Bar (Only on smartphones, since desktop has top Navigation) */}
-      {activeView !== 'mushaf' && activeView !== 'mushaf-full' && activeView !== 'mushaf-tafseer' && activeView !== 'feed' && (
+      {activeView !== 'mushaf' && activeView !== 'mushaf-full' && activeView !== 'mushaf-tafseer' && activeView !== 'feed' && activeView !== 'admin' && (
         <header className={`md:hidden h-14 shrink-0 bg-card/80 dark:bg-background/80 backdrop-blur-md border-b border-border/60 px-3 flex items-center justify-between z-[200] ${activeView === 'video' ? 'hidden' : ''}`}>
           <button 
             onClick={() => navigateInstantly('/')} 
@@ -347,6 +339,11 @@ function CatchAllContent() {
             <ChatBot />
           </div>
         )}
+        {activeView === 'admin' && (
+          <div key="admin" className="h-full w-full overflow-y-auto bg-background view-transition gpu-layer">
+            <AdminPanel />
+          </div>
+        )}
         {activeView === 'video' && (
           <div key="video" className="h-full w-full block view-transition gpu-layer">
              {/* Desktop View: Full Featured Timeline Editor */}
@@ -357,40 +354,82 @@ function CatchAllContent() {
                 />
              </div>
 
-             {/* Mobile View: Spiritual Sanctuary Layout (Supports BOTH Light & Dark Modes) */}
-             <div className="lg:hidden flex flex-col h-full w-full bg-background overflow-hidden">
-                {/* Mobile Studio Toolbar */}
-                <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2.5 shrink-0 border-b border-border/70 bg-card/85 backdrop-blur-md relative z-50">
-                   <button 
-                      onClick={() => setIsMobileControlsOpen(true)}
-                      className="flex items-center gap-2 px-4 py-2.5 bg-secondary hover:bg-secondary/80 border border-border rounded-xl active:scale-95 transition-all group"
+             {/* Mobile View: CapCut-Grade Sanctuary Studio (Supports BOTH Light & Dark Modes) */}
+             <div className="lg:hidden flex flex-col h-full w-full bg-background overflow-hidden relative">
+                {/* Mobile Studio Top Bar */}
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 shrink-0 border-b border-border/80 bg-card/95 backdrop-blur-xl relative z-50">
+                   <button
+                      type="button"
+                      onClick={() => {
+                        setMobileStudioTab("surah");
+                        setIsMobileControlsOpen(true);
+                      }}
+                      className="flex items-center gap-2 px-3 py-2 bg-secondary/80 hover:bg-secondary border border-border rounded-xl active:scale-95 transition-all min-w-0"
                    >
-                      <Settings className="w-4 h-4 text-primary group-hover:rotate-90 transition-transform duration-500" />
-                      <span className="text-xs font-black font-arabic text-foreground">إعدادات التصميم</span>
+                      <BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="text-xs font-black font-arabic text-foreground truncate">
+                        {activeVideoSurahName} · {state.startAyah}–{state.endAyah}
+                      </span>
                    </button>
                    
-                   <div className="flex items-center gap-2">
+                   <div className="flex items-center gap-1.5 shrink-0">
                      <button
+                       type="button"
                        onClick={toggleTheme}
-                       className="p-2.5 rounded-xl bg-secondary border border-border text-foreground active:scale-95 transition-all"
+                       className="p-2 rounded-xl bg-secondary border border-border text-foreground active:scale-95 transition-all"
                        title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
                      >
                        {theme === "dark" ? <Sun className="w-4 h-4 text-accent" /> : <Moon className="w-4 h-4 text-primary" />}
                      </button>
                      <button 
+                        type="button"
                         onClick={() => setIsRenderOpen(true)}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-black text-xs active:scale-95 transition-all shadow-sm"
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:brightness-110 text-primary-foreground rounded-xl font-black text-xs active:scale-95 transition-all shadow-sm"
                      >
-                        <Download className="w-4 h-4" />
-                        <span className="font-arabic">تصدير الفيديو</span>
+                        <Download className="w-3.5 h-3.5" />
+                        <span className="font-arabic">تصدير</span>
                      </button>
                    </div>
                 </div>
                 
-                {/* Main Preview Area — Clean Responsive Fit */}
-                <div className="flex-1 flex items-center justify-center p-3 relative z-10 min-h-0 overflow-hidden">
-                   <div className="w-full h-full flex items-center justify-center gpu-layer">
+                {/* Main Preview Area with Drafting Backdrop */}
+                <div className="flex-1 flex items-center justify-center p-2.5 relative z-10 min-h-0 overflow-hidden">
+                   <div
+                     className="absolute inset-0 pointer-events-none opacity-40 dark:opacity-20"
+                     style={{
+                       backgroundImage: "radial-gradient(hsl(var(--border)) 1px, transparent 1px)",
+                       backgroundSize: "18px 18px",
+                     }}
+                   />
+                   <div className="w-full h-full flex items-center justify-center relative z-10 gpu-layer">
                      <VideoPreview />
+                   </div>
+                </div>
+
+                {/* CapCut-Style Bottom Quick-Tool Dock */}
+                <div className="shrink-0 bg-card/95 backdrop-blur-xl border-t border-border px-2 py-2 z-40">
+                   <div className="grid grid-cols-6 gap-1">
+                      {[
+                        { id: "surah", label: "الآيات", Icon: BookOpen },
+                        { id: "bg", label: "الخلفيات", Icon: ImageIcon },
+                        { id: "templates", label: "القوالب", Icon: LayoutTemplate },
+                        { id: "reciter", label: "القارئ", Icon: Music },
+                        { id: "style", label: "التصميم", Icon: Type },
+                        { id: "advanced", label: "متقدم", Icon: SlidersHorizontal },
+                      ].map(({ id, label, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => {
+                            setMobileStudioTab(id);
+                            setIsMobileControlsOpen(true);
+                          }}
+                          className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl bg-secondary/50 hover:bg-secondary border border-border/70 text-foreground active:scale-95 transition-all"
+                        >
+                          <Icon className="w-4 h-4 text-primary" strokeWidth={1.9} />
+                          <span className="text-[10px] font-black font-arabic leading-none">{label}</span>
+                        </button>
+                      ))}
                    </div>
                 </div>
              </div>
@@ -401,25 +440,42 @@ function CatchAllContent() {
       <Navigation />
 
       {isMobileControlsOpen && (
-        <div className="fixed inset-0 z-[1100] lg:hidden">
-            <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setIsMobileControlsOpen(false)} />
-            <div className="absolute inset-0 bg-background flex flex-col overflow-hidden">
-                {/* Full-page header */}
-                <div className="flex items-center justify-between px-4 py-3.5 border-b border-border bg-card shrink-0">
-                    <button onClick={() => setIsMobileControlsOpen(false)} className="p-2 bg-secondary hover:bg-secondary/80 rounded-xl text-foreground"><X className="w-5 h-5" /></button>
-                    <h2 className="text-base font-black font-arabic text-foreground">إعدادات الفيديو</h2>
-                    <button
-                      onClick={() => { setIsMobileControlsOpen(false); setIsRenderOpen(true); }}
-                      className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-black font-arabic"
-                    >
-                      تصدير
-                    </button>
+        <div className="fixed inset-0 z-[1100] lg:hidden flex flex-col justify-end">
+            <div className="absolute inset-0 bg-black/70 backdrop-blur-xs" onClick={() => setIsMobileControlsOpen(false)} />
+            <div className="relative h-[88dvh] bg-background border-t border-border rounded-t-3xl flex flex-col overflow-hidden shadow-2xl">
+                {/* Drag Handle + Header */}
+                <div className="flex flex-col items-center pt-2 pb-2.5 px-4 border-b border-border bg-card shrink-0">
+                    <div className="w-10 h-1 rounded-full bg-border mb-2.5" />
+                    <div className="w-full flex items-center justify-between">
+                      <button type="button" onClick={() => setIsMobileControlsOpen(false)} className="p-2 bg-secondary hover:bg-secondary/80 rounded-xl text-foreground"><X className="w-4 h-4" /></button>
+                      <h2 className="text-sm font-black font-arabic text-foreground">
+                        {mobileStudioTab === "surah" ? "السورة ونطاق الآيات" : "أدوات الاستوديو"}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => { setIsMobileControlsOpen(false); setIsRenderOpen(true); }}
+                        className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-black font-arabic flex items-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>تصدير</span>
+                      </button>
+                    </div>
                 </div>
-                {/* Scrollable content — full height */}
-                <div className="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-8 pt-3">
-                    <SurahSelector />
-                    <div className="h-4" />
-                    <Controls onOpenSubscription={() => setIsSubscriptionOpen(true)} />
+                {/* Scrollable content */}
+                <div className="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-8 pt-3.5">
+                    {mobileStudioTab === "surah" ? (
+                      <>
+                        <SurahSelector />
+                        <div className="h-4" />
+                        <Controls initialTab="bg" onOpenSubscription={() => setIsSubscriptionOpen(true)} />
+                      </>
+                    ) : (
+                      <>
+                        <Controls initialTab={mobileStudioTab} onOpenSubscription={() => setIsSubscriptionOpen(true)} />
+                        <div className="h-4" />
+                        <SurahSelector />
+                      </>
+                    )}
                 </div>
             </div>
         </div>
@@ -460,7 +516,7 @@ function CatchAllContent() {
         }}
         onOpenAppInstall={() => {
           setIsMenuOpen(false);
-          window.open('/download/', '_blank');
+          setIsAppInstallOpen(true);
         }}
       />
       <ProfileModal 
@@ -498,9 +554,9 @@ function CatchAllContent() {
         <DirectChatModal partnerId={chatPartnerId} onClose={() => setChatPartnerId(null)} />
       )}
       
-      {/* Global AI ChatBot & Feedback (Hidden on Video Studio to prevent overlapping studio panels) */}
-      {activeView !== 'chat' && activeView !== 'video' && <ChatBot />}
-      {activeView !== 'video' && <FeedbackButton />}
+      {/* Global AI ChatBot & Feedback (Hidden on Video Studio & Admin to prevent overlapping studio panels) */}
+      {activeView !== 'chat' && activeView !== 'video' && activeView !== 'admin' && <ChatBot />}
+      {activeView !== 'video' && activeView !== 'admin' && <FeedbackButton />}
     </div>
   );
 }

@@ -96,8 +96,12 @@ export async function cancelAllPrayerNotifications(): Promise<void> {
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     const pending = await LocalNotifications.getPending();
-    if (pending.notifications.length > 0) {
-      await LocalNotifications.cancel({ notifications: pending.notifications });
+    const prayerNotifications = pending.notifications.filter((n) => {
+      const extraType = (n.extra as { type?: string } | undefined)?.type;
+      return (n.id >= 1 && n.id <= 100) || extraType === 'prayer';
+    });
+    if (prayerNotifications.length > 0) {
+      await LocalNotifications.cancel({ notifications: prayerNotifications });
     }
   } catch (e) {
     console.error('[Notifications] Cancel failed:', e);
@@ -149,6 +153,7 @@ async function doScheduleFromCalendar(
           smallIcon: 'ic_notification',
           iconColor: '#c5a059',
           autoCancel: true,
+          extra: { type: 'prayer', prayerKey: key },
         });
       }
       if (notifications.length >= 60) break;
@@ -273,9 +278,9 @@ export function initLifecycleListeners(
   }
 
   // date-change watcher
-  let lastDate = new Date().toISOString().slice(0, 10);
+  let lastDate = getTodayKey();
   const dateInterval = setInterval(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getTodayKey();
     if (today !== lastDate) {
       lastDate = today;
       console.log('[Notifications] Date changed, triggering smartReschedule...');
@@ -285,9 +290,9 @@ export function initLifecycleListeners(
 
   return () => {
     _isInitialized = false;
-    // Note: _hasEverInitialized stays true to prevent double initialization
+    _hasEverInitialized = false;
     if (listener) {
-      listener.then(l => l.remove());
+      listener.then(l => l.remove()).catch(() => {});
     }
     clearInterval(dateInterval);
   };

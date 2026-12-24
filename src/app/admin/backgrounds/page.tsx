@@ -7,7 +7,10 @@ import { collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, serverTime
 import { Trash, Lock, ArrowLeft, Loader2, Check, Video, Image as ImageIcon, Settings, X, Plus, Play, Save } from "lucide-react";
 import Link from "next/link";
 
-const ADMIN_EMAIL = "youssefosama@gmail.com";
+const VERIFIED_ADMIN_EMAILS = new Set([
+  "youssefosama@gmail.com",
+  "youssef@yaqeen.app",
+]);
 
 export default function AdminBackgroundsPage() {
   const [isAdmin, setIsAdmin] = useState(false);
@@ -42,21 +45,35 @@ export default function AdminBackgroundsPage() {
     let unsub: any = null;
 
     initFirebase().then(() => {
-      unsub = onAuthStateChanged(auth, (user) => {
-        if (active) {
-          const emailLower = user?.email?.toLowerCase() || "";
-          // Removed displayName check
-          if (user && (
-            emailLower === "youssefosama@gmail.com" ||
-            emailLower === "youssef@yaqeen.app" ||
-            emailLower.includes("youssef")
-          )) {
+      if (!active || !auth) {
+        if (active) setLoading(false);
+        return;
+      }
+      unsub = onAuthStateChanged(auth, async (user) => {
+        if (!active) return;
+        if (!user) {
+          setIsAdmin(false);
+          setLoading(false);
+          return;
+        }
+        try {
+          const emailLower = user.email?.toLowerCase() || "";
+          const tokenResult = await user.getIdTokenResult();
+          const hasAdminClaim = tokenResult?.claims?.admin === true;
+          const isVerifiedAdminEmail =
+            VERIFIED_ADMIN_EMAILS.has(emailLower) && user.emailVerified === true;
+
+          if (!active) return;
+          if (hasAdminClaim || isVerifiedAdminEmail) {
             setIsAdmin(true);
             fetchItems();
           } else {
             setIsAdmin(false);
           }
-          setLoading(false);
+        } catch {
+          if (active) setIsAdmin(false);
+        } finally {
+          if (active) setLoading(false);
         }
       });
     });

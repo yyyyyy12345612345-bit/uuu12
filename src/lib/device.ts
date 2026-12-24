@@ -140,23 +140,37 @@ export async function isApkInstalled(): Promise<boolean> {
   
   // Try to detect via custom URL scheme (the APK should register this)
   return new Promise((resolve) => {
-    const timeout = setTimeout(() => resolve(false), 800);
-    
+    let settled = false;
+    let iframe: HTMLIFrameElement | null = null;
+
+    const handleFocus = () => finish(true);
+
+    const cleanup = () => {
+      clearTimeout(timeout);
+      window.removeEventListener('focus', handleFocus);
+      if (iframe && iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+      iframe = null;
+    };
+
+    const finish = (installed: boolean) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(installed);
+    };
+
+    const timeout = setTimeout(() => finish(false), 800);
+
     try {
-      const iframe = document.createElement('iframe');
+      window.addEventListener('focus', handleFocus, { once: true });
+      iframe = document.createElement('iframe');
       iframe.style.display = 'none';
       iframe.src = 'yaqeen://check';
       document.body.appendChild(iframe);
-      
-      // If the app handles the custom scheme, it will respond
-      window.addEventListener('focus', () => {
-        clearTimeout(timeout);
-        document.body.removeChild(iframe);
-        resolve(true);
-      }, { once: true });
     } catch {
-      clearTimeout(timeout);
-      resolve(false);
+      finish(false);
     }
   });
 }

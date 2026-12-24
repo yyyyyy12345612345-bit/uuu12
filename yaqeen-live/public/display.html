@@ -75,24 +75,6 @@
       --card-accent: #fde68a;
       --card-glow: rgba(251, 113, 133, 0.3);
     }
-    body[data-theme="sapphire_night"] {
-      --card-bg: linear-gradient(135deg, rgba(10, 22, 51, 0.95) 0%, rgba(2, 5, 15, 0.98) 100%);
-      --card-border: #60a5fa;
-      --card-accent: #e0f2fe;
-      --card-glow: rgba(96, 165, 250, 0.3);
-    }
-    body[data-theme="emerald_garden"] {
-      --card-bg: linear-gradient(135deg, rgba(7, 40, 26, 0.95) 0%, rgba(1, 11, 7, 0.98) 100%);
-      --card-border: #34d399;
-      --card-accent: #fef3c7;
-      --card-glow: rgba(52, 211, 153, 0.3);
-    }
-    body[data-theme="rose_dawn"] {
-      --card-bg: linear-gradient(135deg, rgba(42, 15, 28, 0.95) 0%, rgba(11, 4, 8, 0.98) 100%);
-      --card-border: #fb7185;
-      --card-accent: #fde68a;
-      --card-glow: rgba(251, 113, 133, 0.3);
-    }
     body[data-theme="minimal_cinema"] {
       --card-bg: linear-gradient(135deg, rgba(9, 13, 22, 0.88) 0%, rgba(3, 5, 10, 0.94) 100%);
       --card-border: #cbd5e1;
@@ -908,7 +890,12 @@
       });
 
       try {
-        const es = new EventSource("/api/live/events");
+        const urlToken = new URLSearchParams(window.location.search).get("token");
+        const adminToken = (urlToken || localStorage.getItem("yaqeen_admin_token") || "").trim();
+        const eventsUrl = adminToken
+          ? `/api/live/events?token=${encodeURIComponent(adminToken)}`
+          : "/api/live/events";
+        const es = new EventSource(eventsUrl);
         es.onmessage = (e) => {
           try {
             const msg = JSON.parse(e.data);

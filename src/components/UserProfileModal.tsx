@@ -36,23 +36,58 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
     return uid1 < uid2 ? `${uid1}_${uid2}` : `${uid2}_${uid1}`;
   };
 
+  const fetchPublicTargetProfile = async (cancelledRef: { current: boolean }) => {
+    try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = await auth?.currentUser?.getIdToken().catch(() => null);
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch("/api/users/public", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "get", uids: [userId] }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const profile = data?.users?.[userId] || data?.list?.[0] || null;
+        if (!cancelledRef.current) {
+          if (profile) {
+            setTargetUser(profile);
+          } else {
+            onClose();
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[Profile] public user fetch error:", err);
+    } finally {
+      if (!cancelledRef.current) setLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!userId || !db) return;
 
+    const cancelledRef = { current: false };
     setLoading(true);
 
-    // 1. Fetch target user doc
-    const unsubUser = onSnapshot(doc(db, "users", userId), (snap) => {
-      if (snap.exists()) {
-        setTargetUser(snap.data());
-      } else {
-        onClose();
-      }
-      setLoading(false);
-    }, (err) => {
-      console.warn("[Profile] user snapshot error:", err.message);
-      setLoading(false);
-    });
+    // 1. Fetch target user profile (owner uses direct doc; cross-user uses safe /api/users/public with Bearer token)
+    let unsubUser = () => {};
+    if (myUid && userId === myUid) {
+      unsubUser = onSnapshot(doc(db, "users", userId), (snap) => {
+        if (snap.exists()) {
+          setTargetUser(snap.data());
+        } else {
+          onClose();
+        }
+        setLoading(false);
+      }, (err) => {
+        console.warn("[Profile] user snapshot error:", err.message);
+        setLoading(false);
+      });
+    } else {
+      fetchPublicTargetProfile(cancelledRef);
+    }
 
     // 2. Fetch current user data (to pass their name/avatar when sending requests or starting duels)
     if (myUid) {
@@ -72,6 +107,9 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
       unsubFriendship = onSnapshot(doc(db, "friendships", friendshipId), (friendshipSnap) => {
         if (friendshipSnap.exists()) {
           setRelation("friends");
+          if (userId !== myUid) {
+            fetchPublicTargetProfile(cancelledRef);
+          }
         } else {
           // If not friends, check pending requests
           const reqSentRef = doc(db, "friend_requests", `${myUid}_${userId}`);
@@ -131,6 +169,7 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
     }
 
     return () => {
+      cancelledRef.current = true;
       unsubUser();
       unsubFriendship();
       unsubFollowers();
@@ -268,29 +307,27 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
 
   const handleStartDuel = async () => {
     if (!myUid || !userId || !db || actionLoading) return;
-    if (!await window.confirm(`هل أنت مستعد لتحدي ${targetUser.displayName} في مبارزة نقاط إيمانية لمدة 3 أيام؟ ⚔️`)) return;
+    if (!await window.confirm(`هل أنت مستعد لدعوة ${targetUser.displayName} لمبارزة نقاط إيمانية لمدة 3 أيام؟ ⚔️`)) return;
     setActionLoading(true);
     try {
-      // Check if there is already an active duel between these two users
-      const activeDuelsQuery = query(
+      // Check if there is already an active or pending duel between these two users
+      const existingDuelsQuery = query(
         collection(db, "duels"),
-        where("participants", "array-contains", myUid),
-        where("status", "==", "active")
+        where("participants", "array-contains", myUid)
       );
-      const activeDuelsSnap = await getDocs(activeDuelsQuery);
-      
-      // Filter duels to see if opponent is our target friend
-      const alreadyDueling = activeDuelsSnap.docs.some(doc => {
-        const data = doc.data();
-        return data.participants.includes(userId);
-      });
+      const existingDuelsSnap = await getDocs(existingDuelsQuery);
+      const existingDuel = existingDuelsSnap.docs
+        .map(d => d.data())
+        .find(data => (data.status === "active" || data.status === "pending") && data.participants?.includes(userId));
 
-      if (alreadyDueling) {
-        alert("توجد مبارزة نشطة بالفعل بينكما حالياً!");
+      if (existingDuel) {
+        alert(
+          existingDuel.status === "active"
+            ? "توجد مبارزة نشطة بالفعل بينكما حالياً!"
+            : "يوجد طلب تحدي معلق بالفعل بينكما بانتظار القبول."
+        );
         return;
       }
-
-      const endsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000); // 3 days
 
       const duelData = {
         participants: [myUid, userId],
@@ -303,9 +340,9 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
           [userId]: targetUser.photoURL || ""
         },
         creatorId: myUid,
-        status: "active",
+        status: "pending",
         createdAt: serverTimestamp(),
-        endsAt: endsAt.toISOString(),
+        endsAt: null,
         startPoints: {
           [myUid]: currentUserData?.totalPoints || 0,
           [userId]: targetUser.totalPoints || 0
@@ -325,11 +362,11 @@ export function UserProfileModal({ userId, onClose }: UserProfileModalProps) {
       };
 
       await addDoc(collection(db, "duels"), duelData);
-      alert("⚔️ تم بدء المبارزة بنجاح! سابق صديقك الآن في الطاعات والأذكار واجمع النقاط ليفوز الأحرص!");
+      alert("⚔️ تم إرسال طلب المبارزة بنجاح! بانتظار قبول صديقك لتبدأ المنافسة.");
       onClose();
     } catch (e) {
       console.error(e);
-      alert("حدث خطأ أثناء بدء التحدي");
+      alert("حدث خطأ أثناء إرسال التحدي");
     } finally {
       setActionLoading(false);
     }

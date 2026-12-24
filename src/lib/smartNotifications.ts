@@ -10,8 +10,8 @@
  * 6. Salawat audio reminder (public/audio/salawat.mp3) with custom interval
  */
 
-import { db, auth } from './firebase';
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db, auth, initFirebase } from './firebase';
+import { doc, getDoc } from 'firebase/firestore';
 
 // ─── Storage Keys ────────────────────────────────────────────────────────────
 const DAILY_REMINDER_KEY = 'smart_notif_daily_last';
@@ -19,6 +19,14 @@ const KAHF_REMINDER_KEY = 'smart_notif_kahf_last';
 const NOTIF_SETTINGS_KEY = 'user_notif_settings';
 const USER_DAILY_POINTS_KEY = 'user_daily_points_cache';
 const ATHKAR_REMINDER_KEY = 'smart_notif_athkar_last';
+const ATHKAR_COOLDOWN_KEY = 'smart_notif_athkar_cooldown_ts';
+
+function getLocalDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 export interface NotifSettings {
@@ -34,9 +42,10 @@ export interface NotifSettings {
 }
 
 interface UserPointsCache {
-  date: string;
-  points: number;
-  lastOpenDate: string;
+  date?: string;
+  points?: number;
+  startTotalPoints?: number;
+  lastOpenDate?: string;
 }
 
 // ─── Defaults ─────────────────────────────────────────────────────────────────
@@ -149,6 +158,7 @@ interface SmartContext {
 }
 
 async function fetchUserSmartContext(): Promise<SmartContext | null> {
+  await initFirebase();
   const user = auth?.currentUser;
   if (!user || !db) return null;
 
@@ -157,41 +167,87 @@ async function fetchUserSmartContext(): Promise<SmartContext | null> {
     if (!snap.exists()) return null;
 
     const data = snap.data();
-    const today = new Date().toDateString();
+    const now = new Date();
+    const todayKey = getLocalDateKey(now);
+    const yesterdayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayKey = getLocalDateKey(yesterdayDate);
+
     const lastOpen = data.lastActive
       ? (typeof data.lastActive === 'string'
           ? new Date(data.lastActive)
           : data.lastActive.toDate?.() ?? new Date(data.lastActive))
       : null;
 
-    const lastOpenDate = lastOpen ? lastOpen.toDateString() : '';
+    const lastOpenDate = lastOpen ? getLocalDateKey(lastOpen) : '';
     let daysMissed = 0;
 
-    if (lastOpenDate) {
-      const diff = Date.now() - (lastOpen?.getTime() ?? Date.now());
-      daysMissed = Math.floor(diff / (1000 * 60 * 60 * 24));
+    if (lastOpen && !isNaN(lastOpen.getTime())) {
+      const diff = Date.now() - lastOpen.getTime();
+      daysMissed = Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
     }
 
-    // Cache today's points
-    const cached: UserPointsCache = JSON.parse(
-      localStorage.getItem(USER_DAILY_POINTS_KEY) || '{}'
-    );
-    const yesterdayPoints = cached.date === today ? 0 : (cached.points ?? 0);
+    const currentTotal = typeof data.totalPoints === 'number' ? data.totalPoints : 0;
 
-    // Update cache with today's points
-    localStorage.setItem(
-      USER_DAILY_POINTS_KEY,
-      JSON.stringify({
-        date: today,
-        points: data.totalPoints ?? 0,
-        lastOpenDate,
-      })
-    );
+    let cached: UserPointsCache = {};
+    try {
+      cached = JSON.parse(localStorage.getItem(USER_DAILY_POINTS_KEY) || '{}') || {};
+    } catch {
+      cached = {};
+    }
+
+    let rawYesterdayDelta = 0;
+
+    // 1. Prefer exact daily stats record from Firestore for yesterday
+    try {
+      const yesterdayStatsSnap = await getDoc(doc(db, 'users', user.uid, 'stats', yesterdayKey));
+      if (yesterdayStatsSnap.exists()) {
+        const statPoints = Number(yesterdayStatsSnap.data()?.points ?? 0);
+        if (Number.isFinite(statPoints) && statPoints > 0) {
+          rawYesterdayDelta = statPoints;
+        }
+      }
+    } catch {}
+
+    // 2. Fallback to comparing totalPoints snapshots cleanly (never announce lifetime totalPoints)
+    if (rawYesterdayDelta <= 0 && cached.date && cached.date !== todayKey) {
+      const baseline =
+        typeof cached.startTotalPoints === 'number'
+          ? cached.startTotalPoints
+          : typeof cached.points === 'number'
+            ? cached.points
+            : null;
+      if (baseline !== null) {
+        rawYesterdayDelta = currentTotal - baseline;
+      }
+    }
+
+    const yesterdayPoints =
+      rawYesterdayDelta > 0 && rawYesterdayDelta <= 2000
+        ? Math.round(rawYesterdayDelta)
+        : 0;
+
+    // Update cache with today's snapshot (preserving start-of-day baseline if already set today)
+    const startTotalPoints =
+      cached.date === todayKey && typeof cached.startTotalPoints === 'number'
+        ? cached.startTotalPoints
+        : currentTotal;
+
+    try {
+      localStorage.setItem(
+        USER_DAILY_POINTS_KEY,
+        JSON.stringify({
+          date: todayKey,
+          points: currentTotal,
+          startTotalPoints,
+          lastOpenDate,
+        })
+      );
+    } catch {}
 
     return {
       userName: data.displayName || data.username || 'أخي الكريم',
       yesterdayPoints,
-      totalPoints: data.totalPoints ?? 0,
+      totalPoints: currentTotal,
       lastOpenDate,
       daysMissed,
     };
@@ -210,7 +266,7 @@ function generateSmartMessage(ctx: SmartContext): { title: string; body: string 
     const missedDays = ctx.daysMissed;
     return {
       title: `🌙 نشتاق إليك ${name}!`,
-      body: `${missedDays} أيام بدون قرآن! عودتك بحسنة واحدة أحسن من الغياب. افتح سكينة الآن 💚`,
+      body: `${missedDays} أيام بدون قرآن! عودتك بحسنة واحدة أحسن من الغياب. افتح يقين الآن 💚`,
     };
   }
 
@@ -224,7 +280,7 @@ function generateSmartMessage(ctx: SmartContext): { title: string; body: string 
   if (ctx.daysMissed === 1) {
     return {
       title: `⚡ ${name}، أمس غبت!`,
-      body: `أمس لم تفتح سكينة. اليوم عوّض وابدأ من حيث توقفت 📖`,
+      body: `أمس لم تفتح يقين. اليوم عوّض وابدأ من حيث توقفت 📖`,
     };
   }
 
@@ -235,7 +291,7 @@ function generateSmartMessage(ctx: SmartContext): { title: string; body: string 
     if (yp >= 500) {
       return {
         title: `🏆 بطل! امس جبت ${yp} نقطة`,
-        body: `رقم مميز! هل تقدر تكرره اليوم؟ تحداك تجيب أكتر 💪 افتح سكينة الآن`,
+        body: `رقم مميز! هل تقدر تكرره اليوم؟ تحداك تجيب أكتر 💪 افتح يقين الآن`,
       };
     }
 
@@ -288,12 +344,12 @@ function generateSmartMessage(ctx: SmartContext): { title: string; body: string 
       body: 'اقرأ القرآن واكسب النقاط! كل حرف بعشر حسنات 🤍',
     },
     {
-      title: '🌙 سكينة تنتظرك',
+      title: '🌙 يقين ينتظرك',
       body: 'خُذ دقيقة مع كلام الله. قلبك يحتاجها 💚',
     },
     {
       title: '📿 لا تنسَ القرآن',
-      body: 'تلاوة يومية = قلب مطمئن. افتح سكينة الآن 🤍',
+      body: 'تلاوة يومية = قلب مطمئن. افتح يقين الآن 🤍',
     },
   ];
 
@@ -326,7 +382,7 @@ export async function checkDailyReminder(): Promise<void> {
     // Fallback for non-logged-in users
     const defaults = [
       { title: '📖 وقت القرآن', body: 'ابدأ يومك بآيات من القرآن الكريم 🌙' },
-      { title: '🌿 سكينة تنتظرك', body: 'قراءة القرآن تجلب السكينة والراحة 💚' },
+      { title: '🌿 يقين ينتظرك', body: 'قراءة القرآن تجلب الطمأنينة والراحة 💚' },
     ];
     const msg = defaults[Math.floor(Math.random() * defaults.length)];
     title = msg.title;
@@ -404,21 +460,40 @@ const ATHKAR_REMINDERS = [
 export function checkAthkarReminders(): void {
   const settings = getNotifSettings();
   if (!settings.allowNotifications || !settings.athkarReminders) return;
+  if (typeof localStorage === 'undefined') return;
 
   const now = new Date();
   const currentHour = now.getHours();
-  const today = now.toDateString();
+  const today = getLocalDateKey(now);
 
-  // Check which athkar reminders should be shown
-  ATHKAR_REMINDERS.forEach((reminder) => {
+  // Prune stale smart_notif_athkar_last_* keys from previous days
+  const keyPrefix = `${ATHKAR_REMINDER_KEY}_`;
+  const todaySuffix = `_${today}`;
+  try {
+    const staleKeys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(keyPrefix) && !k.endsWith(todaySuffix)) {
+        staleKeys.push(k);
+      }
+    }
+    staleKeys.forEach((k) => localStorage.removeItem(k));
+  } catch {}
+
+  // Enforce a 60-minute cooldown between athkar notifications
+  const lastAnyTimestamp = Number(localStorage.getItem(ATHKAR_COOLDOWN_KEY) || '0');
+  if (Number.isFinite(lastAnyTimestamp) && Date.now() - lastAnyTimestamp < 60 * 60 * 1000) {
+    return;
+  }
+
+  // Fire at most 1 athkar notification per check
+  for (const reminder of ATHKAR_REMINDERS) {
     const { start, end } = reminder.timeRange;
-    
-    // Check if current time is within the reminder's time range
+
     if (currentHour >= start && currentHour < end) {
       const reminderKey = `${ATHKAR_REMINDER_KEY}_${reminder.id}_${today}`;
       const lastShown = localStorage.getItem(reminderKey);
-      
-      // Only show once per day per reminder type
+
       if (lastShown !== today) {
         showNotification(
           reminder.title,
@@ -428,9 +503,11 @@ export function checkAthkarReminders(): void {
           true
         );
         localStorage.setItem(reminderKey, today);
+        localStorage.setItem(ATHKAR_COOLDOWN_KEY, String(Date.now()));
+        break;
       }
     }
-  });
+  }
 }
 
 // ─── Salawat Reminder ─────────────────────────────────────────────────────────

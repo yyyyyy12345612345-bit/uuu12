@@ -365,28 +365,28 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                             <item.icon className="w-5 h-5" />
                           </div>
                           <div>
-                            <h4 className="text-zinc-950 text-base font-black">{item.title}</h4>
+                            <h4 className="text-foreground text-base font-black">{item.title}</h4>
                             <p className="text-[10px] uppercase font-mono font-black" style={{ color: item.color }}>طريقة العمل والمميزات</p>
                           </div>
                         </div>
 
                         {/* Description */}
-                        <p className="text-zinc-700 text-xs leading-relaxed font-bold">{item.desc}</p>
+                        <p className="text-foreground/85 text-xs leading-relaxed font-bold">{item.desc}</p>
 
                         {/* Steps */}
                         <div className="space-y-2">
-                          <span className="text-[10px] font-black text-zinc-400 block">طريقة الاستخدام بالتفصيل:</span>
-                          <ol className="space-y-2 text-xs text-zinc-600 list-decimal pr-4 leading-relaxed font-bold">
+                          <span className="text-[10px] font-black text-muted-foreground block">طريقة الاستخدام بالتفصيل:</span>
+                          <ol className="space-y-2 text-xs text-foreground/80 list-decimal pr-4 leading-relaxed font-bold">
                             {item.steps.map((step, idx) => (
-                              <li key={idx} className="marker:text-[#b8860b]">{step}</li>
+                              <li key={idx} className="marker:text-accent">{step}</li>
                             ))}
                           </ol>
                         </div>
 
                         {/* Features List */}
                         <div className="space-y-2">
-                          <span className="text-[10px] font-black text-zinc-400 block">المميزات الحصرية:</span>
-                          <ul className="space-y-1.5 text-xs text-zinc-600 list-disc pr-4 leading-relaxed font-bold">
+                          <span className="text-[10px] font-black text-muted-foreground block">المميزات الحصرية:</span>
+                          <ul className="space-y-1.5 text-xs text-foreground/80 list-disc pr-4 leading-relaxed font-bold">
                             {item.features.map((feature, idx) => (
                               <li key={idx} className="marker:text-primary">{feature}</li>
                             ))}
@@ -395,10 +395,10 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
 
                         {/* Rules and Points Box */}
                         {item.rules && (
-                          <div className="p-3 bg-zinc-50 border border-zinc-100 rounded-xl flex items-start gap-2.5">
-                            <Info className="w-4 h-4 text-[#b8860b] shrink-0 mt-0.5" />
-                            <div className="text-[11px] text-zinc-500 font-bold leading-normal">
-                              <span className="font-black text-zinc-800">قواعد ونقاط: </span>
+                          <div className="p-3 bg-secondary/60 border border-border rounded-xl flex items-start gap-2.5">
+                            <Info className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                            <div className="text-[11px] text-muted-foreground font-bold leading-normal">
+                              <span className="font-black text-foreground">قواعد ونقاط: </span>
                               {item.rules}
                             </div>
                           </div>
@@ -408,7 +408,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                         <div className="pt-2">
                           <button
                             onClick={() => handleFeatureClick(item.path)}
-                            className="px-5 py-2.5 rounded-xl text-white font-black text-xs transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-2 cursor-pointer"
+                            className="force-dark px-5 py-2.5 rounded-xl text-white font-black text-xs transition-all hover:scale-105 active:scale-95 shadow-md flex items-center gap-2 cursor-pointer"
                             style={{ background: `linear-gradient(135deg, ${item.color}, #333333)` }}
                           >
                             <span>{item.btnLabel}</span>
@@ -436,51 +436,51 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                 className="space-y-5"
               >
                 <div className="text-center">
-                  <h3 className="text-xl md:text-2xl font-black text-zinc-950">انضم لعائلة يقين الآن 🏆</h3>
-                  <p className="text-zinc-400 text-xs mt-1 font-bold">اختر نوع التسجيل لحفظ بياناتك ونقاطك</p>
+                  <h3 className="text-xl md:text-2xl font-black text-foreground">انضم لعائلة يقين الآن 🏆</h3>
+                  <p className="text-muted-foreground text-xs mt-1 font-bold">اختر نوع التسجيل لحفظ بياناتك ونقاطك</p>
                 </div>
 
                 {/* Comparison Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-1 text-right">
                   
                   {/* Indirect Card */}
-                  <div className="p-5 bg-amber-500/[0.01] border border-amber-500/15 rounded-3xl flex flex-col justify-between gap-4 shadow-sm relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-16 h-16 bg-[#d4af37]/10 rounded-full blur-xl pointer-events-none" />
+                  <div className="p-5 bg-amber-500/[0.04] dark:bg-amber-500/10 border border-amber-500/25 rounded-3xl flex flex-col justify-between gap-4 shadow-sm relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-16 h-16 bg-accent/10 rounded-full blur-xl pointer-events-none" />
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 justify-start">
-                        <span className="p-1 rounded-lg bg-amber-500/10 text-amber-600 border border-amber-500/10">
+                        <span className="p-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                           <UserCheck className="w-4.5 h-4.5" />
                         </span>
-                        <h4 className="text-zinc-900 text-xs font-black">تسجيل غير مباشر فوري</h4>
+                        <h4 className="text-foreground text-xs font-black">تسجيل غير مباشر فوري</h4>
                       </div>
-                      <p className="text-zinc-500 text-[11px] leading-relaxed font-bold">
+                      <p className="text-muted-foreground text-[11px] leading-relaxed font-bold">
                         إنشاء حساب فوري. لا يُشترط إدخال بيانات حقيقية (كالاسم أو الإيميل)، ولكن يُفضل كتابة رقم هاتف حقيقي لسهولة الدعم والاستفسار لاحقاً.
                       </p>
                     </div>
                     <button
                       onClick={() => triggerAuth("signupInfo", "indirect")}
-                      className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-[#d4af37] text-white font-black text-[11px] rounded-xl transition-all shadow-md active:scale-95 cursor-pointer relative z-10"
+                      className="force-dark w-full py-2.5 bg-gradient-to-r from-amber-500 to-[#d4af37] text-white font-black text-[11px] rounded-xl transition-all shadow-md active:scale-95 cursor-pointer relative z-10"
                     >
                       حساب سريع غير مباشر 👤
                     </button>
                   </div>
 
                   {/* Direct Card */}
-                  <div className="p-5 bg-blue-500/[0.01] border border-blue-500/15 rounded-3xl flex flex-col justify-between gap-4 shadow-sm opacity-90">
+                  <div className="p-5 bg-blue-500/[0.04] dark:bg-blue-500/10 border border-blue-500/25 rounded-3xl flex flex-col justify-between gap-4 shadow-sm">
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 justify-start">
-                        <span className="p-1 rounded-lg bg-blue-500/10 text-blue-600 border border-blue-500/10">
+                        <span className="p-1 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                           <ShieldCheck className="w-4 h-4" />
                         </span>
-                        <h4 className="text-zinc-900 text-xs font-black">تسجيل مباشر (مستحسن)</h4>
+                        <h4 className="text-foreground text-xs font-black">تسجيل مباشر (مستحسن)</h4>
                       </div>
-                      <p className="text-zinc-500 text-[11px] leading-relaxed font-bold">
+                      <p className="text-muted-foreground text-[11px] leading-relaxed font-bold">
                         يتطلب تفعيل الكود OTP عبر بريدك الإلكتروني. يحافظ على أمان حسابك الكامل وحصيلة نقاطك وتحدياتك اليومية.
                       </p>
                     </div>
                     <button
                       onClick={() => triggerAuth("signupInfo", "direct")}
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-[11px] rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
+                      className="force-dark w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-black text-[11px] rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
                     >
                       حساب مباشر وآمن 🔐
                     </button>
@@ -489,17 +489,17 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                 </div>
 
                 {/* Footer Controls for Auth Slide */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-zinc-100">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border">
                   <button
                     onClick={() => triggerAuth("login")}
-                    className="text-xs text-zinc-500 hover:text-zinc-900 font-bold transition-all cursor-pointer"
+                    className="text-xs text-muted-foreground hover:text-foreground font-bold transition-all cursor-pointer"
                   >
-                    لديك حساب بالفعل؟ <span className="text-[#b8860b] font-black">تسجيل الدخول</span>
+                    لديك حساب بالفعل؟ <span className="text-accent font-black">تسجيل الدخول</span>
                   </button>
 
                   <button
                     onClick={handleSkipAuth}
-                    className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-black transition-all border border-zinc-200 active:scale-95 cursor-pointer"
+                    className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-foreground rounded-xl text-xs font-black transition-all border border-border active:scale-95 cursor-pointer"
                   >
                     تخطي والتصفح كزائر 🌍
                   </button>
@@ -511,7 +511,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
         </div>
 
         {/* Footer & Navigation Controls */}
-        <div className="p-5 border-t border-zinc-100 flex items-center justify-between z-10 bg-zinc-50/50">
+        <div className="p-5 border-t border-border flex items-center justify-between z-10 bg-secondary/50">
           {/* Progress dots */}
           <div className="flex gap-2">
             {[...Array(totalSlides)].map((_, i) => (
@@ -519,7 +519,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
                 key={i}
                 onClick={() => changeSlide(i)}
                 className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  currentSlide === i ? "w-5 bg-[#b8860b]" : "w-1.5 bg-zinc-300 hover:bg-zinc-400"
+                  currentSlide === i ? "w-5 bg-accent" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
                 }`}
               />
             ))}
@@ -530,7 +530,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
             {currentSlide > 0 && (
               <button
                 onClick={() => changeSlide(currentSlide - 1)}
-                className="px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 transition-all flex items-center gap-1.5 text-xs font-bold active:scale-95 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground border border-border transition-all flex items-center gap-1.5 text-xs font-bold active:scale-95 cursor-pointer"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
                 <span>السابق</span>
@@ -540,7 +540,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
             {currentSlide < totalSlides - 1 ? (
               <button
                 onClick={() => changeSlide(currentSlide + 1)}
-                className="px-4 py-2 rounded-xl bg-[#b8860b] hover:brightness-110 text-white transition-all flex items-center gap-1.5 text-xs font-black active:scale-95 shadow-lg shadow-amber-500/10 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-accent hover:brightness-110 text-accent-foreground transition-all flex items-center gap-1.5 text-xs font-black active:scale-95 shadow-lg shadow-amber-500/10 cursor-pointer"
               >
                 <span>التالي</span>
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -548,7 +548,7 @@ export function OnboardingOverlay({ onClose }: OnboardingOverlayProps) {
             ) : (
               <button
                 onClick={handleFinish}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-black text-xs transition-all flex items-center gap-1.5 active:scale-95 shadow-lg shadow-emerald-500/10 cursor-pointer"
+                className="force-dark px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:brightness-110 text-white font-black text-xs transition-all flex items-center gap-1.5 active:scale-95 shadow-lg shadow-emerald-500/10 cursor-pointer"
               >
                 <span>إنهاء واستكشاف</span>
                 <CheckCircle className="w-3.5 h-3.5" />

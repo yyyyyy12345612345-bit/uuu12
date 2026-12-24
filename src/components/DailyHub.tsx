@@ -13,8 +13,8 @@ import {
   addIstighfarPoints,
   addSalawatPoints,
 } from "@/lib/points";
-import { useRouter } from "next/navigation";
 import { collection, query, where, getDocs, limit, doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { onAuthStateChanged } from "firebase/auth";
 import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import {
   CheckCircle2,
@@ -37,20 +37,21 @@ import {
   HandHeart,
   Brain,
 } from "lucide-react";
-import { db, auth } from "@/lib/firebase";
+import { db, auth, initFirebase } from "@/lib/firebase";
 import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 
 export function DailyHub() {
   const [athkarProgress, setAthkarProgress] = useState<Record<string, number>>({});
+  const athkarProgressRef = useRef<Record<string, number>>({});
+  athkarProgressRef.current = athkarProgress;
   const [globalQuests, setGlobalQuests] = useState<any[]>([]);
   const [completedQuestIds, setCompletedQuestIds] = useState<Set<string>>(new Set());
   const [userData, setUserData] = useState<any>(null);
-  const router = useRouter();
 
   // Daily Goal state
   const [dailyGoal] = useState<number>(10);
-  const [pagesRead, setPagesRead] = useState<number>(3);
+  const [pagesRead, setPagesRead] = useState<number>(0);
 
   // Sibha state
   const [sibhaCount, setSibhaCount] = useState<number>(0);
@@ -113,58 +114,84 @@ export function DailyHub() {
   };
 
   useEffect(() => {
-    const user = auth?.currentUser;
-    let unsubscribeUser: (() => void) | undefined;
-    if (user && db) {
-      unsubscribeUser = onSnapshot(
-        doc(db, "users", user.uid),
-        (snap) => {
-          if (snap.exists()) {
-            setUserData(snap.data());
-          }
-        },
-        (err) => {
-          console.warn("[DailyHub] user snapshot error:", err.message);
-        }
-      );
-    }
-
     const savedProgress = localStorage.getItem("athkar_progress");
     const savedGoalDate = localStorage.getItem("daily_goal_date");
     const today = new Date().toDateString();
 
-    if (savedProgress) setAthkarProgress(JSON.parse(savedProgress));
+    if (savedProgress) {
+      try {
+        setAthkarProgress(JSON.parse(savedProgress));
+      } catch {}
+    }
 
     if (savedGoalDate === today) {
       const savedPages = localStorage.getItem("pages_read");
-      if (savedPages) setPagesRead(parseInt(savedPages, 10));
+      if (savedPages) setPagesRead(parseInt(savedPages, 10) || 0);
 
       const savedSibha = localStorage.getItem("sibha_count");
-      if (savedSibha) setSibhaCount(parseInt(savedSibha, 10));
+      if (savedSibha) setSibhaCount(parseInt(savedSibha, 10) || 0);
 
       const savedIstighfar = localStorage.getItem("istighfar_count");
-      if (savedIstighfar) setIstighfarCount(parseInt(savedIstighfar, 10));
+      if (savedIstighfar) setIstighfarCount(parseInt(savedIstighfar, 10) || 0);
 
       const savedSalawat = localStorage.getItem("salawat_count");
-      if (savedSalawat) setSalawatCount(parseInt(savedSalawat, 10));
+      if (savedSalawat) setSalawatCount(parseInt(savedSalawat, 10) || 0);
     } else {
       localStorage.setItem("daily_goal_date", today);
-      localStorage.setItem("pages_read", "3");
+      localStorage.setItem("pages_read", "0");
       localStorage.setItem("sibha_count", "0");
       localStorage.setItem("istighfar_count", "0");
       localStorage.setItem("salawat_count", "0");
 
-      setPagesRead(3);
+      setPagesRead(0);
       setSibhaCount(0);
       setIstighfarCount(0);
       setSalawatCount(0);
       setAthkarProgress({});
     }
 
-    fetchGlobalQuests();
-    fetchCompletedQuests();
+    let cancelled = false;
+    let unsubscribeAuth: (() => void) | undefined;
+    let unsubscribeUser: (() => void) | undefined;
+
+    (async () => {
+      await initFirebase();
+      if (cancelled) return;
+
+      fetchGlobalQuests();
+
+      if (auth) {
+        unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+          if (cancelled) return;
+          if (unsubscribeUser) {
+            unsubscribeUser();
+            unsubscribeUser = undefined;
+          }
+
+          if (user && db) {
+            fetchCompletedQuests(user.uid);
+            unsubscribeUser = onSnapshot(
+              doc(db, "users", user.uid),
+              (snap) => {
+                if (!cancelled && snap.exists()) {
+                  setUserData(snap.data());
+                }
+              },
+              (err) => {
+                console.warn("[DailyHub] user snapshot error:", err.message);
+              }
+            );
+          } else {
+            setUserData(null);
+            setCompletedQuestIds(new Set());
+          }
+        });
+      }
+    })();
 
     return () => {
+      cancelled = true;
+      if (unsubscribeAuth) unsubscribeAuth();
       if (unsubscribeUser) unsubscribeUser();
     };
   }, []);
@@ -176,7 +203,7 @@ export function DailyHub() {
           entries.forEach((entry) => {
             if (entry.isIntersecting) {
               const thikrId = entry.target.getAttribute("data-thikr-id");
-              if (thikrId) {
+              if (thikrId && athkarProgressRef.current) {
                 endThikrTimer(1).then((res) => {
                   if (res?.success) console.log("Earned point for Daily Thikr");
                 });
@@ -192,7 +219,7 @@ export function DailyHub() {
       elements.forEach((el) => observer.observe(el));
       return () => observer.disconnect();
     }
-  }, [activeTab, athkarProgress]);
+  }, [activeTab]);
 
   const handleClaimQuest = async (e: React.MouseEvent, quest: any) => {
     e.stopPropagation();
@@ -203,11 +230,11 @@ export function DailyHub() {
     }
   };
 
-  const fetchCompletedQuests = async () => {
-    const user = auth?.currentUser;
-    if (!user || !db) return;
+  const fetchCompletedQuests = async (uidOverride?: string) => {
+    const uid = uidOverride || auth?.currentUser?.uid;
+    if (!uid || !db) return;
     try {
-      const q = query(collection(db, "users", user.uid, "completed_quests"));
+      const q = query(collection(db, "users", uid, "completed_quests"));
       const snap = await getDocs(q);
       setCompletedQuestIds(new Set(snap.docs.map((d) => d.id)));
     } catch (e) {
@@ -323,8 +350,9 @@ export function DailyHub() {
     setSibhaCount(newCount);
     localStorage.setItem("sibha_count", newCount.toString());
 
+    const phase = sibhaCount % 99;
     const text =
-      sibhaCount % 100 < 33 ? "سُبْحَانَ اللَّهِ" : sibhaCount % 100 < 66 ? "الْحَمْدُ لِلَّهِ" : "اللَّهُ أَكْبَرُ";
+      phase < 33 ? "سُبْحَانَ اللَّهِ" : phase < 66 ? "الْحَمْدُ لِلَّهِ" : "اللَّهُ أَكْبَرُ";
     spawnFloatingText(text, setSibhaFloatingTexts, e);
 
     if (newCount % 99 === 0 && newCount > 0) {
@@ -375,9 +403,30 @@ export function DailyHub() {
     }
   };
 
+  const MAX_DAILY_PAGE_REWARDS = 20;
+
   const handlePageRead = async () => {
+    const today = new Date().toDateString();
+    const rewardDateKey = "pages_reward_date";
+    const rewardCountKey = "pages_reward_count";
+
+    if (localStorage.getItem(rewardDateKey) !== today) {
+      localStorage.setItem(rewardDateKey, today);
+      localStorage.setItem(rewardCountKey, "0");
+    }
+
+    const rewardedToday = parseInt(localStorage.getItem(rewardCountKey) || "0", 10);
+    if (rewardedToday >= MAX_DAILY_PAGE_REWARDS) {
+      const newCount = pagesRead + 1;
+      setPagesRead(newCount);
+      localStorage.setItem("pages_read", newCount.toString());
+      alert(`تم تسجيل الصفحة في وردك اليومي! لقد وصلت للحد الأقصى لمكافآت الصفحات اليوم (${MAX_DAILY_PAGE_REWARDS} صفحة).`);
+      return;
+    }
+
     const res = await addPoints("quran", 2);
     if (res.success) {
+      localStorage.setItem(rewardCountKey, (rewardedToday + 1).toString());
       const newCount = pagesRead + 1;
       setPagesRead(newCount);
       localStorage.setItem("pages_read", newCount.toString());
@@ -1133,7 +1182,7 @@ export function DailyHub() {
                   تحدي معلومات اليوم
                 </h3>
                 <p className="text-muted-foreground text-xs font-bold mb-5 leading-relaxed">
-                  اختبر معلوماتك الدينية بـ 3 أسئلة سريعة واكسب حتى 15 نقطة إضافية يومياً.
+                  اختبر معلوماتك الدينية بـ 20 سؤالاً متدرجاً واكسب حتى 100 نقطة إضافية يومياً.
                 </p>
               </div>
               <div className="flex items-center justify-between pt-1">
@@ -1279,22 +1328,25 @@ export function DailyHub() {
         {activeTab === "tasbeeh" &&
           renderCounterMedallion({
             title:
-              sibhaCount % 100 < 33
+              sibhaCount % 99 < 33
                 ? "سُبْحَانَ اللَّهِ"
-                : sibhaCount % 100 < 66
+                : sibhaCount % 99 < 66
                   ? "الْحَمْدُ لِلَّهِ"
                   : "اللَّهُ أَكْبَرُ",
             subtitle: "اضغط على المسبحة للتسبيح • الاهتزاز اللطيف مفعّل (+3 نقاط كل 99 تسبيحة)",
             count: sibhaCount,
             maxForRing: 33,
             onTap: handleSibhaClick,
-            onReset: () => setSibhaCount(0),
+            onReset: () => {
+              setSibhaCount(0);
+              localStorage.setItem("sibha_count", "0");
+            },
             floatingTexts: sibhaFloatingTexts,
             icon: Fingerprint,
             phasePills: [
-              { label: "سُبْحَانَ اللَّهِ", active: sibhaCount % 100 < 33 },
-              { label: "الْحَمْدُ لِلَّهِ", active: sibhaCount % 100 >= 33 && sibhaCount % 100 < 66 },
-              { label: "اللَّهُ أَكْبَرُ", active: sibhaCount % 100 >= 66 },
+              { label: "سُبْحَانَ اللَّهِ", active: sibhaCount % 99 < 33 },
+              { label: "الْحَمْدُ لِلَّهِ", active: sibhaCount % 99 >= 33 && sibhaCount % 99 < 66 },
+              { label: "اللَّهُ أَكْبَرُ", active: sibhaCount % 99 >= 66 },
             ],
           })}
 

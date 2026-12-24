@@ -101,7 +101,6 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         }
       }
       setLoading(false);
-      fetchLeaderboard();
       fetchQuests();
       if (u) fetchCompletedQuests(u.uid);
     });
@@ -126,6 +125,11 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
       window.removeEventListener('pointsUpdated', handlePointsUpdate);
     };
   }, []);
+
+  // Re-fetch leaderboard whenever activeTab changes
+  useEffect(() => {
+    fetchLeaderboard(activeTab);
+  }, [activeTab]);
 
   // Listen to active duels
   useEffect(() => {
@@ -166,7 +170,7 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
     });
   }, [duels, userData]);
 
-  // Load friends for challenge modal
+  // Load friends for challenge modal via safe public users API
   const fetchFriends = async () => {
     if (!auth?.currentUser || !db) return;
     setLoadingFriends(true);
@@ -174,10 +178,12 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
       const myUid = auth.currentUser.uid;
       const q = query(collection(db, "friendships"), where("users", "array-contains", myUid));
       const snap = await getDocs(q);
-      const friendUids = snap.docs.map(doc => {
-        const data = doc.data();
-        return data.users.find((id: string) => id !== myUid);
-      });
+      const friendUids = snap.docs
+        .map(d => {
+          const data = d.data();
+          return data.users?.find((id: string) => id !== myUid);
+        })
+        .filter(Boolean) as string[];
 
       if (friendUids.length === 0) {
         setFriends([]);
@@ -185,14 +191,26 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         return;
       }
 
-      const list = [];
-      for (const fUid of friendUids) {
-        const uDoc = await getDoc(doc(db, "users", fUid));
-        if (uDoc.exists()) {
-          list.push({ id: fUid, ...uDoc.data() });
-        }
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = await auth.currentUser.getIdToken().catch(() => null);
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
+      const res = await fetch("/api/users/public", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "get", uids: friendUids }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const usersMap = data?.users || {};
+        const list = friendUids
+          .map(fUid => (usersMap[fUid] ? { id: fUid, ...usersMap[fUid] } : null))
+          .filter(Boolean);
+        setFriends(list);
+      } else {
+        setFriends([]);
       }
-      setFriends(list);
     } catch (e) {
       console.error(e);
     } finally {
@@ -314,11 +332,30 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         return;
       }
       
-      const p1Ref = doc(db, "users", duel.participants[0]);
-      const p2Ref = doc(db, "users", duel.participants[1]);
-      const [p1Snap, p2Snap] = await Promise.all([getDoc(p1Ref), getDoc(p2Ref)]);
-      const p1Points = p1Snap.exists() ? (p1Snap.data().totalPoints || 0) : 0;
-      const p2Points = p2Snap.exists() ? (p2Snap.data().totalPoints || 0) : 0;
+      const p1 = duel.participants[0];
+      const p2 = duel.participants[1];
+      let p1Points = duel.startPoints?.[p1] || 0;
+      let p2Points = duel.startPoints?.[p2] || 0;
+
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        const token = await auth.currentUser.getIdToken().catch(() => null);
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        const res = await fetch("/api/users/public", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ action: "get", uids: [p1, p2] }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const usersMap = data?.users || {};
+          if (usersMap[p1]) p1Points = usersMap[p1].totalPoints || 0;
+          if (usersMap[p2]) p2Points = usersMap[p2].totalPoints || 0;
+        }
+      } catch (fetchErr) {
+        console.warn("[Leaderboard] duel points lookup error:", fetchErr);
+      }
       
       const endsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
       await updateDoc(doc(db, "duels", duelId), {
@@ -326,12 +363,12 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         createdAt: serverTimestamp(),
         endsAt: endsAt.toISOString(),
         startPoints: {
-          [duel.participants[0]]: p1Points,
-          [duel.participants[1]]: p2Points
+          [p1]: p1Points,
+          [p2]: p2Points
         },
         currentPoints: {
-          [duel.participants[0]]: p1Points,
-          [duel.participants[1]]: p2Points
+          [p1]: p1Points,
+          [p2]: p2Points
         }
       });
       alert("⚔️ تم قبول التحدي بنجاح! لتبدأ المنافسة الآن!");
@@ -386,16 +423,36 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
     setCompletedQuests(snapshot.docs.map(d => d.id));
   };
 
-  const handleQuestClick = (quest: any) => {
-    if (!quest.type || !quest.target) return;
-    if (quest.type === "quran" || quest.type === "surah") {
-       updateState({ view: "mushaf", surahId: String(quest.target), startAyah: 1 });
-       onEditProfile?.(); 
-    } else if (quest.type === "athkar" || quest.type === "daily") {
-       updateState({ view: "daily" });
-       onEditProfile?.();
+  const handleQuestClick = async (quest: any) => {
+    const rawTarget = String(quest.target || quest.type || "").toLowerCase();
+    if (!rawTarget) return;
+
+    await handleClaimPoints(quest);
+
+    if (rawTarget === "mushaf") {
+      updateState({ view: "mushaf", ...(quest.surahId ? { surahId: String(quest.surahId), startAyah: 1 } : {}) });
+      window.location.href = "/mushaf";
+    } else if (rawTarget === "mushaf-full" || rawTarget === "digital") {
+      window.location.href = "/mushaf-full";
+    } else if (rawTarget === "daily" || rawTarget === "athkar") {
+      updateState({ view: "daily" });
+      window.location.href = "/daily";
+    } else if (rawTarget === "video") {
+      window.location.href = "/video";
+    } else if (rawTarget === "surah" || rawTarget === "quran") {
+      const surahId = quest.surahId || (/^\d+$/.test(String(quest.target || "")) ? String(quest.target) : "");
+      if (surahId) {
+        updateState({ view: "mushaf", surahId, startAyah: 1 });
+        window.location.href = `/audio?surahId=${surahId}`;
+      } else {
+        window.location.href = "/audio";
+      }
+    } else if (rawTarget === "rank" || rawTarget === "leaderboard") {
+      // Already on leaderboard
+    } else if (quest.type === "quran" || quest.type === "surah") {
+      updateState({ view: "mushaf", surahId: String(quest.target), startAyah: 1 });
+      window.location.href = "/mushaf";
     }
-    handleClaimPoints(quest);
   };
 
   const handleClaimPoints = async (quest: any) => {
@@ -404,13 +461,13 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
     const result = await claimQuestPoints(quest.id, quest.points || 10);
     if (result.success) {
       setCompletedQuests(prev => [...prev, quest.id]);
-      fetchLeaderboard();
+      fetchLeaderboard(activeTab);
     }
   };
 
-  const fetchLeaderboard = async () => {
+  const fetchLeaderboard = async (tab: string = activeTab) => {
     try {
-      const res = await fetch(`/api/leaderboard?tab=${activeTab}&limit=100`);
+      const res = await fetch(`/api/leaderboard?tab=${encodeURIComponent(tab)}&limit=100`);
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json.users)) {
@@ -419,24 +476,7 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         }
       }
     } catch (e) {
-      console.warn("Leaderboard API fallback:", e);
-    }
-    // Fallback if API fails
-    if (!db) return;
-    try {
-      let orderByField = "totalPoints";
-      if (activeTab === "quran") orderByField = "quranPoints";
-      else if (activeTab === "athkar") orderByField = "athkarPoints";
-      else if (activeTab === "listen") orderByField = "listenPoints";
-      else if (activeTab === "istighfar") orderByField = "istighfarPoints";
-      else if (activeTab === "salawat") orderByField = "salawatPoints";
-      
-      const q = query(collection(db, "users"), orderBy(orderByField, "desc"), limit(100));
-      const snapshot = await getDocs(q);
-      let data = snapshot.docs.map(d => ({ id: d.id, ...d.data() })).filter((u: any) => !u.isBanned).slice(0, 50);
-      setLeaderboardData(data);
-    } catch (e) {
-      console.error("Error fetching leaderboard fallback:", e);
+      console.warn("Leaderboard API error:", e);
     }
   };
 
@@ -482,9 +522,18 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
     if (!/^[a-z0-9_]+$/.test(username)) { setSetupError("الاسم المميز يجب أن يحتوي على حروف إنجليزية وأرقام فقط"); return; }
 
     try {
-      const q = query(collection(db, "users"), where("username", "==", username));
-      const querySnapshot = await getDocs(q);
-      if (!querySnapshot.empty) { setSetupError("هذا الاسم محجوز بالفعل، اختر اسماً آخر"); return; }
+      const checkRes = await fetch("/api/auth/resolve-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "check-username", username }),
+      });
+      if (checkRes.ok) {
+        const checkData = await checkRes.json();
+        if (checkData?.success && checkData.available === false) {
+          setSetupError("هذا الاسم محجوز بالفعل، اختر اسماً آخر");
+          return;
+        }
+      }
 
       const newUserData = {
         uid: user.uid,
@@ -493,6 +542,7 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         email: user.email || "",
         photoURL: user.photoURL || "",
         phoneNumber: setupData.phone,
+        country: setupData.governorate,
         governorate: setupData.governorate,
         totalPoints: 0,
         quranPoints: 0,
@@ -500,7 +550,7 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
         listenPoints: 0,
         istighfarPoints: 0,
         salawatPoints: 0,
-        streakDays: 0,
+        streak: 0,
         badges: [],
         createdAt: new Date().toISOString(),
         lastActive: new Date().toISOString(),
@@ -510,7 +560,7 @@ export function Leaderboard({ onEditProfile }: LeaderboardProps) {
       await setDoc(doc(db, "users", user.uid), newUserData);
       setUserData(newUserData);
       setShowProfileSetup(false);
-      fetchLeaderboard();
+      fetchLeaderboard(activeTab);
     } catch (e) {
       setSetupError("حدث خطأ أثناء حفظ البيانات");
     }

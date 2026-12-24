@@ -2,11 +2,19 @@
 
 import React, { useState, useEffect } from "react";
 import nextDynamic from "next/dynamic";
+import Link from "next/link";
 import { useEditor } from "@/store/useEditor";
-import { Settings, Download, X, Sun, Moon, Monitor, Smartphone } from "lucide-react";
+import { Settings, Download, X, Sun, Moon, Monitor, Smartphone, Lock, ArrowLeft, Loader2 } from "lucide-react";
 import { YaqeenLogo } from "@/components/YaqeenLogo";
 import { useTheme } from "@/components/ThemeProvider";
 import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
+import { auth, initFirebase } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
+
+const VERIFIED_ADMIN_EMAILS = new Set([
+  "youssefosama@gmail.com",
+  "youssef@yaqeen.app",
+]);
 
 const ComponentLoader = () => (
   <div className="flex h-full w-full items-center justify-center p-8">
@@ -42,16 +50,81 @@ export default function WideStudioFullPage() {
   const [isSubscriptionOpen, setIsSubscriptionOpen] = useState(false);
   const [isMobileControlsOpen, setIsMobileControlsOpen] = useState(false);
   const [isClient, setIsClient] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     setIsClient(true);
-    updateState({ aspectRatio: "16:9" });
+    let active = true;
+    let unsub: (() => void) | null = null;
+
+    initFirebase().then(() => {
+      if (!active || !auth) {
+        if (active) setAuthLoading(false);
+        return;
+      }
+      unsub = onAuthStateChanged(auth, async (user) => {
+        if (!active) return;
+        if (!user) {
+          setIsAdmin(false);
+          setAuthLoading(false);
+          return;
+        }
+        try {
+          const emailLower = user.email?.toLowerCase() || "";
+          const tokenResult = await user.getIdTokenResult();
+          const hasAdminClaim = tokenResult?.claims?.admin === true;
+          const isVerifiedAdminEmail =
+            VERIFIED_ADMIN_EMAILS.has(emailLower) && user.emailVerified === true;
+
+          if (!active) return;
+          setIsAdmin(hasAdminClaim || isVerifiedAdminEmail);
+        } catch {
+          if (active) setIsAdmin(false);
+        } finally {
+          if (active) setAuthLoading(false);
+        }
+      });
+    });
+
+    return () => {
+      active = false;
+      if (unsub) unsub();
+    };
   }, []);
 
-  if (!isClient) {
+  useEffect(() => {
+    if (isAdmin) {
+      updateState({ aspectRatio: "16:9" });
+    }
+  }, [isAdmin]);
+
+  if (!isClient || authLoading) {
     return (
-      <div className="fixed inset-0 bg-background flex items-center justify-center">
-        <div className="w-10 h-10 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+      <div className="fixed inset-0 bg-background text-foreground flex flex-col items-center justify-center gap-3 font-arabic">
+        <Loader2 className="w-9 h-9 text-primary animate-spin" />
+        <p className="text-xs font-bold text-muted-foreground">جاري التحقق من الصلاحيات...</p>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="fixed inset-0 bg-background text-foreground flex flex-col items-center justify-center p-6 text-center font-arabic" dir="rtl">
+        <div className="w-16 h-16 rounded-2xl bg-destructive/10 border border-destructive/25 flex items-center justify-center mb-5">
+          <Lock className="w-8 h-8 text-destructive" />
+        </div>
+        <h1 className="text-2xl font-black mb-2">غير مصرح بالدخول</h1>
+        <p className="text-muted-foreground text-sm max-w-sm mb-6 leading-relaxed">
+          هذه الصفحة مخصصة للإدارة فقط. يرجى تسجيل الدخول بحساب مسؤول موثّق للوصول.
+        </p>
+        <Link
+          href="/"
+          className="px-6 py-3 bg-secondary hover:bg-secondary/80 border border-border rounded-xl text-xs font-black text-foreground transition flex items-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>العودة للرئيسية</span>
+        </Link>
       </div>
     );
   }

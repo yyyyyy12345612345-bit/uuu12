@@ -7,7 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const readline = require('readline');
 
 const SPACE_NAME = "Yousef891238/render-server";
@@ -135,21 +135,21 @@ async function main() {
   const commitMsg = `feat: add anti-copyright stealth audio filter (zero sync drift) [${now}]`;
 
   try {
-    execSync(`git commit -m "${commitMsg}"`, { cwd: DEPLOY_DIR, stdio: 'ignore' });
+    execFileSync('git', ['commit', '-m', commitMsg], { cwd: DEPLOY_DIR, stdio: 'ignore' });
   } catch (e) {
     console.log("ℹ️ لا توجد تعديلات جديدة لرفعها.");
     return;
   }
 
   try {
-    execSync(`git remote add origin ${repoUrl}`, { cwd: DEPLOY_DIR, stdio: 'ignore' });
+    execFileSync('git', ['remote', 'add', 'origin', repoUrl], { cwd: DEPLOY_DIR, stdio: 'ignore' });
   } catch (e) {
-    execSync(`git remote set-url origin ${repoUrl}`, { cwd: DEPLOY_DIR, stdio: 'ignore' });
+    execFileSync('git', ['remote', 'set-url', 'origin', repoUrl], { cwd: DEPLOY_DIR, stdio: 'ignore' });
   }
 
   console.log("⏳ جاري دفع الملفات إلى مستودع Hugging Face Space...");
   try {
-    execSync('git push -u origin main --force', { cwd: DEPLOY_DIR, stdio: 'inherit' });
+    execFileSync('git', ['push', '-u', 'origin', 'main', '--force'], { cwd: DEPLOY_DIR, stdio: 'inherit' });
     logHeader("🎉 تم رفع جميع ملفات سيرفر الرندر بنجاح إلى Hugging Face!");
     console.log(`🔗 لمتابعة بناء الحاوية وتشغيل السيرفر المحدث:`);
     console.log(`   ${SPACE_WEB_URL}`);
@@ -159,6 +159,12 @@ async function main() {
     console.error(err.message);
     console.log("\n💡 تأكد من أن الرمز (Token) المُدخل يمتلك صلاحية 'Write' على حسابك.");
     console.log("   إذا أردت تغيير التوكن، احذف ملف .hf_token ثم أعد تشغيل البوت.");
+  } finally {
+    try {
+      execFileSync('git', ['remote', 'set-url', 'origin', SPACE_WEB_URL], { cwd: DEPLOY_DIR, stdio: 'ignore' });
+    } catch (e) {
+      // ignore cleanup error
+    }
   }
 }
 

@@ -31,12 +31,28 @@ interface UsePrayerNotificationsReturn {
   cancelAll: () => Promise<void>;
 }
 
+const MUEZZIN_AUDIO_FILES: Record<string, string> = {
+  haram: '/adhan/الحرم المكي.mp3',
+  naqshandi: '/adhan/الشيخ سيد النقشبندى.p3.mp3',
+  rifat: '/adhan/الشيخ محمد رفعت.mp3',
+};
+
 function debounce<T extends (...args: never[]) => void>(fn: T, ms: number) {
   let t: ReturnType<typeof setTimeout> | null = null;
-  return (...args: Parameters<T>) => {
+  const run = (...args: Parameters<T>) => {
     if (t) clearTimeout(t);
-    t = setTimeout(() => fn(...args), ms);
+    t = setTimeout(() => {
+      t = null;
+      fn(...args);
+    }, ms);
   };
+  const cancel = () => {
+    if (t) {
+      clearTimeout(t);
+      t = null;
+    }
+  };
+  return Object.assign(run, { cancel });
 }
 
 export function usePrayerNotifications(
@@ -84,9 +100,76 @@ export function usePrayerNotifications(
     }, 800)
   ).current;
 
+  const adhanAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      debouncedReschedule.cancel();
+    };
+  }, [debouncedReschedule]);
+
   useEffect(() => {
     cleanupRef.current = initLifecycleListeners(settingsRef, () => fetchTimesRef.current());
     return () => cleanupRef.current?.();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const stopCurrentAudio = () => {
+      const current = adhanAudioRef.current;
+      if (current) {
+        try {
+          current.pause();
+          current.currentTime = 0;
+          current.src = '';
+        } catch {}
+        adhanAudioRef.current = null;
+      }
+    };
+
+    const handleAdhanPlay = (event: Event) => {
+      const customEvent = event as CustomEvent<{ prayer?: string }>;
+      const prayerKey = customEvent.detail?.prayer;
+      const prayerSetting = prayerKey ? settingsRef.current[prayerKey] : undefined;
+
+      if (prayerSetting && !prayerSetting.soundEnabled) return;
+
+      const muezzinId =
+        prayerSetting?.muezzinId ||
+        settingsRef.current.Fajr?.muezzinId ||
+        'haram';
+      const audioPath = MUEZZIN_AUDIO_FILES[muezzinId] || MUEZZIN_AUDIO_FILES.haram;
+
+      stopCurrentAudio();
+
+      try {
+        const audio = new Audio(encodeURI(audioPath));
+        audio.preload = 'auto';
+        audio.onended = () => {
+          if (adhanAudioRef.current === audio) {
+            adhanAudioRef.current = null;
+          }
+        };
+        audio.onerror = () => {
+          if (adhanAudioRef.current === audio) {
+            adhanAudioRef.current = null;
+          }
+        };
+        adhanAudioRef.current = audio;
+        void audio.play().catch((err) => {
+          console.warn('[Adhan] Foreground audio playback blocked:', err);
+        });
+      } catch (err) {
+        console.warn('[Adhan] Failed to initialize foreground audio:', err);
+      }
+    };
+
+    window.addEventListener('adhan-play', handleAdhanPlay);
+    return () => {
+      window.removeEventListener('adhan-play', handleAdhanPlay);
+      stopCurrentAudio();
+    };
   }, []);
 
   useEffect(() => {
@@ -114,7 +197,7 @@ export function usePrayerNotifications(
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, [calendar, settings]);
+  }, [calendar]);
 
   const updateSettings = useCallback(
     async (newSettings: PrayerSettingsMap, options?: { reschedule?: boolean }) => {

@@ -1,11 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-// تم تعطيل خطوط Geist وإزالة الاستيراد بالكامل لأنها تسبب تنبيهات preload في الكونسول ولا يتم استخدامها
-const geistSans = { variable: "" };
-const geistMono = { variable: "" };
-
 export const metadata: Metadata = {
+  metadataBase: new URL("https://yaqeenalquran.online"),
   title: {
     default: "يقين القران | Yaqeen AlQuran - القرآن الكريم | تطبيق إسلامي شامل",
     template: "%s | يقين القران | Yaqeen AlQuran"
@@ -100,9 +97,6 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico?v=26",
     apple: "/logo/yaqeen-official.png",
   },
-  verification: {
-    google: "your-google-verification-code",
-  },
   robots: {
     index: true,
     follow: true,
@@ -164,8 +158,11 @@ export default function RootLayout({
           }}
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Badeen+Display&family=Oi&display=swap" rel="stylesheet" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;700&family=Almarai:wght@400;700&family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Anton&family=Aref+Ruqaa:wght@400;700&family=Badeen+Display&family=Bebas+Neue&family=Cairo:wght@300;400;500;600;700;800;900&family=Changa:wght@400;700&family=El+Messiri:wght@400;500;600;700&family=Harmattan:wght@400;700&family=Katibeh&family=Lalezar&family=Lateef:wght@300;400;500;600;700&family=Mada:wght@400;700&family=Montserrat:wght@800;900&family=Noto+Kufi+Arabic:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Oi&family=Oswald:wght@700&family=Outfit:wght@800;900&family=Reem+Kufi:wght@400;700&family=Scheherazade+New:wght@400;500;600;700&family=Tajawal:wght@300;400;500;700;800;900&display=swap"
+          rel="stylesheet"
+        />
 
         {/* Static favicon links for Google crawler and browsers */}
         <link rel="icon" type="image/png" href="/favicon.ico" />
@@ -205,12 +202,6 @@ export default function RootLayout({
       >
 
         <div className="absolute inset-0 pointer-events-none overflow-hidden w-full h-full" />
-
-        
-        
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Scheherazade+New:wght@400;500;600;700&family=Lateef:wght@300;400;500;600;700&family=Cairo:wght@300;400;500;600;700;800&family=Tajawal:wght@300;400;500;700;800&family=Reem+Kufi:wght@400;700&family=Lalezar&family=El+Messiri:wght@500;700&family=Almarai:wght@400;700&family=Aref+Ruqaa&family=Alexandria:wght@400;700&display=block" rel="stylesheet" />
 
         <Script id="global-errors" strategy="afterInteractive">
           {`

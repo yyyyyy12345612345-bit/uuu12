@@ -1,8 +1,27 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Search, ChevronLeft, ChevronRight, BookOpen, Share2, Copy, Heart, Bookmark, ArrowLeft, LayoutDashboard } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, BookOpen, Share2, Copy, Heart, Bookmark, ArrowLeft, LayoutDashboard, CheckCircle2, RotateCcw } from "lucide-react";
 import { startThikrTimer, endThikrTimer } from "@/lib/points";
+
+const normalizeArabicSearch = (text: string): string => {
+  if (!text) return "";
+  return text
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[ًٌٍَُِّْـ]/g, "")
+    .trim();
+};
+
+const parseRepeatCount = (repeat?: string): number => {
+  if (!repeat) return 1;
+  const westernDigits = String(repeat).replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  const match = westernDigits.match(/\d+/);
+  const parsed = match ? parseInt(match[0], 10) : 1;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+};
 
 interface Category {
   ID: string;
@@ -31,6 +50,7 @@ export function AthkarLibrary() {
   const [filteredCategories, setFilteredCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [athkar, setAthkar] = useState<Thikr[]>([]);
+  const [thikrProgress, setThikrProgress] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
@@ -66,12 +86,34 @@ export function AthkarLibrary() {
   }, []);
 
   useEffect(() => {
-    if (search) {
-      setFilteredCategories(categories.filter(c => c.TITLE.includes(search)));
+    const normalizedQuery = normalizeArabicSearch(search);
+    if (normalizedQuery) {
+      setFilteredCategories(
+        categories.filter((c) => normalizeArabicSearch(c.TITLE).includes(normalizedQuery))
+      );
     } else {
       setFilteredCategories(categories);
     }
   }, [search, categories]);
+
+  const handleThikrReadClick = (thikrKey: string, targetRepeat: number) => {
+    setThikrProgress((prev) => {
+      const current = prev[thikrKey] || 0;
+      if (current >= targetRepeat) {
+        return { ...prev, [thikrKey]: 0 };
+      }
+      const next = Math.min(targetRepeat, current + 1);
+      if (typeof navigator !== "undefined" && navigator.vibrate) {
+        try {
+          navigator.vibrate(next === targetRepeat ? 35 : 15);
+        } catch {}
+      }
+      if (next === targetRepeat) {
+        void endThikrTimer(0.5);
+      }
+      return { ...prev, [thikrKey]: next };
+    });
+  };
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -126,41 +168,118 @@ export function AthkarLibrary() {
             <div className="flex justify-center py-20"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>
         ) : (
             <div className="space-y-5">
-                {athkar.map((t, idx) => (
+                {athkar.length > 0 && (() => {
+                  const completedCount = athkar.filter((t, idx) => {
+                    const key = `${selectedCategory.ID}-${t.ID || idx}`;
+                    const target = parseRepeatCount(t.REPEAT);
+                    return (thikrProgress[key] || 0) >= target;
+                  }).length;
+                  return (
+                    <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-secondary/60 border border-border text-xs font-bold">
+                      <span className="text-muted-foreground">
+                        تم إنجاز <span className="text-primary font-black font-mono">{completedCount}</span> من <span className="text-foreground font-black font-mono">{athkar.length}</span> ذكراً
+                      </span>
+                      {completedCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setThikrProgress((prev) => {
+                              const next = { ...prev };
+                              athkar.forEach((t, idx) => {
+                                delete next[`${selectedCategory.ID}-${t.ID || idx}`];
+                              });
+                              return next;
+                            });
+                          }}
+                          className="flex items-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>إعادة الضبط</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
+                {athkar.map((t, idx) => {
+                    const thikrKey = `${selectedCategory.ID}-${t.ID || idx}`;
+                    const targetRepeat = parseRepeatCount(t.REPEAT);
+                    const currentCount = thikrProgress[thikrKey] || 0;
+                    const isCompleted = currentCount >= targetRepeat;
+                    const remaining = Math.max(0, targetRepeat - currentCount);
+
+                    return (
                     <div 
-                      key={idx} 
-                      data-thikr-id={`${selectedCategory.ID}-${idx}`}
-                      className="sanctuary-card rounded-[2rem] p-7 md:p-10 transition-all relative group overflow-hidden"
+                      key={thikrKey} 
+                      data-thikr-id={thikrKey}
+                      className={`sanctuary-card rounded-[2rem] p-7 md:p-10 transition-all relative group overflow-hidden ${
+                        isCompleted ? "border-emerald-500/45 bg-emerald-500/[0.04]" : ""
+                      }`}
                     >
                         <div className="sanctuary-gold-hairline absolute top-0 inset-x-0 opacity-60" />
                         <div className="absolute top-0 left-0 p-8 opacity-[0.03] group-hover:opacity-[0.06] transition-opacity pointer-events-none">
                             <BookOpen className="w-36 h-36 text-primary" />
                         </div>
                         <div className="flex items-center justify-between mb-7 relative z-10">
-                            <span className="text-[11px] font-black text-primary bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20">الذكر {idx + 1}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-black text-primary bg-primary/10 px-4 py-1.5 rounded-full border border-primary/20">الذكر {idx + 1}</span>
+                              {isCompleted && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-500/12 px-3 py-1 rounded-full border border-emerald-500/25">
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>مكتمل</span>
+                                </span>
+                              )}
+                            </div>
                             <div className="flex gap-2">
-                                <button onClick={() => navigator.clipboard?.writeText(t.ARABIC_TEXT)} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="نسخ الذكر"><Copy className="w-4 h-4" /></button>
-                                <button onClick={() => navigator.share?.({ title: selectedCategory.TITLE, text: t.ARABIC_TEXT }).catch(() => {})} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="مشاركة"><Share2 className="w-4 h-4" /></button>
+                                <button type="button" onClick={() => navigator.clipboard?.writeText(t.ARABIC_TEXT)} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="نسخ الذكر"><Copy className="w-4 h-4" /></button>
+                                <button type="button" onClick={() => navigator.share?.({ title: selectedCategory.TITLE, text: t.ARABIC_TEXT }).catch(() => {})} className="p-2.5 rounded-xl bg-secondary/70 border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-all" title="مشاركة"><Share2 className="w-4 h-4" /></button>
                             </div>
                         </div>
-                        <p className="text-2xl md:text-4xl font-black leading-[1.9] md:leading-[2.1] text-foreground text-center mb-8 relative z-10 font-arabic">
+                        <p className={`text-2xl md:text-4xl font-black leading-[1.9] md:leading-[2.1] text-center mb-8 relative z-10 font-arabic transition-opacity ${
+                          isCompleted ? "text-foreground/65" : "text-foreground"
+                        }`}>
                             {t.ARABIC_TEXT}
                         </p>
                         <div className="flex flex-col md:flex-row items-center justify-between gap-5 pt-7 border-t border-border/60 relative z-10">
                              <div className="flex items-center gap-4">
-                                <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/25 flex flex-col items-center justify-center text-primary shadow-sm">
-                                    <span className="text-[9px] font-black uppercase text-accent">تكرار</span>
-                                    <span className="text-2xl font-black font-mono">{t.REPEAT || "١"}</span>
+                                <div className={`w-16 h-16 rounded-2xl border flex flex-col items-center justify-center shadow-sm transition-colors ${
+                                  isCompleted
+                                    ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-primary/10 border-primary/25 text-primary"
+                                }`}>
+                                    <span className="text-[9px] font-black uppercase text-accent">{isCompleted ? "مكتمل" : "متبقي"}</span>
+                                    <span className="text-2xl font-black font-mono">{isCompleted ? "✓" : remaining}</span>
                                 </div>
-                                {t.TRANSLATED_TEXT && <p className="text-xs md:text-sm text-muted-foreground font-medium max-w-sm leading-relaxed">{t.TRANSLATED_TEXT}</p>}
+                                <div className="flex flex-col gap-1">
+                                  {targetRepeat > 1 && (
+                                    <span className="text-[11px] font-bold text-muted-foreground font-mono">
+                                      التقدم: {currentCount} / {targetRepeat}
+                                    </span>
+                                  )}
+                                  {t.TRANSLATED_TEXT && <p className="text-xs md:text-sm text-muted-foreground font-medium max-w-sm leading-relaxed">{t.TRANSLATED_TEXT}</p>}
+                                </div>
                              </div>
-                             <button className="sanctuary-btn-primary flex items-center gap-2.5 px-7 py-3.5 rounded-2xl font-black text-sm">
-                                <Bookmark className="w-4 h-4" />
-                                <span>تم القراءة</span>
+                             <button
+                               type="button"
+                               onClick={() => handleThikrReadClick(thikrKey, targetRepeat)}
+                               className={`flex items-center gap-2.5 px-7 py-3.5 rounded-2xl font-black text-sm transition-all active:scale-95 ${
+                                 isCompleted
+                                   ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
+                                   : "sanctuary-btn-primary"
+                               }`}
+                             >
+                                {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                                <span>
+                                  {isCompleted
+                                    ? "تمت القراءة ✓"
+                                    : targetRepeat > 1
+                                      ? `تم القراءة (${currentCount}/${targetRepeat})`
+                                      : "تم القراءة"}
+                                </span>
                              </button>
                         </div>
                     </div>
-                ))}
+                    );
+                })}
             </div>
         )}
       </div>

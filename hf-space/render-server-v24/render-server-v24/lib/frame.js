@@ -29,7 +29,13 @@ function buildSvgBackground(backgroundUrl, frameW = WIDTH, frameH = HEIGHT) {
   if (backgroundUrl.startsWith("gradient:")) {
     const gradStr = backgroundUrl.substring(9);
     const colorMatches = gradStr.match(/#(?:[0-9a-fA-F]{3}){1,2}\b|rgba?\([^)]+\)/g);
-    if (colorMatches && colorMatches.length > 0) {
+    if (colorMatches && colorMatches.length === 1) {
+      return {
+        defs: "",
+        rect: `<rect width="${frameW}" height="${frameH}" fill="${escapeXml(colorMatches[0])}"/>`
+      };
+    }
+    if (colorMatches && colorMatches.length > 1) {
       let stops = "";
       colorMatches.forEach((color, idx) => {
         const offset = Math.round((idx / (colorMatches.length - 1)) * 100);
@@ -119,18 +125,20 @@ export function buildFrameSvg(verse, settings, isVideoBg, fonts, animState, elap
       titleText: settings.detoxTitleText || "علاج التعفن الدماغي",
       showTimer: settings.showDetoxTimer !== false,
       showProgressBar: settings.showDetoxProgressBar !== false,
+      width: frameW,
+      height: frameH,
     });
   } else if (videoTemplate === "minshawi_player") {
-    innerContent = renderMinshawiPlayer({ surahName: settings.surahName, reciterName, opacity, elapsed: elapsedSeconds || 0, total: totalDuration || 1, templatePhotoBase64, fontFamily: settings.fontFamily });
+    innerContent = renderMinshawiPlayer({ surahName: settings.surahName, reciterName, opacity, elapsed: elapsedSeconds || 0, total: totalDuration || 1, templatePhotoBase64, fontFamily: settings.fontFamily, width: frameW, height: frameH });
   } else if (videoTemplate === "basit_player") {
-    innerContent = renderBasitPlayer({ surahName: settings.surahName, reciterName, opacity, elapsed: elapsedSeconds || 0, total: totalDuration || 1, templatePhotoBase64, fontFamily: settings.fontFamily });
+    innerContent = renderBasitPlayer({ surahName: settings.surahName, reciterName, opacity, elapsed: elapsedSeconds || 0, total: totalDuration || 1, templatePhotoBase64, fontFamily: settings.fontFamily, width: frameW, height: frameH });
   } else if (videoTemplate === "dossary_player") {
     const startAyah = settings.startAyah || 1;
     const endAyah = settings.endAyah || 1;
     innerContent = renderDossaryPlayer({
       verse, opacity, elapsed: elapsedSeconds || 0, total: totalDuration || 1,
       templatePhotoBase64, startAyah, endAyah, reciterId, ayahProgress: settings.ayahProgress,
-      fontFamily: settings.fontFamily, showVerseText
+      fontFamily: settings.fontFamily, showVerseText, width: frameW, height: frameH
     });
   } else {
     const { inner } = buildDefaultLayout({ verse, settings: { ...settings, isWide, showVerseText }, activeWordIdx, opacity, verticalOffset, scale });
@@ -142,7 +150,7 @@ export function buildFrameSvg(verse, settings, isVideoBg, fonts, animState, elap
   const isBasit = videoTemplate === "basit_player";
   const isDetox = videoTemplate === "brainrot_detox";
   const bgSvg = buildSvgBackground(settings.backgroundUrl, frameW, frameH);
-  const midH = isWide ? 520 : 520;
+  const midH = isWide ? Math.round(frameH * 0.62) : 520;
   const topH = isWide ? Math.round((frameH - midH) / 2) : 380;
   const botH = frameH - topH - midH;
 
@@ -176,7 +184,7 @@ export function buildFrameSvg(verse, settings, isVideoBg, fonts, animState, elap
 </svg>`;
 
   let finalSvg = applyFilterToSVG(svg, filter);
-  finalSvg = applyOverlayToSVG(finalSvg, overlay);
+  finalSvg = applyOverlayToSVG(finalSvg, overlay, frameW, frameH);
   return { svgBuffer: Buffer.from(finalSvg), frameW, frameH };
 }
 

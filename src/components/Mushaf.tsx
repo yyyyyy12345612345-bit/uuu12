@@ -82,11 +82,25 @@ export function Mushaf() {
         window.history.replaceState(null, '', url.toString());
     }, [selectedSurah]);
 
-    // Reset active verse when surah changes
+    // Reset active verse & pause audio when surah changes
     useEffect(() => {
         setActiveVerseId(1);
         setPlayingAyah(null);
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.src = "";
+        }
     }, [selectedSurah]);
+
+    // Unmount cleanup: pause & clear audio so recitation stops when leaving Mushaf
+    useEffect(() => {
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current.src = "";
+            }
+        };
+    }, []);
 
     // Fetch surah content
     useEffect(() => {

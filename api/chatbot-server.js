@@ -3,11 +3,49 @@ import cors from 'cors';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
-app.use(cors({ origin: true, credentials: true }));
+
+// Strict CORS allowlist
+const CANONICAL_APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://yaqeenalquran.online').replace(/\/+$/, '');
+const EXACT_ALLOWED_ORIGINS = new Set([
+  CANONICAL_APP_ORIGIN,
+  'https://yaqeenalquran.online',
+  'http://localhost:3000',
+  'https://localhost',
+  'capacitor://localhost',
+]);
+
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return true; // allow non-browser/server-to-server requests
+  const normalized = origin.trim().replace(/\/+$/, '');
+  if (EXACT_ALLOWED_ORIGINS.has(normalized)) return true;
+  try {
+    const parsed = new URL(normalized);
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'yaqeenalquran.online' || parsed.hostname.endsWith('.yaqeenalquran.online'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (isAllowedCorsOrigin(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'));
+      }
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '10mb' }));
 
 // ===== CONFIG =====
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = 'gemini-2.5-flash';
 const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
 const SYSTEM_PROMPT = `
@@ -47,12 +85,7 @@ const SURAH_NAMES = [
   "الكافرون", "النصر", "المسد", "الإخلاص", "الفلق", "الناس"
 ];
 
-function getSurahName(number) {
-  return SURAH_NAMES[number - 1] || `سورة ${number}`;
-}
-
-function buildQuranContext(query) {
-  // يمكن تطوير هذا للبحث الحقيقي في قاعدة بيانات القرآن
+function buildQuranContext() {
   return `
 مرجع سريع:
 - السور: ${SURAH_NAMES.length} سورة
@@ -65,36 +98,31 @@ function buildQuranContext(query) {
 // ===== CHAT ENDPOINT =====
 app.post('/api/chat', async (req, res) => {
   try {
-    // Accept both 'prompt' (from frontend) and 'message' (internal)
     const msgText = req.body.message || req.body.prompt || '';
-    const { history = [], context } = req.body;
-    
+    const { history = [] } = req.body;
+
     if (!msgText || typeof msgText !== 'string') {
       return res.status(400).json({ error: 'الرسالة مطلوبة' });
     }
 
-    // Build conversation history for Gemini
-    const contents = [
-      { role: 'user', parts: [{ text: SYSTEM_PROMPT }] },
-      { role: 'model', parts: [{ text: 'فهمت، أنا مساعد القرآن. كيف أساعدك اليوم؟' }] }
-    ];
-
-    // Add previous messages (keep last 10 for context)
-    const recentHistory = history.slice(-10);
+    // Build conversation history (SYSTEM_PROMPT is passed solely via config.systemInstruction)
+    const contents = [];
+    const recentHistory = Array.isArray(history) ? history.slice(-10) : [];
     for (const msg of recentHistory) {
-      contents.push({
-        role: msg.role === 'user' ? 'user' : 'model',
-        parts: [{ text: msg.content || msg.prompt || msg.text }]
-      });
+      const text = msg?.content || msg?.prompt || msg?.text;
+      if (typeof text === 'string' && text.trim()) {
+        contents.push({
+          role: msg.role === 'user' ? 'user' : 'model',
+          parts: [{ text: text.trim().slice(0, 2000) }],
+        });
+      }
     }
 
-    // Add current message with Quran context
-    const enrichedMessage = `${msgText}\n\n---\nسياق القرآن:\n${buildQuranContext(msgText)}`;
+    const enrichedMessage = `${msgText.trim().slice(0, 2000)}\n\n---\nسياق القرآن:\n${buildQuranContext()}`;
     contents.push({ role: 'user', parts: [{ text: enrichedMessage }] });
 
-    // Call Gemini
     const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
+      model: GEMINI_MODEL,
       contents,
       config: {
         temperature: 0.7,
@@ -104,11 +132,10 @@ app.post('/api/chat', async (req, res) => {
       },
     });
 
-    const reply = response.text;
+    const reply = response.text || '';
 
-    // Extract Quran references if mentioned
     const ayahMatches = reply.match(/(\d+:\d+)/g);
-    const surahMatches = reply.match(/سورة\s+(\w+)/g);
+    const surahMatches = reply.match(/سورة\s+([\u0600-\u06FF]+)/g);
 
     res.json({
       success: true,
@@ -117,16 +144,14 @@ app.post('/api/chat', async (req, res) => {
       meta: {
         quranRefs: ayahMatches || [],
         surahRefs: surahMatches || [],
-        timestamp: Date.now()
-      }
+        timestamp: Date.now(),
+      },
     });
-
   } catch (error) {
     console.error('Chat error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       error: 'حدث خطأ في المعالجة',
       text: null,
-      detail: error.message 
     });
   }
 });
@@ -134,86 +159,100 @@ app.post('/api/chat', async (req, res) => {
 // ===== QURAN SEARCH ENDPOINT =====
 app.get('/api/quran/search', async (req, res) => {
   try {
-    const { q, type = 'ayah' } = req.query;
-    
-    if (!q) return res.status(400).json({ error: 'معامل البحث مطلوب' });
+    const { q } = req.query;
 
-    // هنا يمكن ربط قاعدة بيانات قرآن حقيقية
-    // للتبسيط: نرجع رد من Gemini
+    if (!q || typeof q !== 'string') {
+      return res.status(400).json({ error: 'معامل البحث مطلوب' });
+    }
+
     const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: [{
-        role: 'user',
-        parts: [{
-          text: `ابحث في القرآن عن: "${q}". 
-          أرجع النتائج بصيغة JSON:
-          {
-            "results": [
-              {"surah": رقم السورة, "ayah": رقم الآية, "text": "نص الآية", "surahName": "اسم السورة"}
-            ]
-          }
-          ابحث في النص العربي والترجمة والمعنى.`
-        }]
-      }],
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `ابحث في القرآن عن: "${q.trim().slice(0, 200)}".
+أرجع النتائج بصيغة JSON:
+{
+  "results": [
+    {"surah": رقم السورة, "ayah": رقم الآية, "text": "نص الآية", "surahName": "اسم السورة"}
+  ]
+}
+ابحث في النص العربي والترجمة والمعنى.`,
+            },
+          ],
+        },
+      ],
       config: {
         temperature: 0.3,
         maxOutputTokens: 2000,
-        responseMimeType: 'application/json'
-      }
+        responseMimeType: 'application/json',
+      },
     });
 
     let results = [];
     try {
-      results = JSON.parse(response.text).results || [];
-    } catch (e) {
+      results = JSON.parse(response.text || '{}').results || [];
+    } catch {
       results = [];
     }
 
     res.json({ success: true, query: q, results });
-
   } catch (error) {
     console.error('Search error:', error);
     res.status(500).json({ error: 'خطأ في البحث' });
   }
 });
 
-// ===== TAFAIR ENDPOINT =====
+// ===== TAFSIR ENDPOINT =====
 app.get('/api/quran/tafsir', async (req, res) => {
   try {
     const { surah, ayah, tafsir = 'saadi' } = req.query;
-    
+
     if (!surah || !ayah) {
       return res.status(400).json({ error: 'رقم السورة والآية مطلوبان' });
+    }
+
+    const surahNum = parseInt(String(surah), 10);
+    const ayahNum = parseInt(String(ayah), 10);
+    if (!Number.isInteger(surahNum) || surahNum < 1 || surahNum > 114 || !Number.isInteger(ayahNum) || ayahNum < 1 || ayahNum > 286) {
+      return res.status(400).json({ error: 'رقم السورة أو الآية غير صالح' });
     }
 
     const tafsirNames = {
       saadi: 'تفسير السعدي',
       kathir: 'تفسير ابن كثير',
       jalalayn: 'تفسير الجلالين',
-      tabari: 'تفسير الطبري'
+      tabari: 'تفسير الطبري',
     };
 
+    const chosenTafsir = tafsirNames[String(tafsir)] || tafsirNames.saadi;
+
     const response = await ai.models.generateContent({
-      model: 'gemini-1.5-flash',
-      contents: [{
-        role: 'user',
-        parts: [{
-          text: `اكتب تفسير الآية ${surah}:${ayah} بـ ${tafsirNames[tafsir] || tafsirNames.saadi}.
-          اجعل التفسير واضحاً، مختصراً، ومفيداً للمسلم العادي.
-          اذكر الفوائد والعبر إن وجدت.`
-        }]
-      }],
-      config: { temperature: 0.5, maxOutputTokens: 1500 }
+      model: GEMINI_MODEL,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `اكتب تفسير الآية ${surahNum}:${ayahNum} بـ ${chosenTafsir}.
+اجعل التفسير واضحاً، مختصراً، ومفيداً للمسلم العادي.
+اذكر الفوائد والعبر إن وجدت.`,
+            },
+          ],
+        },
+      ],
+      config: { temperature: 0.5, maxOutputTokens: 1500 },
     });
 
     res.json({
       success: true,
-      surah: parseInt(surah),
-      ayah: parseInt(ayah),
-      tafsir: tafsirNames[tafsir] || tafsirNames.saadi,
-      text: response.text
+      surah: surahNum,
+      ayah: ayahNum,
+      tafsir: chosenTafsir,
+      text: response.text,
     });
-
   } catch (error) {
     console.error('Tafsir error:', error);
     res.status(500).json({ error: 'خطأ في جلب التفسير' });
@@ -221,12 +260,12 @@ app.get('/api/quran/tafsir', async (req, res) => {
 });
 
 // ===== HEALTH CHECK =====
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'ok', 
+app.get('/health', (_req, res) => {
+  res.json({
+    status: 'ok',
     service: 'Quran Chatbot API',
     timestamp: Date.now(),
-    gemini: !!GEMINI_API_KEY
+    gemini: !!GEMINI_API_KEY,
   });
 });
 
@@ -235,9 +274,6 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`🚀 Quran Chatbot API running on port ${PORT}`);
   console.log(`📡 Health: http://localhost:${PORT}/health`);
-  console.log(`💬 Chat: POST http://localhost:${PORT}/api/chat`);
-  console.log(`🔍 Search: GET http://localhost:${PORT}/api/quran/search?q=...`);
-  console.log(`📖 Tafsir: GET http://localhost:${PORT}/api/quran/tafsir?surah=2&ayah=255`);
 });
 
 export default app;

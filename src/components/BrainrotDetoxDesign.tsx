@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 
 export interface BrainrotDetoxDesignProps {
@@ -40,6 +40,19 @@ export function BrainrotDetoxDesign({
   verseText,
   showVerseText = false,
 }: BrainrotDetoxDesignProps) {
+  // Load Google Fonts once per document (avoid re-injecting <style>@import on every render)
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const linkId = "brainrot-detox-google-fonts";
+    if (!document.getElementById(linkId)) {
+      const link = document.createElement("link");
+      link.id = linkId;
+      link.rel = "stylesheet";
+      link.href = "https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Rubik:wght@700;800;900&family=Inter:wght@800;900&family=IBM+Plex+Sans+Arabic:wght@700;800&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
+
   // حساب الوقت المتبقي بالثواني بدقة
   const remainingSecs = useMemo(() => {
     const total = totalDuration > 0 ? totalDuration : 300; // 5 دقائق افتراضياً
@@ -64,23 +77,6 @@ export function BrainrotDetoxDesign({
       onClick={onTogglePlay}
       className="absolute inset-0 w-full h-full flex flex-col items-center justify-center select-none cursor-pointer z-30 px-3 sm:px-6 text-center overflow-hidden [container-type:inline-size]"
     >
-      {/* استيراد الخطوط الجديدة المطابقة تماماً للصورة */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Rubik:wght@700;800;900&family=Inter:wght@800;900&family=IBM+Plex+Sans+Arabic:wght@700;800&display=swap');
-        
-        .modern-timer-numbers {
-          font-family: 'Montserrat', 'Inter', 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          font-weight: 900;
-          letter-spacing: -0.02em;
-          line-height: 0.95;
-        }
-
-        .modern-detox-title {
-          font-family: 'Rubik', 'IBM Plex Sans Arabic', 'Tajawal', -apple-system, sans-serif;
-          font-weight: 800;
-        }
-      `}</style>
-
       {/* 1. العنوان: «علاج التعفن الدماغي» */}
       {showTitle && (
         <motion.div
@@ -90,8 +86,9 @@ export function BrainrotDetoxDesign({
           className="mb-1 sm:mb-2 max-w-[95%]"
         >
           <h2
-            className="modern-detox-title text-white tracking-normal leading-tight select-none whitespace-nowrap"
+            className="text-white tracking-normal leading-tight select-none whitespace-nowrap"
             style={{
+              fontFamily: "'Rubik', 'IBM Plex Sans Arabic', 'Tajawal', -apple-system, sans-serif",
               fontSize: "clamp(1rem, 5.5cqi, 1.75rem)",
               fontWeight: 800,
               textShadow: "0 2px 14px rgba(0,0,0,0.95)",
@@ -111,10 +108,13 @@ export function BrainrotDetoxDesign({
           className="relative flex items-center justify-center my-0.5 w-full max-w-full"
         >
           <span
-            className="modern-timer-numbers text-white select-none inline-block whitespace-nowrap"
+            className="text-white select-none inline-block whitespace-nowrap"
             style={{
+              fontFamily: "'Montserrat', 'Inter', 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
               fontSize: "clamp(2.6rem, 18cqi, 4.8rem)",
               fontWeight: 900,
+              letterSpacing: "-0.02em",
+              lineHeight: 0.95,
               textShadow: "0 4px 28px rgba(0,0,0,0.98), 0 2px 10px rgba(0,0,0,0.9)",
             }}
           >

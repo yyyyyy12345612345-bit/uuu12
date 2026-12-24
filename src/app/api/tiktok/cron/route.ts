@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminApp } from "@/lib/firebaseAdmin";
+import { verifyCronRequest } from "@/lib/adminAuth";
+import {
+  validateSafeExternalUrl,
+  downloadSafeVideoBuffer,
+  MAX_VIDEO_DOWNLOAD_BYTES,
+} from "@/lib/publishLogger";
 import admin from "firebase-admin";
 
 async function getValidAccessToken(accountId: string, db: admin.firestore.Firestore): Promise<string> {
@@ -12,10 +18,17 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
 
   const data = accountDoc.data()!;
   const now = Date.now();
-  const expiresAt = data.expiresAt.toDate().getTime();
-  
-  if (expiresAt - now > 5 * 60 * 1000) {
+  const expiresAt =
+    data.expiresAt && typeof data.expiresAt.toDate === "function"
+      ? data.expiresAt.toDate().getTime()
+      : 0;
+
+  if (data.accessToken && expiresAt - now > 5 * 60 * 1000) {
     return data.accessToken;
+  }
+
+  if (!data.refreshToken) {
+    throw new Error("TikTok account missing refresh token.");
   }
 
   const clientKey = process.env.TIKTOK_CLIENT_KEY;
@@ -34,7 +47,7 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
   };
 
   const formBody = Object.keys(details)
-    .map(key => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
+    .map((key) => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
     .join("&");
 
   const refreshRes = await fetch(tokenUrl, {
@@ -60,13 +73,17 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
 
   const updateData: Record<string, any> = {
     accessToken: access_token,
-    expiresAt: admin.firestore.Timestamp.fromMillis(now + expires_in * 1000),
+    expiresAt: admin.firestore.Timestamp.fromMillis(now + (expires_in || 86400) * 1000),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 
   if (refresh_token) {
     updateData.refreshToken = refresh_token;
-    updateData.refreshTokenExpiresAt = admin.firestore.Timestamp.fromMillis(now + refresh_expires_in * 1000);
+    if (refresh_expires_in) {
+      updateData.refreshTokenExpiresAt = admin.firestore.Timestamp.fromMillis(
+        now + refresh_expires_in * 1000
+      );
+    }
   }
 
   await accountRef.update(updateData);
@@ -75,25 +92,26 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
 
 export async function GET(request: Request) {
   try {
-    const authHeader = request.headers.get("Authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    const isVercelCron = request.headers.get("x-vercel-cron") === "1";
-    if (cronSecret) {
-      if (authHeader !== `Bearer ${cronSecret}`) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
-    } else if (!isVercelCron) {
-      return NextResponse.json({ error: "Unauthorized: Missing cron credentials" }, { status: 401 });
+    // Fail-closed CRON_SECRET verification (accepts Authorization: Bearer or x-cron-key)
+    const cronCheck = verifyCronRequest(request);
+    if (!cronCheck.ok) {
+      return NextResponse.json({ error: cronCheck.error }, { status: cronCheck.status });
     }
 
     const adminApp = getAdminApp();
     const db = admin.firestore(adminApp);
+    const makeWebhookUrl = process.env.MAKE_WEBHOOK_URL?.trim() || "";
+    const defaultTikTokAccountId =
+      process.env.ZERNIO_TIKTOK_ACCOUNT_ID || "6a4c75f09d9472faaea0b774";
+    const defaultYouTubeAccountId =
+      process.env.ZERNIO_YOUTUBE_ACCOUNT_ID || "6a9cfafb77555aae01e37454";
 
     // ==========================================
     // PHASE 1: PROCESS PENDING SCHEDULED POSTS
     // ==========================================
     const now = admin.firestore.Timestamp.now();
-    const querySnap = await db.collection("tiktok_logs")
+    const querySnap = await db
+      .collection("tiktok_logs")
       .where("status", "==", "pending")
       .where("scheduledFor", "<=", now)
       .limit(3)
@@ -102,27 +120,48 @@ export async function GET(request: Request) {
     const uploadResults = [];
 
     for (const docSnap of querySnap.docs) {
-      const jobData = docSnap.data();
       const jobRef = docSnap.ref;
-      
-      try {
-        await jobRef.update({
+
+      // Atomically claim job: "pending" -> "uploading" via transaction to prevent duplicate runs
+      const claimedJobData = await db.runTransaction(async (tx) => {
+        const freshSnap = await tx.get(jobRef);
+        if (!freshSnap.exists) return null;
+        const freshData = freshSnap.data();
+        if (!freshData || freshData.status !== "pending") return null;
+
+        tx.update(jobRef, {
           status: "uploading",
           progress: 0,
           uploadSpeed: "0 MB/s",
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+        return freshData;
+      });
+
+      if (!claimedJobData) {
+        continue;
+      }
+
+      const jobData = claimedJobData;
+
+      try {
+        // Strict SSRF validation on videoUrl before any outbound fetch
+        const urlCheck = validateSafeExternalUrl(String(jobData.videoUrl || ""));
+        if (!urlCheck.ok) {
+          throw new Error(`Invalid videoUrl: ${urlCheck.error}`);
+        }
+        const safeVideoUrl = urlCheck.url.toString();
 
         // ------------------------------------------
         // OPTION A: MAKE.COM WEBHOOK FOR SCHEDULED POSTS
         // ------------------------------------------
         if (jobData.accountId === "make_com") {
-          const makeWebhookUrl = process.env.MAKE_WEBHOOK_URL || "https://hook.eu1.make.com/tl01y7q4wfa8k1rzg1lvggvb93yolmf4";
           if (!makeWebhookUrl) {
             throw new Error("Missing MAKE_WEBHOOK_URL environment variable for automatic publishing");
           }
 
           console.log(`[TikTok Cron] Forwarding scheduled post ${docSnap.id} to Make.com Webhook`);
-          
+
           await jobRef.update({
             status: "uploading",
             progress: 50,
@@ -131,36 +170,44 @@ export async function GET(request: Request) {
 
           const caption = jobData.caption || "";
           const firstLine = caption.split("\n")[0] || "";
-          const title = jobData.title || firstLine.replace(/#[^\s]+/g, "").replace(/https?:\/\/[^\s]+/g, "").trim() || "تلاوة قرآنية مباركة 📖";
-          const tags = Array.isArray(jobData.tags) && jobData.tags.length > 0
-            ? jobData.tags
-            : (caption.match(/#([^\s#]+)/g) || []).map((h: string) => h.replace(/^#+/, "").replace(/_/g, " ").trim());
-          const tagsString = jobData.tagsString || tags.join(", ") || "قرآن, قران كريم, تلاوة قرآنية, يقين القرآن, yaqeenalquran";
+          const title =
+            jobData.title ||
+            firstLine.replace(/#[^\s]+/g, "").replace(/https?:\/\/[^\s]+/g, "").trim() ||
+            "تلاوة قرآنية مباركة 📖";
+          const tags =
+            Array.isArray(jobData.tags) && jobData.tags.length > 0
+              ? jobData.tags
+              : (caption.match(/#([^\s#]+)/g) || []).map((h: string) =>
+                  h.replace(/^#+/, "").replace(/_/g, " ").trim()
+                );
+          const tagsString =
+            jobData.tagsString ||
+            tags.join(", ") ||
+            "قرآن, قران كريم, تلاوة قرآنية, يقين القرآن, yaqeenalquran";
           const description = jobData.description || caption;
-          const firstComment = jobData.firstComment ||
+          const firstComment =
+            jobData.firstComment ||
             `سبحان الله وبحمده، سبحان الله العظيم 🌸\n` +
-            `لا تنسوا الإعجاب بالفيديو والاشتراك في القناة وتفعيل زر الجرس 🔔 لتصلكم التلاوات اليومية المباركة.\n` +
-            `🔗 https://yaqeenalquran.online`;
-          const ytAccountId = jobData.youtubeAccountId || "6a9cfafb77555aae01e37454";
+              `لا تنسوا الإعجاب بالفيديو والاشتراك في القناة وتفعيل زر الجرس 🔔 لتصلكم التلاوات اليومية المباركة.\n` +
+              `🔗 https://yaqeenalquran.online`;
+          const ytAccountId = jobData.youtubeAccountId || defaultYouTubeAccountId;
 
           const makeRes = await fetch(makeWebhookUrl, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              videoUrl: jobData.videoUrl,
-              url: jobData.videoUrl,
-              mediaUrl: jobData.videoUrl,
+              videoUrl: safeVideoUrl,
+              url: safeVideoUrl,
+              mediaUrl: safeVideoUrl,
               caption: jobData.caption,
               content: jobData.caption,
               text: jobData.caption,
               title: title.substring(0, 100),
               videoTitle: title.substring(0, 100),
-              tags: tags,
-              tagsString: tagsString,
-              description: description,
-              firstComment: firstComment,
+              tags,
+              tagsString,
+              description,
+              firstComment,
               accountId: jobData.accountId,
               jobId: docSnap.id,
               publishNow: true,
@@ -168,31 +215,31 @@ export async function GET(request: Request) {
               youtube: {
                 accountId: ytAccountId,
                 title: title.substring(0, 100),
-                tags: tags,
-                tagsString: tagsString,
-                description: description,
-                firstComment: firstComment,
+                tags,
+                tagsString,
+                description,
+                firstComment,
                 visibility: "public",
                 categoryId: "27",
                 madeForKids: false,
               },
               platformSpecificData: {
                 title: title.substring(0, 100),
-                description: description,
-                tags: tags,
-                firstComment: firstComment,
+                description,
+                tags,
+                firstComment,
                 visibility: "public",
                 categoryId: "27",
                 madeForKids: false,
               },
               zernioPayload: {
                 content: jobData.caption,
-                tags: tags,
-                mediaItems: [{ type: "video", url: jobData.videoUrl }],
+                tags,
+                mediaItems: [{ type: "video", url: safeVideoUrl }],
                 platforms: [
                   {
                     platform: "tiktok",
-                    accountId: "6a4c75f09d9472faaea0b774",
+                    accountId: defaultTikTokAccountId,
                     platformSpecificData: {
                       privacy_level: "PUBLIC_TO_EVERYONE",
                       allow_comment: true,
@@ -200,19 +247,23 @@ export async function GET(request: Request) {
                       allow_stitch: true,
                     },
                   },
-                  ...(jobData.publishToYouTube !== false ? [{
-                    platform: "youtube",
-                    accountId: ytAccountId,
-                    platformSpecificData: {
-                      title: title.substring(0, 100),
-                      description: description,
-                      tags: tags,
-                      firstComment: firstComment,
-                      visibility: "public",
-                      categoryId: "27",
-                      madeForKids: false,
-                    },
-                  }] : []),
+                  ...(jobData.publishToYouTube !== false
+                    ? [
+                        {
+                          platform: "youtube",
+                          accountId: ytAccountId,
+                          platformSpecificData: {
+                            title: title.substring(0, 100),
+                            description,
+                            tags,
+                            firstComment,
+                            visibility: "public",
+                            categoryId: "27",
+                            madeForKids: false,
+                          },
+                        },
+                      ]
+                    : []),
                 ],
                 publishNow: true,
               },
@@ -242,7 +293,6 @@ export async function GET(request: Request) {
         const accessToken = await getValidAccessToken(jobData.accountId, db);
         const publishInitUrl = "https://open.tiktokapis.com/v2/post/publish/video/init/";
 
-        // 1. محاولة استخدام PULL_FROM_URL أولاً لتوفير استهلاك الباندويث 100%
         let usedPullFromUrl = false;
         try {
           console.log(`[TikTok Cron] Attempting zero-bandwidth PULL_FROM_URL for scheduled job: ${docSnap.id}`);
@@ -257,14 +307,14 @@ export async function GET(request: Request) {
             },
             source_info: {
               source: "PULL_FROM_URL",
-              video_url: jobData.videoUrl,
+              video_url: safeVideoUrl,
             },
           };
 
           const pullRes = await fetch(publishInitUrl, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${accessToken}`,
+              Authorization: `Bearer ${accessToken}`,
               "Content-Type": "application/json; charset=UTF-8",
             },
             body: JSON.stringify(pullBody),
@@ -297,11 +347,9 @@ export async function GET(request: Request) {
           continue;
         }
 
-        // 2. البديل الثانوي (Chunked Upload)
-        console.log(`[TikTok Cron] Downloading video for chunked upload: ${jobData.videoUrl}`);
-        const videoRes = await fetch(jobData.videoUrl);
-        if (!videoRes.ok) throw new Error("Failed to download video file");
-        const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
+        // Fallback: Safe download (SSRF-checked + <= 50MB cap) and chunked upload
+        console.log(`[TikTok Cron] Downloading video for chunked upload: ${safeVideoUrl}`);
+        const videoBuffer = await downloadSafeVideoBuffer(safeVideoUrl, MAX_VIDEO_DOWNLOAD_BYTES);
         const fileSize = videoBuffer.length;
 
         const CHUNK_SIZE = 5 * 1024 * 1024;
@@ -314,7 +362,7 @@ export async function GET(request: Request) {
             disable_comment: false,
             disable_duet: false,
             disable_stitch: false,
-            video_cover_timestamp_ms: 1500, // Cover at 1.5 seconds mark (1080x1920)
+            video_cover_timestamp_ms: 1500,
           },
           source_info: {
             source: "FILE_UPLOAD",
@@ -327,7 +375,7 @@ export async function GET(request: Request) {
         const publishRes = await fetch(publishInitUrl, {
           method: "POST",
           headers: {
-            "Authorization": `Bearer ${accessToken}`,
+            Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json; charset=UTF-8",
           },
           body: JSON.stringify(publishBody),
@@ -339,12 +387,15 @@ export async function GET(request: Request) {
         }
 
         const publishData = JSON.parse(resText);
-        const { upload_url, publish_id } = publishData.data;
+        const { upload_url, publish_id } = publishData.data || {};
+        if (!upload_url || !publish_id) {
+          throw new Error("TikTok response missing upload details");
+        }
 
         for (let i = 0; i < totalChunks; i++) {
           const start = i * CHUNK_SIZE;
           const end = Math.min((i + 1) * CHUNK_SIZE - 1, fileSize - 1);
-          const chunkBuffer = videoBuffer.slice(start, end + 1);
+          const chunkBuffer = videoBuffer.subarray(start, end + 1);
 
           const chunkStartTime = Date.now();
           const uploadChunkRes = await fetch(upload_url, {
@@ -354,16 +405,16 @@ export async function GET(request: Request) {
               "Content-Length": chunkBuffer.length.toString(),
               "Content-Type": "video/mp4",
             },
-            body: chunkBuffer,
+            body: new Uint8Array(chunkBuffer),
           });
 
           if (!uploadChunkRes.ok) {
             const err = await uploadChunkRes.text();
-            throw new Error(`Failed chunk ${i+1}: ${err}`);
+            throw new Error(`Failed chunk ${i + 1}: ${err}`);
           }
 
           const durationSec = (Date.now() - chunkStartTime) / 1000;
-          const speedMbps = durationSec > 0 ? (chunkBuffer.length / (1024 * 1024)) / durationSec : 0;
+          const speedMbps = durationSec > 0 ? chunkBuffer.length / (1024 * 1024) / durationSec : 0;
           const progress = Math.round(((end + 1) / fileSize) * 100);
 
           await jobRef.update({
@@ -396,8 +447,9 @@ export async function GET(request: Request) {
     // ==========================================
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-    
-    const completedSnap = await db.collection("tiktok_logs")
+
+    const completedSnap = await db
+      .collection("tiktok_logs")
       .where("status", "==", "completed")
       .where("publishedAt", ">=", admin.firestore.Timestamp.fromDate(sevenDaysAgo))
       .limit(10)
@@ -411,7 +463,6 @@ export async function GET(request: Request) {
       let publicVideoId = logData.publicVideoId;
       let shareUrl = logData.shareUrl || "";
 
-      // If published via Make.com and lacks status/ID, skip native analytics sync unless webhook provides it
       if (logData.publishId === "make_com") {
         analyticsResults.push({ id: docSnap.id, status: "make_com_bypass" });
         continue;
@@ -425,7 +476,7 @@ export async function GET(request: Request) {
           const statusRes = await fetch(statusUrl, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${accessToken}`,
+              Authorization: `Bearer ${accessToken}`,
               "Content-Type": "application/json; charset=UTF-8",
             },
             body: JSON.stringify({ publish_id: logData.publishId }),
@@ -446,13 +497,11 @@ export async function GET(request: Request) {
           const queryRes = await fetch(queryUrl, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${accessToken}`,
+              Authorization: `Bearer ${accessToken}`,
               "Content-Type": "application/json; charset=UTF-8",
             },
             body: JSON.stringify({
-              filters: {
-                video_ids: [publicVideoId]
-              }
+              filters: { video_ids: [publicVideoId] },
             }),
           });
 
@@ -481,7 +530,6 @@ export async function GET(request: Request) {
           await logRef.update({ publicVideoId, shareUrl });
         }
         analyticsResults.push({ id: docSnap.id, status: "pending_status" });
-
       } catch (err: any) {
         console.error(`[TikTok Cron] Analytics error for job ${docSnap.id}:`, err.message);
         analyticsResults.push({ id: docSnap.id, status: "error", error: err.message });
@@ -493,7 +541,6 @@ export async function GET(request: Request) {
       processedUploads: uploadResults,
       synchronizedAnalytics: analyticsResults,
     });
-
   } catch (error: any) {
     console.error("[TikTok Cron Error]:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

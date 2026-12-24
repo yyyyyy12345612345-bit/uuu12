@@ -47,20 +47,41 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
     scrollToBottom();
   }, [messages]);
 
-  // Load partner user data
+  // Load partner user data via safe public profile API
   useEffect(() => {
-    if (!partnerId || !db) return;
+    if (!partnerId) return;
+    let cancelled = false;
     setLoadingPartner(true);
-    const unsub = onSnapshot(doc(db, "users", partnerId), (snap) => {
-      if (snap.exists()) {
-        setPartner(snap.data());
+
+    const fetchPartner = async () => {
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        const token = await auth?.currentUser?.getIdToken().catch(() => null);
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+
+        const res = await fetch("/api/users/public", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ action: "get", uids: [partnerId] }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const partnerData = data?.users?.[partnerId] || data?.list?.[0] || null;
+          if (!cancelled && partnerData) {
+            setPartner(partnerData);
+          }
+        }
+      } catch (err) {
+        console.warn("[DirectChat] partner fetch error:", err);
+      } finally {
+        if (!cancelled) setLoadingPartner(false);
       }
-      setLoadingPartner(false);
-    }, (err) => {
-      console.warn("[DirectChat] partner snapshot error:", err.message);
-      setLoadingPartner(false);
-    });
-    return () => unsub();
+    };
+
+    fetchPartner();
+    return () => {
+      cancelled = true;
+    };
   }, [partnerId]);
 
   // Load messages in real time & clear unread count for current user
@@ -110,37 +131,29 @@ export function DirectChatModal({ partnerId, onClose }: DirectChatModalProps) {
     setSending(true);
 
     try {
-      // 1. Add message doc
-      await addDoc(collection(db, "chats", chatId, "messages"), {
-        senderId: myUid,
-        text: messageText,
-        createdAt: serverTimestamp()
-      });
-
-      // 2. Update chat parent doc
       const chatRef = doc(db, "chats", chatId);
-      const chatSnap = await getDoc(chatRef);
 
-      const updateData: any = {
-        lastMessage: messageText,
-        lastMessageAt: serverTimestamp(),
-        [`unreadCount.${partnerId}`]: increment(1)
-      };
-
-      if (!chatSnap.exists()) {
-        // Fallback create
-        await setDoc(chatRef, {
+      // 1. Ensure parent chat doc exists BEFORE writing message so firestore.rules participants check succeeds
+      await setDoc(
+        chatRef,
+        {
           participants: [myUid, partnerId],
           lastMessage: messageText,
           lastMessageAt: serverTimestamp(),
           unreadCount: {
             [myUid]: 0,
-            [partnerId]: 1
-          }
-        });
-      } else {
-        await updateDoc(chatRef, updateData);
-      }
+            [partnerId]: increment(1),
+          },
+        },
+        { merge: true }
+      );
+
+      // 2. Add message doc
+      await addDoc(collection(db, "chats", chatId, "messages"), {
+        senderId: myUid,
+        text: messageText,
+        createdAt: serverTimestamp(),
+      });
 
       scrollToBottom();
     } catch (err) {

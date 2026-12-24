@@ -10,8 +10,9 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col items-center py-12 md:py-16 px-4 md:px-6 font-arabic overflow-y-auto" dir="rtl">
-      <div className="sanctuary-card relative w-full max-w-3xl p-7 md:p-10 rounded-[2rem] space-y-8 overflow-hidden">
+    <div className="h-[100dvh] w-full overflow-y-auto bg-background text-foreground font-arabic" dir="rtl">
+      <div className="min-h-full flex flex-col items-center py-12 md:py-16 px-4 md:px-6">
+        <div className="sanctuary-card relative w-full max-w-3xl p-7 md:p-10 rounded-[2rem] space-y-8 overflow-hidden">
         <div className="sanctuary-gold-hairline absolute top-0 inset-x-0" />
         <div className="flex flex-wrap justify-between items-center gap-4 border-b border-border pb-6">
           <div className="flex items-center gap-3">
@@ -33,7 +34,7 @@ export default function TermsPage() {
           <p className="text-xs text-muted-foreground font-mono">Last Updated: July 2026</p>
           
           <p>
-            باستخدامك لمنصة **يقين للقرآن الكريم وصناعة الفيديو (Yaqeen Studio)**، فإنك توافق على شروط الخدمة والسياسات التالية:
+            باستخدامك لمنصة <strong className="font-black text-foreground">يقين للقرآن الكريم وصناعة الفيديو (Yaqeen Studio)</strong>، فإنك توافق على شروط الخدمة والسياسات التالية:
           </p>
 
           <div className="border-t border-border pt-6 space-y-4">
@@ -71,6 +72,7 @@ export default function TermsPage() {
               </a>
             </p>
           </div>
+        </div>
         </div>
       </div>
     </div>

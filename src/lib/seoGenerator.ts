@@ -357,15 +357,65 @@ const SURAH_HIGHLIGHTS: Record<string, { theme: string; virtue: string }> = {
   }
 };
 
+function normalizeArabicForMatch(text: string): string {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/\s+/g, "")
+    .trim();
+}
+
+function findSurahHighlight(surahName: string): { theme: string; virtue: string } | null {
+  const normalizedTarget = normalizeArabicForMatch(surahName);
+  if (!normalizedTarget) return null;
+
+  const normalizedTargetNoAl = normalizedTarget.replace(/^ال/, "");
+
+  // 1. Exact normalized key match first (with or without leading "ال")
+  for (const [key, value] of Object.entries(SURAH_HIGHLIGHTS)) {
+    const normKey = normalizeArabicForMatch(key);
+    if (normKey === normalizedTarget) {
+      return value;
+    }
+    if (normKey.length >= 2 && normKey.replace(/^ال/, "") === normalizedTargetNoAl) {
+      return value;
+    }
+  }
+
+  // 2. Longest-key-first substring match (excluding 1-2 char keys like "ق", "ص", "طه", "يس")
+  const sortedEntries = Object.entries(SURAH_HIGHLIGHTS)
+    .map(([key, value]) => ({ normKey: normalizeArabicForMatch(key), value }))
+    .filter(({ normKey }) => normKey.length >= 3)
+    .sort((a, b) => b.normKey.length - a.normKey.length);
+
+  for (const { normKey, value } of sortedEntries) {
+    if (normalizedTarget.includes(normKey)) {
+      return value;
+    }
+  }
+
+  return null;
+}
+
 export function generateIslamicSEO(params: SEOParams): GeneratedSEO {
   const rawSurahName = (params.surahName || "").replace(/^سورة\s+/, "").trim();
+  const normRawSurah = normalizeArabicForMatch(rawSurahName);
+  const normRawSurahNoAl = normRawSurah.replace(/^ال/, "");
   
   // البحث عن بيانات السورة
-  const surahEntry = surahsData.find(s => 
-    s.name === rawSurahName || 
-    s.name.replace(/^ال/, "") === rawSurahName.replace(/^ال/, "") ||
-    s.id.toString() === String(params.surahNumber)
-  );
+  const surahEntry = surahsData.find(s => {
+    if (params.surahNumber != null && s.id.toString() === String(params.surahNumber)) {
+      return true;
+    }
+    if (!normRawSurah) return false;
+    const normEntry = normalizeArabicForMatch(s.name);
+    return (
+      normEntry === normRawSurah ||
+      (normEntry.length >= 2 && normEntry.replace(/^ال/, "") === normRawSurahNoAl)
+    );
+  });
 
   const cleanSurahName = surahEntry?.name || rawSurahName || "القرآن الكريم";
   const transliteration = surahEntry?.transliteration || "Quran";
@@ -388,8 +438,7 @@ export function generateIslamicSEO(params: SEOParams): GeneratedSEO {
   const ayahText = startAyah === endAyah ? `الآية ${startAyah}` : `الآيات من ${startAyah} إلى ${endAyah}`;
 
   // البحث عن فضائل خاصة بالسورة
-  const highlightKey = Object.keys(SURAH_HIGHLIGHTS).find(k => cleanSurahName.includes(k));
-  const highlight = highlightKey ? SURAH_HIGHLIGHTS[highlightKey] : null;
+  const highlight = findSurahHighlight(cleanSurahName);
 
   // ═════════════════════════════════════════════════════════
   // 1. باقة عناوين جذابة ومتنوعة (Diverse Viral YouTube Titles - Max 100 Chars)

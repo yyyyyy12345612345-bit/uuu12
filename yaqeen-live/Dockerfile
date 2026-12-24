@@ -17,8 +17,9 @@ RUN npm install --production
 
 COPY . .
 
-# Set permissions
-RUN chmod -R 777 /app
+# Run as non-root user for security
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
 
 ENV PORT=7860
 ENV NODE_ENV=production

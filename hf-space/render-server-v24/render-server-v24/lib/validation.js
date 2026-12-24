@@ -56,6 +56,39 @@ export function validateRenderRequest(body) {
   if (body.tiktokHandle && String(body.tiktokHandle).length > LIMITS.MAX_HANDLE_LEN) {
     errors.push("tiktokHandle أطول من اللازم");
   }
+  if (body.surahName !== undefined && body.surahName !== null) {
+    if (typeof body.surahName !== "string" || body.surahName.length > (LIMITS.MAX_SURAH_NAME_LEN || 120)) {
+      errors.push("surahName غير صالح أو أطول من الحد المسموح");
+    }
+  }
+  if (body.reciterName !== undefined && body.reciterName !== null) {
+    if (typeof body.reciterName !== "string" || body.reciterName.length > (LIMITS.MAX_RECITER_NAME_LEN || 150)) {
+      errors.push("reciterName غير صالح أو أطول من الحد المسموح");
+    }
+  }
+  if (body.detoxTitleText !== undefined && body.detoxTitleText !== null) {
+    if (typeof body.detoxTitleText !== "string" || body.detoxTitleText.length > (LIMITS.MAX_DETOX_TITLE_LEN || 200)) {
+      errors.push("detoxTitleText غير صالح أو أطول من الحد المسموح");
+    }
+  }
+
+  if (body.fontSize !== undefined && body.fontSize !== null && body.fontSize !== "") {
+    const fsNum = Number(body.fontSize);
+    if (!Number.isFinite(fsNum)) {
+      errors.push("fontSize يجب أن يكون رقماً صالحاً");
+    } else {
+      body.fontSize = Math.min(200, Math.max(16, fsNum));
+    }
+  }
+
+  if (body.textVerticalOffset !== undefined && body.textVerticalOffset !== null && body.textVerticalOffset !== "") {
+    const offNum = Number(body.textVerticalOffset);
+    if (!Number.isFinite(offNum)) {
+      errors.push("textVerticalOffset يجب أن يكون رقماً صالحاً");
+    } else {
+      body.textVerticalOffset = Math.min(500, Math.max(-500, offNum));
+    }
+  }
 
   return errors;
 }

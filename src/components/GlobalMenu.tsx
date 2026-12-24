@@ -403,7 +403,10 @@ export function GlobalMenu({
               <div className="sanctuary-gold-hairline" />
               <button
                 type="button"
-                onClick={() => navigate("/admin")}
+                onClick={() => {
+                  onClose();
+                  window.location.assign("/admin/");
+                }}
                 className="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-destructive/10 border border-destructive/25 text-destructive hover:bg-destructive/15 transition-all group text-right"
               >
                 <div className="flex items-center gap-3.5">

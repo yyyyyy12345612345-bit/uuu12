@@ -84,7 +84,7 @@ export function SettingsModal({
               displayName: data.displayName || data.name || user.displayName || "",
               username: data.username || "",
               phoneNumber: data.phoneNumber || data.phone || "",
-              country: data.country || "مصر",
+              country: data.country || data.governorate || "مصر",
               gender: data.gender || "male",
               photoURL: data.photoURL || user.photoURL || "",
             });
@@ -146,9 +146,9 @@ export function SettingsModal({
       await updateDoc(userRef, {
         displayName: profileData.displayName.trim(),
         name: profileData.displayName.trim(),
-        username: profileData.username.trim(),
         phoneNumber: profileData.phoneNumber.trim(),
         country: profileData.country,
+        governorate: profileData.country,
         gender: profileData.gender,
         updatedAt: new Date().toISOString(),
       });
@@ -324,11 +324,10 @@ export function SettingsModal({
                     <input
                       type="text"
                       value={profileData.username}
-                      onChange={(e) =>
-                        setProfileData({ ...profileData, username: e.target.value })
-                      }
+                      disabled
+                      readOnly
                       placeholder="username"
-                      className="w-full p-3 sanctuary-input text-sm font-bold text-right font-mono"
+                      className="w-full p-3 sanctuary-input text-sm font-bold text-right font-mono opacity-60 cursor-not-allowed"
                       dir="ltr"
                     />
                   </div>
@@ -911,7 +910,7 @@ export function SettingsModal({
 
               {/* App Version Info */}
               <div className="p-4 bg-secondary/40 border border-border rounded-2xl text-center space-y-1">
-                <p className="text-xs font-black text-foreground">يقين القرآن الكريم · الإصدار 21.0</p>
+                <p className="text-xs font-black text-foreground">يقين القرآن الكريم · الإصدار V 22</p>
                 <p className="text-[11px] text-muted-foreground">صُنع خالصاً لوجه الله تعالى</p>
               </div>
             </div>

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { createSignedToken } from "../otp-store";
-import crypto from "crypto";
+import { createSignedToken, generateCode } from "../otp-store";
 import nodemailer from "nodemailer";
 import { getAdminApp } from "@/lib/firebaseAdmin";
-import { escapeHtml, CANONICAL_APP_ORIGIN } from "@/lib/adminAuth";
+import {
+  escapeHtml,
+  CANONICAL_APP_ORIGIN,
+  getCorsHeaders,
+  getClientIp,
+} from "@/lib/adminAuth";
 import admin from "firebase-admin";
-
-const SECRET = process.env.OTP_SECRET || "quran-app-otp-secret-key-2026";
 
 // الدعم لعدة إيميلات لإرسال الأكواد لضمان عدم توقف الخدمة عند انتهاء الحد اليومي للـ SMTP
 const SENDER_ACCOUNTS = [
@@ -15,41 +17,84 @@ const SENDER_ACCOUNTS = [
   { user: process.env.GMAIL_USER_3, pass: process.env.GMAIL_APP_PASSWORD_3 },
 ].filter((acc): acc is { user: string; pass: string } => !!(acc.user && acc.pass));
 
-function generateCode(email: string): string {
-  const slot = Math.floor(Date.now() / 300000);
-  const hash = crypto.createHmac("sha256", SECRET).update(`${email.toLowerCase()}:${slot}`).digest("hex");
-  const num = parseInt(hash.slice(0, 8), 16) % 1000000;
-  return num.toString().padStart(6, "0");
+// In-memory rate limit: 5 requests / 10 minutes per email+IP
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const MAX_PER_EMAIL_IP = 5;
+const MAX_PER_IP = 15;
+const MAX_MAP_SIZE = 5000;
+const emailIpLimiter = new Map<string, { count: number; resetAt: number }>();
+const ipLimiter = new Map<string, { count: number; resetAt: number }>();
+
+function consumeLimit(
+  store: Map<string, { count: number; resetAt: number }>,
+  key: string,
+  max: number
+): boolean {
+  const now = Date.now();
+  const entry = store.get(key);
+  if (!entry || now >= entry.resetAt) {
+    if (store.size >= MAX_MAP_SIZE) {
+      for (const [k, v] of store.entries()) {
+        if (now >= v.resetAt) store.delete(k);
+        if (store.size < MAX_MAP_SIZE) break;
+      }
+      if (store.size >= MAX_MAP_SIZE) {
+        const oldest = store.keys().next().value;
+        if (oldest !== undefined) store.delete(oldest);
+      }
+    }
+    store.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= max) return false;
+  entry.count += 1;
+  return true;
 }
 
-// ✅ CORS headers to allow requests from Capacitor APK
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-// Handle CORS preflight from Capacitor APK
-export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+export async function OPTIONS(request: Request) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: getCorsHeaders(request, "POST, OPTIONS", "Content-Type"),
+  });
 }
 
 export async function POST(request: Request) {
+  const corsHeaders = getCorsHeaders(request, "POST, OPTIONS", "Content-Type");
+
   try {
     const { email, reason, type, username } = await request.json();
-    if (!email) {
-      return NextResponse.json({ success: false, error: "البريد الإلكتروني مطلوب" }, { status: 400, headers: CORS_HEADERS });
-    }
-    if (SENDER_ACCOUNTS.length === 0) {
-      return NextResponse.json({ success: false, error: "لا توجد حسابات بريد إلكتروني مهيأة للإرسال" }, { status: 500, headers: CORS_HEADERS });
+    if (!email || typeof email !== "string" || !email.includes("@")) {
+      return NextResponse.json(
+        { success: false, error: "البريد الإلكتروني مطلوب" },
+        { status: 400, headers: corsHeaders }
+      );
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    const clientIp = getClientIp(request);
+
+    if (
+      !consumeLimit(emailIpLimiter, `${cleanEmail}:${clientIp}`, MAX_PER_EMAIL_IP) ||
+      !consumeLimit(ipLimiter, clientIp, MAX_PER_IP)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "تم إرسال عدة رموز مؤخراً، يرجى الانتظار 10 دقائق والمحاولة مجدداً" },
+        { status: 429, headers: corsHeaders }
+      );
+    }
+
+    if (SENDER_ACCOUNTS.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "لا توجد حسابات بريد إلكتروني مهيأة للإرسال" },
+        { status: 500, headers: corsHeaders }
+      );
+    }
+
     const otpCode = generateCode(cleanEmail);
     const token = createSignedToken(cleanEmail, otpCode);
     const origin = CANONICAL_APP_ORIGIN;
-    const safeReason = escapeHtml(reason || "كود التحقق الخاص بك لإنشاء الحساب");
-    const safeUsername = username ? escapeHtml(username) : "";
+    const safeReason = escapeHtml(String(reason || "كود التحقق الخاص بك لإنشاء الحساب").slice(0, 200));
+    const safeUsername = username ? escapeHtml(String(username).slice(0, 80)) : "";
 
     let html = `
       <div style="direction:rtl;font-family:Tahoma,sans-serif;text-align:center;padding:30px;max-width:480px;margin:auto;border:1px solid #e5e7eb;border-radius:16px;background-color:#ffffff;box-shadow:0 4px 6px rgba(0,0,0,0.05);">
@@ -67,7 +112,7 @@ export async function POST(request: Request) {
     }
 
     html += `
-        <div style="background:#f0fdf4;padding:20px;border-radius:12px;margin:20px 0;font-size:36px;letter-spacing:6px;color:#16a34a;font-weight:bold;border:1px solid #bbf7d0;">${otpCode}</div>
+        <div style="background:#f0fdf4;padding:20px;border-radius:12px;margin:20px 0;font-size:36px;letter-spacing:6px;color:#16a34a;font-weight:bold;border:1px solid #bbf7d0;">${escapeHtml(otpCode)}</div>
     `;
 
     if (type === "signup") {
@@ -101,22 +146,25 @@ export async function POST(request: Request) {
         sent = true;
         usedSender = account.user;
         console.log(`[send-otp] Email successfully sent using: ${account.user}`);
-        break; // نجح الإرسال، اخرج من التكرار
+        break;
       } catch (mailErr: any) {
         console.warn(`[send-otp] Failed sending using ${account.user}:`, mailErr.message);
       }
     }
 
     if (!sent) {
-      return NextResponse.json({
-        success: false,
-        error: "تم تخطي حد التسجيل اليومي، يرجى التسجيل لاحقاً",
-      }, { status: 429, headers: CORS_HEADERS });
+      return NextResponse.json(
+        {
+          success: false,
+          error: "تم تخطي حد التسجيل اليومي، يرجى التسجيل لاحقاً",
+        },
+        { status: 429, headers: corsHeaders }
+      );
     }
 
     try {
-      getAdminApp();
-      const db = admin.firestore();
+      const app = getAdminApp();
+      const db = admin.firestore(app);
       const today = new Date().toISOString().split("T")[0];
       await db.collection("emailLogs").add({
         email: cleanEmail,
@@ -124,19 +172,25 @@ export async function POST(request: Request) {
         sentAt: new Date().toISOString(),
         date: today,
         type: type || "signup",
-        username: username || ""
+        username: typeof username === "string" ? username.slice(0, 80) : "",
       });
     } catch (dbErr) {
       console.error("[send-otp] Firestore logging failed:", dbErr);
     }
 
-    return NextResponse.json({
-      success: true,
-      emailSent: true,
-      message: "تم إرسال الكود",
-    }, { headers: CORS_HEADERS });
+    return NextResponse.json(
+      {
+        success: true,
+        emailSent: true,
+        message: "تم إرسال الكود",
+      },
+      { headers: corsHeaders }
+    );
   } catch (error: any) {
     console.error("[send-otp] Error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500, headers: CORS_HEADERS });
+    return NextResponse.json(
+      { success: false, error: "فشل إرسال كود التحقق" },
+      { status: 500, headers: corsHeaders }
+    );
   }
 }

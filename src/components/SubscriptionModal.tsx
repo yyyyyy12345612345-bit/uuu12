@@ -6,7 +6,7 @@ import {
   Copy, ArrowLeft, Trophy, User, Hash, FileText, Link2, DollarSign, Wallet
 } from "lucide-react";
 import { db, auth, initFirebase } from "@/lib/firebase";
-import { doc, getDoc, addDoc, collection, serverTimestamp, query, where, getDocs, limit, setDoc } from "firebase/firestore";
+import { doc, getDoc, addDoc, collection, serverTimestamp, query, where, getDocs, limit } from "firebase/firestore";
 import { useUserPlan } from "@/hooks/useUserPlan";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -119,16 +119,8 @@ export function SubscriptionModal({ isOpen, onClose, initialPlan }: Subscription
     } catch (e) { console.error(e); }
   };
 
-  const generateOrderNumber = async (): Promise<string> => {
-    try {
-      const counterRef = doc(db, "settings", "orderCounter");
-      const counterSnap = await getDoc(counterRef);
-      const nextNum = (counterSnap.exists() ? (counterSnap.data().count || 0) : 0) + 1;
-      await setDoc(counterRef, { count: nextNum }, { merge: true });
-      return `YQ-${String(nextNum).padStart(4, "0")}`;
-    } catch {
-      return `YQ-${Date.now().toString().slice(-5)}`;
-    }
+  const generateOrderNumber = (): string => {
+    return `YQ-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
   };
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
@@ -170,7 +162,7 @@ export function SubscriptionModal({ isOpen, onClose, initialPlan }: Subscription
         console.error("Error fetching user profile:", e);
       }
 
-      const orderNumber = await generateOrderNumber();
+      const orderNumber = generateOrderNumber();
 
       await addDoc(collection(db, "subscription_requests"), {
         orderNumber,
@@ -482,19 +474,6 @@ export function SubscriptionModal({ isOpen, onClose, initialPlan }: Subscription
                       يرجى تحويل مبلغ <span className="text-primary font-black text-base">{currentSelected?.price} ج.م</span> عبر أحد الوسائل التالية، ثم قم بإرسال إثبات التبرع.
                     </p>
                   )}
-                </div>
-
-                {/* Free Subscription Notice */}
-                <div className="p-4 rounded-2xl bg-accent/10 border border-accent/35 text-right flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-accent/15 text-accent flex items-center justify-center shrink-0 mt-0.5">
-                    <Zap className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="font-black text-xs text-accent mb-1">تنبيه هام (الاشتراك المجاني متاح)</h4>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed font-bold">
-                      التبرع ليس إجبارياً لاستخدام ميزات صنع الفيديو. يمكنك كتابة أي بيانات عشوائية (Fake Data) في الخطوة التالية وإرسال الطلب، وسيتم تفعيل الاشتراك لك مجاناً بالكامل!
-                    </p>
-                  </div>
                 </div>
 
                 {/* 3-Method Adaptive Payment Selector */}

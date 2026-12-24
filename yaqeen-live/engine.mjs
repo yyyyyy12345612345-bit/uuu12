@@ -1,5 +1,5 @@
 // engine.mjs - Multi-platform live streaming orchestrator (FFmpeg tee muxer)
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,7 +34,10 @@ const DEFAULT_BG =
   process.env.DEFAULT_BACKGROUND_URL ||
   "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881189/5920292944983629707_g77wkb.mp4";
 
-// في الأوضاع المتعددة السور اسم السورة والشيخ دايماً من ملف الصوت الجاري (مفيش عنوان مثبّت)\nconst MULTI_MODES = new Set(["tv_channel", "sequence", "playlist"]);\n\nconst STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "live-state.json");
+// في الأوضاع المتعددة السور اسم السورة والشيخ دايماً من ملف الصوت الجاري (مفيش عنوان مثبّت)
+const MULTI_MODES = new Set(["tv_channel", "sequence", "playlist"]);
+
+const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "live-state.json");
 
 const QUALITY = {
   "720": { landscape: [1280, 720], portrait: [720, 1280], bitrate: 2800, preset: "ultrafast" },
@@ -118,6 +121,18 @@ class LiveEngine {
     this.tickerTimer = null;
     this._tickerSwaps = 0;
     this._tickerBusy = false;
+    this._opLock = Promise.resolve();
+  }
+
+  _withOpLock(fn) {
+    const run = this._opLock.then(fn, fn);
+    this._opLock = run.catch(() => {});
+    return run;
+  }
+
+  _targetDims(cfg = this.rawConfig) {
+    const q = QUALITY[cfg?.quality || "720"] || QUALITY["720"];
+    return cfg?.layout === "9:16" ? q.portrait : q.landscape;
   }
 
   resolveFfmpeg() {
@@ -723,7 +738,7 @@ class LiveEngine {
       const now = this.feeder.getNow();
       const nextBg = now?.next?.backgroundUrl;
       if (!nextBg) return;
-      const [bw, bh] = (QUALITY[this.rawConfig.quality || "720"] || QUALITY["720"]).landscape;
+      const [bw, bh] = this._targetDims(this.rawConfig);
       const isImg = !VIDEO_EXT_RE.test(new URL(nextBg).pathname);
       await this._cacheBackground(nextBg, isImg, [bw, bh]);
     } catch { /* ignore pre-cache errors */ }
@@ -754,8 +769,7 @@ class LiveEngine {
   async _refreshOverlay() {
     const cfg = this.rawConfig;
     if (!cfg) return;
-    const q = QUALITY[cfg.quality || "720"] || QUALITY["720"];
-    const [w, h] = q.landscape;
+    const [w, h] = this._targetDims(cfg);
     const style = cfg.captionStyle || cfg.bannerStyle || "royal_mushaf";
 
     let title = cfg.captionTitle || cfg.surahName || "القرآن الكريم";
@@ -836,11 +850,13 @@ class LiveEngine {
     if (targets.length === 0) throw new EngineError("لم يتم تحديد أي مفتاح بث (Stream Key)");
 
     // background & overlay caption
+    const allPortrait = layout === "9:16";
+    const targetDims = allPortrait ? q.portrait : q.landscape;
     const firstTrack = tracks[opts.index || 0] || tracks[0] || {};
     const bgUrl = safeHttpUrl(config.backgroundUrl || firstTrack.backgroundUrl || DEFAULT_BG, "الخلفية");
     this.rawConfig.backgroundUrl = bgUrl;
     let isImage = !VIDEO_EXT_RE.test(new URL(bgUrl).pathname);
-    let bgLocal = await this._cacheBackground(bgUrl, isImage, q.landscape);
+    let bgLocal = await this._cacheBackground(bgUrl, isImage, targetDims);
 
     const showCaption = config.showCaption !== false;
     const showBrand = config.showBrand !== false;
@@ -860,7 +876,7 @@ class LiveEngine {
       const initialUpNext = (secondTrack && config.mode !== "loop")
         ? (secondTrack.reciterName ? `${secondTrack.title} (${secondTrack.reciterName})` : secondTrack.title)
         : "";
-      overlayFile = await this._generateOverlay(capTitle, capSub, q.landscape[0], q.landscape[1], capStyle, {
+      overlayFile = await this._generateOverlay(capTitle, capSub, targetDims[0], targetDims[1], capStyle, {
         showBrand,
         showTicker,
         showCaption,
@@ -874,7 +890,6 @@ class LiveEngine {
     }
 
     // group targets by orientation: one x264 encode per group (TikTok = portrait)
-    const allPortrait = layout === "9:16";
     const landscape = allPortrait ? [] : targets.filter((t) => !t.portraitOnly);
     const portrait = allPortrait ? targets : targets.filter((t) => t.portraitOnly);
     const groups = [];
@@ -904,7 +919,7 @@ class LiveEngine {
     let tickerIn = [];
 
     if (seamless) {
-      const [vw, vh] = q.landscape;
+      const [vw, vh] = targetDims;
       videoFeeder = new VideoFeeder({ ffmpeg: this.resolveFfmpeg(), width: vw, height: vh, log: (l) => this.addLog(l) });
       if (this._lastOverlayRgba) {
         videoFeeder.setOverlayRgba(this._lastOverlayRgba, this._lastOverlayW, this._lastOverlayH);
@@ -1026,7 +1041,11 @@ class LiveEngine {
   }
 
   // ---- public API ----
-  async start(config, resume = {}) {
+  start(config, resume = {}) {
+    return this._withOpLock(() => this._startLocked(config, resume));
+  }
+
+  async _startLocked(config, resume = {}) {
     if (this.status !== "idle" && this.status !== "error") {
       throw new EngineError("البث شغال بالفعل!", 409);
     }
@@ -1067,17 +1086,23 @@ class LiveEngine {
     return { success: true, message: "تم إطلاق البث" };
   }
 
-  async update(config) {
+  update(config) {
+    return this._withOpLock(() => this._updateLocked(config));
+  }
+
+  async _updateLocked(config) {
     if (this.status !== "live" && this.status !== "starting") {
-      return this.start(config);
+      return this._startLocked(config);
     }
 
-    // Fast path: if only overlay/theme/caption changed (same audio & background & mode), update in-memory RGBA overlay immediately without restarting FFmpeg!
+    // Fast path: if only overlay/theme/caption changed (same audio & background & mode & layout & quality), update in-memory RGBA overlay immediately without restarting FFmpeg!
     const prev = this.rawConfig || {};
     const sameAudio =
       prev.mode === config.mode &&
       prev.reciterId === config.reciterId &&
       String(prev.surahId) === String(config.surahId) &&
+      (prev.layout || "16:9") === (config.layout || "16:9") &&
+      (prev.quality || "720") === (config.quality || "720") &&
       ((prev.bgRotate && prev.bgRotate !== "off" && config.bgRotate === prev.bgRotate) ||
         (prev.backgroundUrl || DEFAULT_BG) === (config.backgroundUrl || DEFAULT_BG)) &&
       config.mode !== "tv_channel";
@@ -1339,7 +1364,7 @@ class LiveEngine {
 
     if (this.videoFeeder) {
       // seamless: swap only the background decoder, the broadcast keeps running without interruption
-      const [bw, bh] = (QUALITY[this.rawConfig.quality || "720"] || QUALITY["720"]).landscape;
+      const [bw, bh] = this._targetDims(this.rawConfig);
       const isImg = !VIDEO_EXT_RE.test(new URL(url).pathname);
       const local = await this._cacheBackground(url, isImg, [bw, bh]);
       if (!this.videoFeeder) return;
@@ -1387,6 +1412,7 @@ class LiveEngine {
         config: { ...this.lastConfig, backgroundUrl: this.rawConfig?.backgroundUrl || this.lastConfig.backgroundUrl }
       };
       fs.writeFileSync(STATE_FILE, JSON.stringify(data), { mode: 0o600 });
+      try { fs.chmodSync(STATE_FILE, 0o600); } catch { /* ignore on Windows */ }
     } catch { /* ignore */ }
   }
 

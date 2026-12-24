@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminApp } from "@/lib/firebaseAdmin";
+import { verifyAdminRequest, hasValidCronCredentials } from "@/lib/adminAuth";
+import {
+  validateSafeExternalUrl,
+  downloadSafeVideoBuffer,
+  MAX_VIDEO_DOWNLOAD_BYTES,
+} from "@/lib/publishLogger";
 import admin from "firebase-admin";
 import { generateIslamicSEO } from "@/lib/seoGenerator";
 
@@ -13,10 +19,17 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
 
   const data = accountDoc.data()!;
   const now = Date.now();
-  const expiresAt = data.expiresAt.toDate().getTime();
-  
-  if (expiresAt - now > 5 * 60 * 1000) {
+  const expiresAt =
+    data.expiresAt && typeof data.expiresAt.toDate === "function"
+      ? data.expiresAt.toDate().getTime()
+      : 0;
+
+  if (data.accessToken && expiresAt - now > 5 * 60 * 1000) {
     return data.accessToken;
+  }
+
+  if (!data.refreshToken) {
+    throw new Error("TikTok account is missing a refresh token. Please re-link the account.");
   }
 
   console.log(`[TikTok Token] Refreshing access token for account: ${data.username}`);
@@ -36,7 +49,7 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
   };
 
   const formBody = Object.keys(details)
-    .map(key => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
+    .map((key) => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
     .join("&");
 
   const refreshRes = await fetch(tokenUrl, {
@@ -63,22 +76,27 @@ async function getValidAccessToken(accountId: string, db: admin.firestore.Firest
 
   const updateData: Record<string, any> = {
     accessToken: access_token,
-    expiresAt: admin.firestore.Timestamp.fromMillis(now + expires_in * 1000),
+    expiresAt: admin.firestore.Timestamp.fromMillis(now + (expires_in || 86400) * 1000),
     updatedAt: admin.firestore.FieldValue.serverTimestamp(),
   };
 
   if (refresh_token) {
     updateData.refreshToken = refresh_token;
-    updateData.refreshTokenExpiresAt = admin.firestore.Timestamp.fromMillis(now + refresh_expires_in * 1000);
+    if (refresh_expires_in) {
+      updateData.refreshTokenExpiresAt = admin.firestore.Timestamp.fromMillis(
+        now + refresh_expires_in * 1000
+      );
+    }
   }
 
   await accountRef.update(updateData);
   return access_token;
 }
 
-const ZERNIO_TIKTOK_ACCOUNT_ID = "6a4c75f09d9472faaea0b774";
-const ZERNIO_YOUTUBE_ACCOUNT_ID = "6a9cfafb77555aae01e37454";
-const ZERNIO_API_KEY = process.env.ZERNIO_API_KEY || "sk_e79e01e86d0f0499e55b0e768b9287c194d4b5c4843ee49040220efc21186a42";
+const ZERNIO_TIKTOK_ACCOUNT_ID =
+  process.env.ZERNIO_TIKTOK_ACCOUNT_ID || "6a4c75f09d9472faaea0b774";
+const ZERNIO_YOUTUBE_ACCOUNT_ID =
+  process.env.ZERNIO_YOUTUBE_ACCOUNT_ID || "6a9cfafb77555aae01e37454";
 
 function extractSmartTitle(caption: string, fallbackTitle?: string): string {
   if (fallbackTitle && fallbackTitle.trim()) {
@@ -95,12 +113,16 @@ function extractSmartTitle(caption: string, fallbackTitle?: string): string {
 function extractSmartTags(caption: string, customTags?: any): string[] {
   let tags: string[] = [];
   if (Array.isArray(customTags) && customTags.length > 0) {
-    tags = customTags.map((t: string) => String(t).replace(/[#,"'\n\r]/g, "").trim()).filter(Boolean);
+    tags = customTags
+      .map((t: string) => String(t).replace(/[#,"'\n\r]/g, "").trim())
+      .filter(Boolean);
   } else if (typeof customTags === "string" && customTags.trim()) {
-    tags = customTags.split(",").map((t: string) => t.replace(/[#,"'\n\r]/g, "").trim()).filter(Boolean);
+    tags = customTags
+      .split(",")
+      .map((t: string) => t.replace(/[#,"'\n\r]/g, "").trim())
+      .filter(Boolean);
   }
 
-  // Extract hashtags from caption if custom tags were empty
   let hashtags: string[] = [];
   if (tags.length === 0) {
     hashtags = (caption.match(/#([^\s#]+)/g) || []).map((h) =>
@@ -118,8 +140,8 @@ function extractSmartTags(caption: string, customTags?: any): string[] {
   ];
 
   const combined = Array.from(new Set([...tags, ...hashtags, ...baseTags]))
-    .map(t => t.trim())
-    .filter(t => t.length > 0 && t.length <= 50);
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && t.length <= 50);
 
   const safeTags: string[] = [];
   let currentChars = 0;
@@ -142,7 +164,6 @@ export async function POST(request: Request) {
       scheduledFor,
       adminToken,
       retryLogId,
-      // YouTube & rich metadata fields:
       title,
       tags,
       tagsString,
@@ -158,45 +179,45 @@ export async function POST(request: Request) {
     } = body;
 
     if (!accountId || !videoUrl || !caption) {
-      return NextResponse.json({ error: "Missing required fields: accountId, videoUrl, caption" }, { status: 400 });
-    }
-    const authHeader = request.headers.get("Authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    const isCronBypass = cronSecret && authHeader === `Bearer ${cronSecret}`;
-
-    if (!adminToken && !isCronBypass) {
-      return NextResponse.json({ error: "Unauthorized: Missing token" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Missing required fields: accountId, videoUrl, caption" },
+        { status: 400 }
+      );
     }
 
-    const adminApp = getAdminApp();
-    const adminDb = admin.firestore(adminApp);
-
+    // Verify either valid CRON_SECRET (constant-time) or verified Admin Firebase ID token
+    const isCronBypass = hasValidCronCredentials(request);
     if (!isCronBypass) {
-      const adminAuth = admin.auth(adminApp);
-      try {
-        const decodedToken = await adminAuth.verifyIdToken(adminToken);
-        const emailLower = decodedToken.email?.toLowerCase() || "";
-        if (
-          decodedToken.admin !== true &&
-          !(decodedToken.email_verified !== false && (emailLower === "youssefosama@gmail.com" || emailLower === "youssef@yaqeen.app"))
-        ) {
-          return NextResponse.json({ error: "Forbidden: Admin access only" }, { status: 403 });
-        }
-      } catch (e: any) {
-        return NextResponse.json({ error: `Unauthorized session: ${e.message}` }, { status: 401 });
+      const authCheck = await verifyAdminRequest(request, adminToken);
+      if (!authCheck.ok) {
+        return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
       }
     }
 
-    // ── Build Full, Rich Metadata for YouTube & Zernio via SEO Engine ──
+    // Strict SSRF validation on videoUrl before any outbound request
+    const urlCheck = validateSafeExternalUrl(String(videoUrl));
+    if (!urlCheck.ok) {
+      return NextResponse.json({ error: `Invalid videoUrl: ${urlCheck.error}` }, { status: 400 });
+    }
+    const safeVideoUrl = urlCheck.url.toString();
+
+    const adminApp = getAdminApp();
+    const adminDb = admin.firestore(adminApp);
+    const zernioApiKey = process.env.ZERNIO_API_KEY?.trim() || "";
+    const makeWebhookUrl = process.env.MAKE_WEBHOOK_URL?.trim() || "";
+
+    // Build Full, Rich Metadata for YouTube & Zernio via SEO Engine
     let surahCandidate = surahName || "";
     if (!surahCandidate) {
-      const surahMatch = caption.match(/سورة\s+([^\s\-\–\|\(\)]+)/);
+      const surahMatch = String(caption).match(/سورة\s+([^\s\-\–\|\(\)]+)/);
       if (surahMatch) surahCandidate = surahMatch[1];
     }
-    
+
     let reciterCandidate = reciterName || "";
     if (!reciterCandidate) {
-      const reciterMatch = caption.match(/(?:الشيخ|بصوت|القارئ)\s+([^\s\-\–\|\(\)\n]+(?:\s+[^\s\-\–\|\(\)\n]+)?)/);
+      const reciterMatch = String(caption).match(
+        /(?:الشيخ|بصوت|القارئ)\s+([^\s\-\–\|\(\)\n]+(?:\s+[^\s\-\–\|\(\)\n]+)?)/
+      );
       if (reciterMatch) reciterCandidate = reciterMatch[1];
     }
 
@@ -208,63 +229,40 @@ export async function POST(request: Request) {
       endAyah,
     });
 
-    const finalTitle = extractSmartTitle(caption, title || fallbackSEO.title);
-    const finalTags = extractSmartTags(caption, tags || tagsString || fallbackSEO.tags);
+    const finalTitle = extractSmartTitle(String(caption), title || fallbackSEO.title);
+    const finalTags = extractSmartTags(String(caption), tags || tagsString || fallbackSEO.tags);
     const finalTagsString = finalTags.join(", ");
-    const finalDesc = (description && description.trim().length > 100) ? description.trim() : fallbackSEO.description;
-    const finalFirstComment = (firstComment && firstComment.trim()) || fallbackSEO.firstComment;
+    const finalDesc =
+      description && String(description).trim().length > 0
+        ? String(description).trim()
+        : fallbackSEO.description;
+    const finalFirstComment =
+      (firstComment && String(firstComment).trim()) || fallbackSEO.firstComment;
     const finalYtAccountId = youtubeAccountId || ZERNIO_YOUTUBE_ACCOUNT_ID;
     const shouldPostToYouTube = publishToYouTube !== false;
 
-    // 1. If it's a scheduled post, save to Firestore queue
+    // 1. Scheduled post handling — no duplicate Make.com immediate webhook!
     if (scheduledFor) {
       const scheduledTime = new Date(scheduledFor);
       if (isNaN(scheduledTime.getTime()) || scheduledTime.getTime() <= Date.now()) {
-        return NextResponse.json({ error: "Invalid scheduled date/time. Must be in the future." }, { status: 400 });
+        return NextResponse.json(
+          { error: "Invalid scheduled date/time. Must be in the future." },
+          { status: 400 }
+        );
       }
 
-      let logRef;
-      if (retryLogId) {
-        logRef = adminDb.collection("tiktok_logs").doc(retryLogId);
-        await logRef.update({
-          status: "pending",
-          title: finalTitle,
-          tags: finalTags,
-          tagsString: finalTagsString,
-          description: finalDesc,
-          firstComment: finalFirstComment,
-          publishToYouTube: shouldPostToYouTube,
-          youtubeAccountId: finalYtAccountId,
-          scheduledFor: admin.firestore.Timestamp.fromDate(scheduledTime),
-          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-          error: admin.firestore.FieldValue.delete(),
-        });
-      } else {
-        logRef = await adminDb.collection("tiktok_logs").add({
-          videoUrl,
-          accountId,
-          caption,
-          title: finalTitle,
-          tags: finalTags,
-          tagsString: finalTagsString,
-          description: finalDesc,
-          firstComment: finalFirstComment,
-          publishToYouTube: shouldPostToYouTube,
-          youtubeAccountId: finalYtAccountId,
-          status: "pending",
-          progress: 0,
-          uploadSpeed: "0 MB/s",
-          scheduledFor: admin.firestore.Timestamp.fromDate(scheduledTime),
-          createdAt: admin.firestore.FieldValue.serverTimestamp(),
-          publishedAt: null,
-        });
-      }
+      let zernioPostId: string | null = null;
 
-      // If posting via Make.com or direct to Zernio API, schedule immediately on Zernio so it appears in Zernio Scheduled dashboard
-      if (ZERNIO_API_KEY) {
+      // For make_com / zernio scheduled posts, schedule directly on Zernio if configured
+      // so it appears in Zernio Scheduled dashboard AND mark status="scheduled" so tiktok/cron won't re-publish it.
+      if (accountId === "make_com" && zernioApiKey) {
         try {
-          console.log(`[TikTok Publish] Scheduling post on Zernio API (TikTok: ${ZERNIO_TIKTOK_ACCOUNT_ID}${shouldPostToYouTube ? `, YouTube: ${finalYtAccountId}` : ""})`);
-          
+          console.log(
+            `[TikTok Publish] Scheduling post on Zernio API (TikTok: ${ZERNIO_TIKTOK_ACCOUNT_ID}${
+              shouldPostToYouTube ? `, YouTube: ${finalYtAccountId}` : ""
+            })`
+          );
+
           const zernioPlatforms: any[] = [
             {
               platform: "tiktok",
@@ -304,11 +302,11 @@ export async function POST(request: Request) {
             });
           }
 
-          const zernioPayload: any = {
+          const zernioPayload = {
             title: finalTitle,
             content: caption,
             tags: finalTags,
-            mediaItems: [{ type: "video", url: videoUrl }],
+            mediaItems: [{ type: "video", url: safeVideoUrl }],
             platforms: zernioPlatforms,
             scheduledFor: scheduledTime.toISOString(),
             publishNow: false,
@@ -318,98 +316,71 @@ export async function POST(request: Request) {
           const zernioRes = await fetch("https://zernio.com/api/v1/posts", {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${ZERNIO_API_KEY}`,
+              Authorization: `Bearer ${zernioApiKey}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify(zernioPayload),
           });
           const zernioData = await zernioRes.json().catch(() => null);
-          console.log("[TikTok Publish] Direct Zernio schedule response:", zernioData);
+          if (zernioRes.ok && zernioData?.post?._id) {
+            zernioPostId = zernioData.post._id;
+          } else {
+            console.warn("[TikTok Publish] Zernio scheduling failed, queuing in tiktok_logs for cron:", zernioData);
+          }
         } catch (zErr: any) {
-          console.warn("[TikTok Publish] Direct Zernio schedule warning:", zErr.message);
+          console.warn("[TikTok Publish] Direct Zernio schedule warning, queuing in tiktok_logs:", zErr.message);
         }
       }
 
-      // Also forward scheduled info to Make.com Webhook if configured
-      if (accountId === "make_com") {
-        const makeWebhookUrl = process.env.MAKE_WEBHOOK_URL || "https://hook.eu1.make.com/tl01y7q4wfa8k1rzg1lvggvb93yolmf4";
-        if (makeWebhookUrl) {
-          fetch(makeWebhookUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              videoUrl,
-              url: videoUrl,
-              mediaUrl: videoUrl,
-              caption,
-              content: caption,
-              title: finalTitle,
-              videoTitle: finalTitle,
-              tags: finalTags,
-              tagsString: finalTagsString,
-              tagsCsv: finalTagsString,
-              videoTags: finalTags,
-              keywords: finalTags,
-              description: finalDesc,
-              youtubeDescription: finalDesc,
-              ytDescription: finalDesc,
-              firstComment: finalFirstComment,
-              accountId,
-              jobId: logRef.id,
-              scheduledFor: scheduledTime.toISOString(),
-              publishNow: false,
-              publishToYouTube: shouldPostToYouTube,
-              youtube: {
-                accountId: finalYtAccountId,
-                title: finalTitle,
-                tags: finalTags,
-                tagsString: finalTagsString,
-                videoTags: finalTags,
-                keywords: finalTags,
-                description: finalDesc,
-                firstComment: finalFirstComment,
-                visibility: "public",
-                categoryId: "27",
-                madeForKids: false,
-              },
-              platformSpecificData: {
-                title: finalTitle,
-                description: finalDesc,
-                tags: finalTags,
-                tagsString: finalTagsString,
-                videoTags: finalTags,
-                keywords: finalTags,
-                firstComment: finalFirstComment,
-                visibility: "public",
-                categoryId: "27",
-                madeForKids: false,
-              },
-              zernioPayload: {
-                content: caption,
-                tags: finalTags,
-                mediaItems: [{ type: "video", url: videoUrl }],
-                platforms: [
-                  {
-                    platform: "youtube",
-                    accountId: finalYtAccountId,
-                    platformSpecificData: {
-                      title: finalTitle,
-                      description: finalDesc,
-                      tags: finalTags,
-                      firstComment: finalFirstComment,
-                      visibility: "public",
-                      categoryId: "27",
-                      madeForKids: false,
-                    },
-                  },
-                ],
-              },
-            }),
-          }).catch((err) => console.warn("[Make.com forward warning]:", err.message));
-        }
+      // If Zernio already accepted the schedule, mark as "scheduled" so cron doesn't duplicate it;
+      // otherwise mark as "pending" so tiktok/cron will execute it at scheduledFor.
+      const queueStatus = zernioPostId ? "scheduled" : "pending";
+
+      let logRef;
+      if (retryLogId) {
+        logRef = adminDb.collection("tiktok_logs").doc(retryLogId);
+        await logRef.update({
+          status: queueStatus,
+          title: finalTitle,
+          tags: finalTags,
+          tagsString: finalTagsString,
+          description: finalDesc,
+          firstComment: finalFirstComment,
+          publishToYouTube: shouldPostToYouTube,
+          youtubeAccountId: finalYtAccountId,
+          zernioPostId: zernioPostId || null,
+          scheduledFor: admin.firestore.Timestamp.fromDate(scheduledTime),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          error: admin.firestore.FieldValue.delete(),
+        });
+      } else {
+        logRef = await adminDb.collection("tiktok_logs").add({
+          videoUrl: safeVideoUrl,
+          accountId,
+          caption,
+          title: finalTitle,
+          tags: finalTags,
+          tagsString: finalTagsString,
+          description: finalDesc,
+          firstComment: finalFirstComment,
+          publishToYouTube: shouldPostToYouTube,
+          youtubeAccountId: finalYtAccountId,
+          zernioPostId: zernioPostId || null,
+          status: queueStatus,
+          progress: 0,
+          uploadSpeed: "0 MB/s",
+          scheduledFor: admin.firestore.Timestamp.fromDate(scheduledTime),
+          createdAt: admin.firestore.FieldValue.serverTimestamp(),
+          publishedAt: null,
+        });
       }
 
-      return NextResponse.json({ success: true, message: "Video scheduled successfully", jobId: logRef.id });
+      return NextResponse.json({
+        success: true,
+        message: "Video scheduled successfully",
+        jobId: logRef.id,
+        zernioPostId,
+      });
     }
 
     // 2. Initialize/Update log document first with status 'uploading'
@@ -432,7 +403,7 @@ export async function POST(request: Request) {
       });
     } else {
       logRef = await adminDb.collection("tiktok_logs").add({
-        videoUrl,
+        videoUrl: safeVideoUrl,
         accountId,
         caption,
         title: finalTitle,
@@ -452,34 +423,30 @@ export async function POST(request: Request) {
     }
 
     // ==========================================
-    // OPTION A: FORWARD TO MAKE.COM WEBHOOK (IF CHOSEN)
+    // OPTION A: MAKE.COM WEBHOOK (IMMEDIATE)
     // ==========================================
     if (accountId === "make_com") {
-      const makeWebhookUrl = process.env.MAKE_WEBHOOK_URL || "https://hook.eu1.make.com/tl01y7q4wfa8k1rzg1lvggvb93yolmf4";
       if (!makeWebhookUrl) {
-        const errText = "عذراً، لم يتم إعداد رابط الويب هوك (MAKE_WEBHOOK_URL) في السيرفر بعد.";
+        const errText = "عذراً، لم يتم إعداد رابط الويب هوك (MAKE_WEBHOOK_URL) في متغيرات البيئة.";
         await logRef.update({ status: "failed", error: errText });
-        return NextResponse.json({ error: errText }, { status: 400 });
+        return NextResponse.json({ error: errText }, { status: 500 });
       }
 
-      console.log(`[TikTok Publish] Forwarding payload to Make.com Webhook: ${makeWebhookUrl}`);
-      
+      console.log("[TikTok Publish] Forwarding immediate payload to Make.com Webhook");
+
       await logRef.update({
         status: "uploading",
         progress: 50,
         uploadSpeed: "Make.com Flow",
       });
 
-      // Complete, multi-platform payload with full YouTube title, tags, description and comment
       const makeRes = await fetch(makeWebhookUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          videoUrl,
-          url: videoUrl,
-          mediaUrl: videoUrl,
+          videoUrl: safeVideoUrl,
+          url: safeVideoUrl,
+          mediaUrl: safeVideoUrl,
           caption,
           content: caption,
           text: caption,
@@ -502,7 +469,7 @@ export async function POST(request: Request) {
             description: finalDesc,
             firstComment: finalFirstComment,
             visibility: "public",
-            categoryId: "22",
+            categoryId: "27",
             madeForKids: false,
           },
           platformSpecificData: {
@@ -511,12 +478,12 @@ export async function POST(request: Request) {
             tags: finalTags,
             firstComment: finalFirstComment,
             visibility: "public",
-            categoryId: "22",
+            categoryId: "27",
             madeForKids: false,
           },
           zernioPayload: {
             content: caption,
-            mediaItems: [{ type: "video", url: videoUrl }],
+            mediaItems: [{ type: "video", url: safeVideoUrl }],
             platforms: [
               {
                 platform: "youtube",
@@ -540,39 +507,29 @@ export async function POST(request: Request) {
       if (!makeRes.ok) {
         const errText = await makeRes.text();
         await logRef.update({ status: "failed", error: `Make.com Webhook failed: ${errText}` });
-        return NextResponse.json({ error: `Make.com Webhook failed: ${errText}` }, { status: makeRes.status });
+        return NextResponse.json(
+          { error: `Make.com Webhook failed: ${errText}` },
+          { status: makeRes.status }
+        );
       }
 
-      // Also directly post to Zernio API for YouTube if configured
-      if (ZERNIO_API_KEY && shouldPostToYouTube) {
+      // Post ONLY YouTube to Zernio when requested — do NOT re-post TikTok (already sent via Make.com!)
+      if (zernioApiKey && shouldPostToYouTube) {
         try {
-          console.log(`[TikTok Publish] Creating immediate YouTube post on Zernio API`);
-          await fetch("https://zernio.com/api/v1/posts", {
+          console.log("[TikTok Publish] Creating immediate YouTube-only post on Zernio API");
+          const zRes = await fetch("https://zernio.com/api/v1/posts", {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${ZERNIO_API_KEY}`,
+              Authorization: `Bearer ${zernioApiKey}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              content: caption,
+              title: finalTitle,
+              content: finalDesc,
               tags: finalTags,
-              mediaItems: [{ type: "video", url: videoUrl }],
+              mediaItems: [{ type: "video", url: safeVideoUrl }],
               platforms: [
                 {
-                  platform: "tiktok",
-                  accountId: ZERNIO_TIKTOK_ACCOUNT_ID,
-                  platformSpecificData: {
-                    privacy_level: "PUBLIC_TO_EVERYONE",
-                    privacyLevel: "PUBLIC_TO_EVERYONE",
-                    allow_comment: true,
-                    allow_duet: true,
-                    allow_stitch: true,
-                    disableComment: false,
-                    disableDuet: false,
-                    disableStitch: false,
-                  },
-                },
-                ...(shouldPostToYouTube ? [{
                   platform: "youtube",
                   accountId: finalYtAccountId,
                   platformSpecificData: {
@@ -584,11 +541,14 @@ export async function POST(request: Request) {
                     categoryId: "27",
                     madeForKids: false,
                   },
-                }] : []),
+                },
               ],
               publishNow: true,
             }),
-          }).catch((err) => console.warn("[Zernio direct post warning]:", err.message));
+          });
+          if (!zRes.ok) {
+            console.warn("[Zernio YouTube direct post warning]:", await zRes.text());
+          }
         } catch (zErr: any) {
           console.warn("[Zernio direct post error]:", zErr.message);
         }
@@ -608,16 +568,14 @@ export async function POST(request: Request) {
       });
     }
 
-
     // ==========================================
-    // OPTION B: NATIVE TIKTOK API (PULL_FROM_URL FIRST TO SAVE 100% BANDWIDTH)
+    // OPTION B: NATIVE TIKTOK API (PULL_FROM_URL FIRST)
     // ==========================================
     const accessToken = await getValidAccessToken(accountId, adminDb);
     const publishInitUrl = "https://open.tiktokapis.com/v2/post/publish/video/init/";
 
-    // 1. تجربة PULL_FROM_URL أولاً: تيك توك يسحب الفيديو مباشرة من رابطه بدون أي مرور عبر Vercel
     try {
-      console.log(`[TikTok Publish] Attempting zero-bandwidth PULL_FROM_URL for: ${videoUrl}`);
+      console.log(`[TikTok Publish] Attempting zero-bandwidth PULL_FROM_URL for: ${safeVideoUrl}`);
       const pullBody = {
         post_info: {
           title: caption,
@@ -629,14 +587,14 @@ export async function POST(request: Request) {
         },
         source_info: {
           source: "PULL_FROM_URL",
-          video_url: videoUrl,
+          video_url: safeVideoUrl,
         },
       };
 
       const pullRes = await fetch(publishInitUrl, {
         method: "POST",
         headers: {
-          "Authorization": `Bearer ${accessToken}`,
+          Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json; charset=UTF-8",
         },
         body: JSON.stringify(pullBody),
@@ -669,17 +627,18 @@ export async function POST(request: Request) {
       console.warn("[TikTok Publish] PULL_FROM_URL error, falling back:", pullErr.message);
     }
 
-    // 2. البديل الثانوي في حال عدم دعم الرابط (Chunk Upload)
-    console.log(`[TikTok Publish] Downloading video for chunked upload: ${videoUrl}`);
-    const videoRes = await fetch(videoUrl);
-    if (!videoRes.ok) {
-      const errText = `Failed to download video file: ${videoRes.statusText}`;
+    // Fallback: Safe download (SSRF-checked + <= 50MB cap) and chunked upload
+    console.log(`[TikTok Publish] Downloading video for chunked upload: ${safeVideoUrl}`);
+    let videoBuffer: Buffer;
+    try {
+      videoBuffer = await downloadSafeVideoBuffer(safeVideoUrl, MAX_VIDEO_DOWNLOAD_BYTES);
+    } catch (dlErr: any) {
+      const errText = dlErr?.message || "Failed to download video file";
       await logRef.update({ status: "failed", error: errText });
       return NextResponse.json({ error: errText }, { status: 400 });
     }
-    const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
-    const fileSize = videoBuffer.length;
 
+    const fileSize = videoBuffer.length;
     const CHUNK_SIZE = 5 * 1024 * 1024; // 5MB chunks
     const totalChunks = Math.ceil(fileSize / CHUNK_SIZE);
 
@@ -690,7 +649,7 @@ export async function POST(request: Request) {
         disable_comment: false,
         disable_duet: false,
         disable_stitch: false,
-        video_cover_timestamp_ms: 1500, // Cover at 1.5 seconds mark (1080x1920)
+        video_cover_timestamp_ms: 1500,
       },
       source_info: {
         source: "FILE_UPLOAD",
@@ -703,7 +662,7 @@ export async function POST(request: Request) {
     const publishRes = await fetch(publishInitUrl, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${accessToken}`,
+        Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json; charset=UTF-8",
       },
       body: JSON.stringify(publishBody),
@@ -717,7 +676,7 @@ export async function POST(request: Request) {
     }
 
     const publishData = JSON.parse(resText);
-    const { upload_url, publish_id } = publishData.data;
+    const { upload_url, publish_id } = publishData.data || {};
 
     if (!upload_url || !publish_id) {
       await logRef.update({ status: "failed", error: "TikTok response missing upload details" });
@@ -727,7 +686,7 @@ export async function POST(request: Request) {
     for (let i = 0; i < totalChunks; i++) {
       const start = i * CHUNK_SIZE;
       const end = Math.min((i + 1) * CHUNK_SIZE - 1, fileSize - 1);
-      const chunkBuffer = videoBuffer.slice(start, end + 1);
+      const chunkBuffer = videoBuffer.subarray(start, end + 1);
 
       const chunkStartTime = Date.now();
       const uploadChunkRes = await fetch(upload_url, {
@@ -737,18 +696,21 @@ export async function POST(request: Request) {
           "Content-Length": chunkBuffer.length.toString(),
           "Content-Type": "video/mp4",
         },
-        body: chunkBuffer,
+        body: new Uint8Array(chunkBuffer),
       });
 
       if (!uploadChunkRes.ok) {
         const err = await uploadChunkRes.text();
-        console.error(`[TikTok API] Failed to upload chunk ${i+1}/${totalChunks}:`, err);
-        await logRef.update({ status: "failed", error: `Failed chunk ${i+1}: ${err}` });
-        return NextResponse.json({ error: `Failed to upload chunk ${i+1}/${totalChunks}: ${err}` }, { status: 400 });
+        console.error(`[TikTok API] Failed to upload chunk ${i + 1}/${totalChunks}:`, err);
+        await logRef.update({ status: "failed", error: `Failed chunk ${i + 1}: ${err}` });
+        return NextResponse.json(
+          { error: `Failed to upload chunk ${i + 1}/${totalChunks}: ${err}` },
+          { status: 400 }
+        );
       }
 
       const durationSec = (Date.now() - chunkStartTime) / 1000;
-      const speedMbps = durationSec > 0 ? (chunkBuffer.length / (1024 * 1024)) / durationSec : 0;
+      const speedMbps = durationSec > 0 ? chunkBuffer.length / (1024 * 1024) / durationSec : 0;
       const progress = Math.round(((end + 1) / fileSize) * 100);
 
       await logRef.update({
@@ -769,7 +731,6 @@ export async function POST(request: Request) {
       jobId: logRef.id,
       publishId: publish_id,
     });
-
   } catch (error: any) {
     console.error("[TikTok Publish API Error]:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

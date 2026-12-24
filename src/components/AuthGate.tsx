@@ -11,13 +11,12 @@ import { auth, db, initFirebase, fetchFirestoreDoc } from "@/lib/firebase";
 import {
   signInWithEmailAndPassword,
   onAuthStateChanged,
-  sendPasswordResetEmail,
   User as FirebaseUser,
   createUserWithEmailAndPassword,
 } from "firebase/auth";
 import {
-  doc, getDoc, setDoc, collection, query, where,
-  getDocs, addDoc, onSnapshot, serverTimestamp
+  doc, getDoc, setDoc, collection,
+  addDoc, serverTimestamp
 } from "firebase/firestore";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -195,61 +194,69 @@ export function AuthGate({ children }: AuthGateProps) {
       await initFirebase();
       const id = loginId.trim();
       const isEmail = id.includes("@") && !id.toLowerCase().endsWith("@yaqeen.app");
-      let resolvedEmail: string = id;
-      let docUsername: string | null = null;
+      let candidates: { authEmail: string; username?: string }[] = [];
 
       try {
-        if (isEmail) {
-          const q = query(collection(db, "users"), where("email", "==", id.toLowerCase()));
-          const snap = await getDocs(q);
-          if (!snap.empty) {
-            if (snap.docs.length > 1) {
-              await initFirebase();
-              for (const d of snap.docs) {
-                const ae = d.data().authEmail;
-                if (ae) try { await signInWithEmailAndPassword(auth, ae, loginPass); window.location.reload(); return; } catch {}
-              }
-              setError("هذا البريد مرتبط بأكثر من حساب، يرجى تسجيل الدخول باستخدام اسم المستخدم.");
-              setIsLoading(false);
-              return;
-            }
-            resolvedEmail = snap.docs[0].data().authEmail || snap.docs[0].data().email || id;
-            docUsername = snap.docs[0].data().username || null;
-          }
-        } else {
-          const username = id.replace("@yaqeen.app", "").toLowerCase();
-          const q = query(collection(db, "users"), where("username", "==", username));
-          const snap = await getDocs(q);
-          if (!snap.empty) {
-            resolvedEmail = snap.docs[0].data().authEmail || snap.docs[0].data().email || `${username}@yaqeen.app`;
-            docUsername = snap.docs[0].data().username || username;
-          } else {
-            resolvedEmail = `${username}@yaqeen.app`;
-            docUsername = username;
+        const res = await fetch(getApiUrl("/api/auth/resolve-login/"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "resolve", identifier: id }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.success && Array.isArray(data.candidates)) {
+            candidates = data.candidates.filter(
+              (c: any) => c && typeof c.authEmail === "string" && c.authEmail.trim()
+            );
           }
         }
       } catch {
-        resolvedEmail = isEmail ? id : `${id.replace("@yaqeen.app", "").toLowerCase()}@yaqeen.app`;
+        // Fallback below if resolve-login API is unreachable
       }
 
-      try {
-        await signInWithEmailAndPassword(auth, resolvedEmail, loginPass);
-      } catch (firstErr: any) {
-        if (docUsername) {
-          const fallbackEmail = `${docUsername.toLowerCase()}@yaqeen.app`;
-          if (fallbackEmail !== resolvedEmail) {
-            await signInWithEmailAndPassword(auth, fallbackEmail, loginPass);
-            return;
-          }
-        } else if (!isEmail) {
-          const legacy = `${id.replace("@yaqeen.app", "").toLowerCase()}@yaqeen.app`;
-          if (legacy !== resolvedEmail) {
-            await signInWithEmailAndPassword(auth, legacy, loginPass);
-            return;
+      const emailsToTry: string[] = [];
+      const addCandidateEmail = (email?: string) => {
+        const normalized = email?.trim().toLowerCase();
+        if (normalized && !emailsToTry.includes(normalized)) {
+          emailsToTry.push(normalized);
+        }
+      };
+
+      for (const c of candidates) {
+        addCandidateEmail(c.authEmail);
+        if (c.username) {
+          addCandidateEmail(`${c.username.toLowerCase()}@yaqeen.app`);
+        }
+      }
+
+      if (emailsToTry.length === 0) {
+        if (isEmail) {
+          addCandidateEmail(id);
+        } else {
+          const username = id.replace(/@yaqeen\.app$/i, "").toLowerCase();
+          addCandidateEmail(`${username}@yaqeen.app`);
+        }
+      }
+
+      let lastErr: any = null;
+      for (const candidateEmail of emailsToTry) {
+        try {
+          await signInWithEmailAndPassword(auth, candidateEmail, loginPass);
+          return;
+        } catch (signInErr: any) {
+          lastErr = signInErr;
+          if (signInErr?.code === "auth/too-many-requests") {
+            throw signInErr;
           }
         }
-        throw firstErr;
       }
+
+      if (isEmail && candidates.length > 1) {
+        setError("هذا البريد مرتبط بأكثر من حساب، يرجى تسجيل الدخول باستخدام اسم المستخدم.");
+        return;
+      }
+
+      throw lastErr;
     } catch (err: any) {
       const code = err?.code || "";
       if (code === "auth/wrong-password" || code === "auth/invalid-credential") setError("كلمة المرور غير صحيحة");
@@ -403,12 +410,24 @@ export function AuthGate({ children }: AuthGateProps) {
     }
     setIsLoading(true);
     try {
-      await initFirebase();
       try {
-        const uq = query(collection(db, "users"), where("username", "==", username.trim().toLowerCase()));
-        const uSnap = await getDocs(uq);
-        if (!uSnap.empty) { setError("اسم المستخدم محجوز، جرب اسماً آخر"); setIsLoading(false); return; }
-      } catch { /* skip if firestore rules block */ }
+        const checkRes = await fetch(getApiUrl("/api/auth/resolve-login/"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "check-username",
+            username: username.trim().toLowerCase(),
+          }),
+        });
+        if (checkRes.ok) {
+          const checkData = await checkRes.json();
+          if (checkData?.success && checkData.available === false) {
+            setError("اسم المستخدم محجوز، جرب اسماً آخر");
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch { /* skip if endpoint unreachable */ }
 
       if (registrationType === "indirect") {
         setEmailVerified(false);
@@ -423,10 +442,6 @@ export function AuthGate({ children }: AuthGateProps) {
       });
       const data = await res.json();
       if (!res.ok || !data.success) { setError(data.error || "فشل إرسال كود التحقق، حاول لاحقاً"); setIsLoading(false); return; }
-      try {
-        const today = new Date().toISOString().split("T")[0];
-        addDoc(collection(db, "emailLogs"), { email: email.trim().toLowerCase(), sentAt: new Date().toISOString(), date: today });
-      } catch { /* ignore */ }
       setView("signupOtp");
     } catch { setError("حدث خطأ أثناء الاتصال"); } finally { setIsLoading(false); }
   }
@@ -461,7 +476,6 @@ export function AuthGate({ children }: AuthGateProps) {
         country: signupForm.country, photoURL: signupForm.avatar,
         privacySettings: { phone: signupForm.privacyPhone, birthDate: "public" },
         totalPoints: 0, createdAt: new Date().toISOString(), lastActive: new Date().toISOString(),
-        isBanned: false,
         registrationType: signupForm.registrationType || "direct",
       });
       window.location.reload();
@@ -479,7 +493,6 @@ export function AuthGate({ children }: AuthGateProps) {
             country: signupForm.country, photoURL: signupForm.avatar,
             privacySettings: { phone: signupForm.privacyPhone, birthDate: "public" },
             totalPoints: 0, createdAt: new Date().toISOString(), lastActive: new Date().toISOString(),
-            isBanned: false,
             registrationType: signupForm.registrationType || "direct",
           });
           window.location.reload();

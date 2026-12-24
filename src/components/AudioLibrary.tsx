@@ -7,7 +7,7 @@ import {
   Headphones, Repeat, Shuffle,
   Disc, X, Heart, Volume2, VolumeX,
   Clock, ChevronDown, ListMusic, Share2, Download, Crown, Timer, Gauge,
-  BookOpen, Check
+  BookOpen, Check, AlertCircle, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { setupMediaSession, setPlaybackState } from "@/lib/mediaSession";
@@ -39,10 +39,8 @@ const normalizeArabic = (text: string) => {
 
 const OMAR_DIAA_MAPPING: Record<number, string> = {
   2: "002  2  الأكثر طلبا واستماعا - سورة البقرة - Surah Al-Baqarah.mp3",
-  4: "004  14  سورة إبراهيم - Surah Ibrahim.mp3",
   7: "007   7  قصة أهل مدين من سورة الأعراف - تلاوة مرئية.mp3",
   8: "008   8   سورة الأنفال - Surah Al-Anfal.mp3",
-  9: "009  29  سورة العنكبوت - Surah Al-'Ankabut.mp3",
   12: "012   12  سورة يوسف - Surah Yusuf.mp3",
   13: "013   13  ماتيسر من سورة الرعد - تلاوة مرئية.mp3",
   14: "004  14  سورة إبراهيم - Surah Ibrahim.mp3",
@@ -339,8 +337,14 @@ export function AudioLibrary() {
   const [currentSurah, setCurrentSurah] = useState(surahsData[0]);
   const [selectedReciter, setSelectedReciter] = useState(RECITERS[0]);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isAudioLoading, setIsAudioLoading] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [isRepeat, setIsRepeat] = useState(false);
   const [isShuffle, setIsShuffle] = useState(false);
+  const isShuffleRef = useRef(isShuffle);
+  useEffect(() => {
+    isShuffleRef.current = isShuffle;
+  }, [isShuffle]);
   const [progress, setProgress] = useState(0);
   const [localProgress, setLocalProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -562,24 +566,36 @@ export function AudioLibrary() {
     });
   }, [reciterSearch, reciterFilter]);
 
+  const currentSurahRef = useRef(currentSurah);
+  useEffect(() => {
+    currentSurahRef.current = currentSurah;
+  }, [currentSurah]);
+
   /* ── Audio Source ── */
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    setAudioError(null);
     const newSrc = getReciterAudioUrl(selectedReciter, currentSurah.id);
     if (audio.src !== newSrc) {
       audio.pause();
       audio.src = newSrc;
+      setIsAudioLoading(true);
       audio.load();
-      if (isPlaying) audio.play().catch(() => setIsPlaying(false));
+      if (isPlaying) {
+        audio.play().catch(() => {
+          setIsPlaying(false);
+          setIsAudioLoading(false);
+        });
+      }
     }
     setupMediaSession(
       { title: `سورة ${currentSurah.name}`, artist: selectedReciter.name, album: "Quran" },
       {
-        onPlay: () => { audio.play(); setIsPlaying(true); },
+        onPlay: () => { audio.play().catch(() => {}); setIsPlaying(true); },
         onPause: () => { audio.pause(); setIsPlaying(false); },
-        onNext: handleNext,
-        onPrev: handlePrev,
+        onNext: () => handleNextRef.current(),
+        onPrev: () => handlePrevRef.current(),
       }
     );
   }, [currentSurah, selectedReciter]);
@@ -587,8 +603,15 @@ export function AudioLibrary() {
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) {
-      if (isPlaying) audio.play().catch(() => setIsPlaying(false));
-      else audio.pause();
+      if (isPlaying) {
+        setAudioError(null);
+        audio.play().catch(() => {
+          setIsPlaying(false);
+          setIsAudioLoading(false);
+        });
+      } else {
+        audio.pause();
+      }
       setPlaybackState(isPlaying ? "playing" : "paused");
     }
   }, [isPlaying]);
@@ -617,34 +640,59 @@ export function AudioLibrary() {
     }
   };
 
-  const handleNext = () => {
-    const idx = surahsData.findIndex(s => s.id === currentSurah.id);
-    const next = isShuffle
-      ? surahsData[Math.floor(Math.random() * surahsData.length)]
-      : surahsData[(idx + 1) % surahsData.length];
-    handleSurahSelect(next);
-  };
-
-  const handlePrev = () => {
-    const idx = surahsData.findIndex(s => s.id === currentSurah.id);
-    handleSurahSelect(surahsData[(idx - 1 + surahsData.length) % surahsData.length]);
-  };
-
   const handleSurahSelect = (s: typeof surahsData[0]) => {
+    setAudioError(null);
     setCurrentSurah(s);
     setIsPlaying(true);
     addToHistory(s.id);
     lastAwardedTime.current = 0;
   };
 
-  const downloadSurah = () => {
+  const handleNext = () => {
+    const activeSurah = currentSurahRef.current;
+    const idx = surahsData.findIndex(s => s.id === activeSurah.id);
+    const next = isShuffleRef.current
+      ? surahsData[Math.floor(Math.random() * surahsData.length)]
+      : surahsData[(idx + 1) % surahsData.length];
+    handleSurahSelect(next);
+  };
+
+  const handlePrev = () => {
+    const activeSurah = currentSurahRef.current;
+    const idx = surahsData.findIndex(s => s.id === activeSurah.id);
+    handleSurahSelect(surahsData[(idx - 1 + surahsData.length) % surahsData.length]);
+  };
+
+  const handleNextRef = useRef(handleNext);
+  handleNextRef.current = handleNext;
+  const handlePrevRef = useRef(handlePrev);
+  handlePrevRef.current = handlePrev;
+
+  const handleAudioError = () => {
+    setIsAudioLoading(false);
+    setIsPlaying(false);
+    setPlaybackState("paused");
+    setAudioError(`تعذر تشغيل سورة ${currentSurah.name} بصوت ${selectedReciter.name}. يرجى اختيار قارئ آخر أو المحاولة لاحقاً.`);
+  };
+
+  const downloadSurah = async () => {
     const url = getReciterAudioUrl(selectedReciter, currentSurah.id);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Surah_${currentSurah.transliteration}.mp3`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const filename = `Surah_${currentSurah.id}_${currentSurah.transliteration}.mp3`;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
   };
 
   const handleShare = () => {
@@ -726,11 +774,21 @@ export function AudioLibrary() {
       <audio
         ref={audioRef}
         onTimeUpdate={onTimeUpdate}
+        onLoadStart={() => setIsAudioLoading(true)}
+        onCanPlay={() => {
+          setIsAudioLoading(false);
+          setAudioError(null);
+        }}
+        onPlaying={() => {
+          setIsAudioLoading(false);
+          setAudioError(null);
+        }}
+        onError={handleAudioError}
         onEnded={() => {
           if (isRepeat) {
             if (audioRef.current) {
               audioRef.current.currentTime = 0;
-              audioRef.current.play();
+              audioRef.current.play().catch(() => setIsPlaying(false));
             }
           } else {
             handleNext();
@@ -1172,6 +1230,22 @@ export function AudioLibrary() {
           ELEVATED FLOATING SANCTUARY AUDIO PLAYER BAR
       ══════════════════════════════════════════ */}
       <div className="shrink-0 w-full max-w-[1440px] mx-auto px-2.5 sm:px-4 pb-2.5 sm:pb-3.5 pt-1 z-30">
+        {audioError && (
+          <div className="mb-2 px-3.5 py-2 rounded-2xl bg-destructive/12 border border-destructive/30 text-destructive text-xs font-bold flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="truncate">{audioError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAudioError(null)}
+              aria-label="إغلاق التنبيه"
+              className="p-1 rounded-lg hover:bg-destructive/15 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <div className="sanctuary-surface border-accent/35 rounded-2xl sm:rounded-3xl p-3 sm:px-5 sm:py-3.5 flex flex-col gap-2.5 relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 sanctuary-gold-hairline pointer-events-none" />
 
@@ -1280,7 +1354,9 @@ export function AudioLibrary() {
                   aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
                   className="sanctuary-btn-primary w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform"
                 >
-                  {isPlaying ? (
+                  {isPlaying && isAudioLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isPlaying ? (
                     <Pause className="w-4 h-4 fill-current" />
                   ) : (
                     <Play className="w-4 h-4 fill-current translate-x-[0.5px]" />
@@ -1323,7 +1399,9 @@ export function AudioLibrary() {
                 aria-label={isPlaying ? "إيقاف مؤقت" : "تشغيل"}
                 className="sanctuary-btn-primary w-11 h-11 rounded-full flex items-center justify-center hover:scale-105 active:scale-95 transition-all"
               >
-                {isPlaying ? (
+                {isPlaying && isAudioLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isPlaying ? (
                   <Pause className="w-4 h-4 fill-current" />
                 ) : (
                   <Play className="w-4 h-4 fill-current translate-x-[1px]" />

@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Download, Loader2, CheckCircle2, AlertCircle, Play, Crown, Lock, Info, Zap, ChevronLeft, X, Clock, Video, Send, Sparkles, Shuffle, Copy, Check, ChevronDown, Scissors } from "lucide-react";
+import { Download, Loader2, CheckCircle2, AlertCircle, Play, Crown, Lock, Info, Zap, ChevronLeft, X, Clock, Video, Send, Tag, Shuffle, Copy, Check, ChevronDown, Scissors, Smartphone, Monitor, Cloud, Laptop } from "lucide-react";
 import { useEditor } from "@/store/useEditor";
 import { useSurahData } from "@/hooks/useSurahData";
 import { RECITERS, getReciterEnglishName, getSheikhAsset } from "@/data/reciters";
 import { getAudioUrl, fetchBatchVerseDurations, estimateVerseDurationFallback, findShortsOptimalEndAyah, getShortsDurationInfo } from "@/lib/quranUtils";
 import { useCustomBackgrounds } from "@/hooks/useCustomBackgrounds";
 import { db, auth } from "@/lib/firebase";
+import { onAuthStateChanged, type User as FirebaseUser } from "firebase/auth";
 import { doc, getDoc, setDoc, updateDoc, serverTimestamp, getDocs, collection, addDoc } from "firebase/firestore";
 import { incrementVideoRenderCount } from "@/lib/points";
 import { generateIslamicSEO } from "@/lib/seoGenerator";
@@ -24,9 +25,39 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   const { backgrounds, videos } = useCustomBackgrounds();
   
   const isRenderingRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeJobIdRef = useRef<string | null>(null);
   const activeAudiosRef = useRef<HTMLAudioElement[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const clearPollTimer = () => {
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      activeJobIdRef.current = null;
+      isRenderingRef.current = false;
+      clearPollTimer();
+      activeAudiosRef.current.forEach(a => { try { a.pause(); a.src = ""; a.load(); a.remove(); } catch(e) {} });
+      activeAudiosRef.current = [];
+      if (audioCtxRef.current) { audioCtxRef.current.close().catch(() => {}); audioCtxRef.current = null; }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      activeJobIdRef.current = null;
+      clearPollTimer();
+    }
+  }, [isOpen]);
 
   const [renderMode, setRenderMode] = useState<"browser" | "server">("server");
   const [status, setStatus] = useState<"idle" | "rendering" | "success" | "error">("idle");
@@ -35,16 +66,41 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
 
-  // Admin check (exact allowlist)
+  // Admin check (exact verified admin allowlist or custom admin claim)
+  const [currentAuthUser, setCurrentAuthUser] = useState<FirebaseUser | null>(() => auth?.currentUser || null);
+  const [hasAdminClaim, setHasAdminClaim] = useState(false);
+
+  useEffect(() => {
+    if (!auth) return;
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setCurrentAuthUser(u);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!currentAuthUser) {
+      setHasAdminClaim(false);
+      return;
+    }
+    currentAuthUser.getIdTokenResult()
+      .then((res) => {
+        if (active) setHasAdminClaim(res?.claims?.admin === true);
+      })
+      .catch(() => {
+        if (active) setHasAdminClaim(false);
+      });
+    return () => { active = false; };
+  }, [currentAuthUser]);
+
   const isAdmin = React.useMemo(() => {
-    const email = auth?.currentUser?.email?.toLowerCase() || "";
-    return (
-      email === "youssefosama@gmail.com" ||
-      email === "youssef@yaqeen.app" ||
-      email === "admin@yaqeen.app" ||
-      email === "yaqeenalquran@gmail.com"
-    );
-  }, [auth?.currentUser]);
+    if (!currentAuthUser) return false;
+    if (hasAdminClaim) return true;
+    const email = (currentAuthUser.email || "").toLowerCase();
+    const allowedAdminEmails = ["youssefosama@gmail.com", "youssef@yaqeen.app"];
+    return Boolean(currentAuthUser.emailVerified && allowedAdminEmails.includes(email));
+  }, [currentAuthUser, hasAdminClaim]);
 
   // TikTok Publishing States
   const [tiktokAccounts, setTiktokAccounts] = useState<any[]>([]);
@@ -141,7 +197,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   }, [surahData, state.startAyah, state.endAyah, state.reciterId, modalVerseDurations]);
 
   useEffect(() => {
-    if (isOpen && db) {
+    if (isOpen && isAdmin && db) {
       // Fetch TikTok accounts
       getDocs(collection(db, "tiktok_accounts")).then((snap: any) => {
         const list: any[] = [];
@@ -166,10 +222,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
           if (list.length > 0) setYtChannelId(list[0].id);
         }
       }).catch(() => {});
-    } else if (isOpen) {
+    } else if (isOpen && isAdmin) {
       setSelectedAccountId("make_com");
     }
-  }, [isOpen]);
+  }, [isOpen, isAdmin]);
 
   const lastVideoIdentityRef = useRef<string>("");
 
@@ -396,20 +452,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
 
   const isRenderDisabled = React.useMemo(() => {
     if (renderConfig.enabled) return false;
-    
-    const email = auth?.currentUser?.email || "";
-    const username = userPlan?.username || "";
-    const displayName = userPlan?.displayName || "";
-    if (
-      email.toLowerCase() === "youssefosama@gmail.com" ||
-      username.toLowerCase() === "youssef" ||
-      displayName.toLowerCase() === "youssef"
-    ) {
-      return false;
-    }
-    
+    if (isAdmin) return false;
     return true;
-  }, [renderConfig, auth?.currentUser, userPlan]);
+  }, [renderConfig, isAdmin]);
 
   useEffect(() => {
     if (isOpen) {
@@ -508,13 +553,18 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         else if (plan === "premium" || plan === "vip") cooldownMinutes = cooldownPremium;
 
         const totalPoints = data.totalPoints || 0;
-        const email = (user.email || data.email || "").toLowerCase();
+        const email = (user.email || "").toLowerCase();
+        const allowedAdminEmails = ["youssefosama@gmail.com", "youssef@yaqeen.app"];
+        let tokenAdmin = hasAdminClaim;
+        if (!tokenAdmin) {
+          try {
+            const tokenRes = await user.getIdTokenResult();
+            tokenAdmin = tokenRes?.claims?.admin === true;
+          } catch {}
+        }
         const isBypassedUser =
-          email === "youssefosama@gmail.com" ||
-          email === "youssef@yaqeen.app" ||
-          email === "admin@yaqeen.app" ||
-          email === "yaqeenalquran@gmail.com" ||
-          data.role === "admin";
+          tokenAdmin ||
+          Boolean(user.emailVerified && allowedAdminEmails.includes(email));
 
         if (isBypassedUser || totalPoints >= 10000) {
           setIsLimitReached(false);
@@ -662,6 +712,8 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       }
       const { jobId } = await response.json();
       const startTime = Date.now();
+      clearPollTimer();
+      activeJobIdRef.current = jobId;
 
       // Log render job start to Firestore
       if (db) {
@@ -691,26 +743,76 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         }
       }
 
+      if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
       setMessage("بدأت الرندرة في الخلفية. يمكنك الانتظار...");
-      
+
+      const MAX_TRANSIENT_RETRIES = 5;
+      let transientErrorCount = 0;
+
+      const scheduleNextPoll = (delayMs: number) => {
+        if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
+        clearPollTimer();
+        pollTimerRef.current = setTimeout(checkStatus, delayMs);
+      };
+
       const checkStatus = async () => {
+        if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
+
+        let jobData: any = null;
         try {
           const statusRes = await fetch(`https://yousef891238-render-server.hf.space/status/${jobId}`);
-          if (!statusRes.ok) return;
-          const jobData = await statusRes.json();
+          if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
+
+          if (!statusRes.ok) {
+            transientErrorCount += 1;
+            if (transientErrorCount <= MAX_TRANSIENT_RETRIES) {
+              const backoffMs = Math.min(20000, 3000 * Math.pow(2, transientErrorCount - 1));
+              setMessage(`انقطع الاتصال مؤقتاً بسيرفر الرندرة، جاري إعادة المحاولة (${transientErrorCount}/${MAX_TRANSIENT_RETRIES})...`);
+              scheduleNextPoll(backoffMs);
+              return;
+            }
+            activeJobIdRef.current = null;
+            clearPollTimer();
+            setStatus("error");
+            setMessage(`تعذر متابعة حالة الفيديو من السيرفر (HTTP ${statusRes.status}). يرجى المحاولة مرة أخرى.`);
+            return;
+          }
+
+          jobData = await statusRes.json();
+          transientErrorCount = 0;
+        } catch (netErr: any) {
+          if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
+          transientErrorCount += 1;
+          if (transientErrorCount <= MAX_TRANSIENT_RETRIES) {
+            const backoffMs = Math.min(20000, 3000 * Math.pow(2, transientErrorCount - 1));
+            setMessage(`جاري إعادة الاتصال بسيرفر الرندرة (${transientErrorCount}/${MAX_TRANSIENT_RETRIES})...`);
+            scheduleNextPoll(backoffMs);
+            return;
+          }
+          activeJobIdRef.current = null;
+          clearPollTimer();
+          setStatus("error");
+          setMessage(netErr?.message || "انقطع الاتصال بسيرفر الرندرة. يرجى المحاولة مرة أخرى.");
+          return;
+        }
+
+        if (!isMountedRef.current || activeJobIdRef.current !== jobId) return;
+
+        try {
           if (jobData.status === "processing" || jobData.status === "merging") {
             setProgressPct(jobData.progress || 5);
             setMessage(jobData.message || "جاري المعالجة...");
-            
-            // Optional: update status to merging in Firestore
+
             if (db && jobData.status === "merging") {
               updateDoc(doc(db, "video_renders", jobId), {
                 status: "merging"
               }).catch(() => {});
             }
 
-            setTimeout(checkStatus, 7000);
+            scheduleNextPoll(7000);
           } else if (jobData.status === "completed") {
+            activeJobIdRef.current = null;
+            clearPollTimer();
             const fullUrl = jobData.url.startsWith("http")
               ? jobData.url
               : `https://yousef891238-render-server.hf.space${jobData.url}`;
@@ -719,14 +821,12 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
             setProgressPct(100);
             setMessage("تم تجهيز الفيديو بنجاح! جاري فتح الفيديو في المتصفح...");
 
-            // فتح رابط الفيديو مباشرة في تبويب جديد بصفحة المتصفح
             try {
               window.open(fullUrl, "_blank");
             } catch (err) {
               console.log("Auto popup blocked by browser", err);
             }
 
-            // Log successful completion in Firestore
             if (db) {
               try {
                 await updateDoc(doc(db, "video_renders", jobId), {
@@ -746,6 +846,8 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
               await incrementVideoRenderCount();
             }
           } else if (jobData.status === "failed") {
+            activeJobIdRef.current = null;
+            clearPollTimer();
             let detailStr = "";
             if (jobData.details) {
               if (jobData.details.audioUrl) detailStr += ` (الرابط: ${jobData.details.audioUrl})`;
@@ -755,7 +857,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
             const errMsg = jobData.message || jobData.error || "فشلت عملية الرندرة";
             const fullErrorText = `${errMsg}${detailStr}`;
 
-            // Log failure in Firestore with phase and details
             if (db) {
               try {
                 await updateDoc(doc(db, "video_renders", jobId), {
@@ -769,14 +870,20 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                 console.error("Failed to update video_renders log for failure:", err);
               }
             }
-            throw new Error(fullErrorText);
+            setStatus("error");
+            setMessage(fullErrorText);
+          } else {
+            scheduleNextPoll(7000);
           }
         } catch (e: any) {
+          if (!isMountedRef.current) return;
+          activeJobIdRef.current = null;
+          clearPollTimer();
           setStatus("error");
           setMessage(e.message || "خطأ أثناء متابعة حالة الفيديو");
         }
       };
-      setTimeout(checkStatus, 5000);
+      scheduleNextPoll(5000);
     } catch (e: any) {
       console.error(e);
       setStatus("error");
@@ -846,18 +953,23 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
 
       const verses = surahData.verses.filter((v: any) => v.id >= state.startAyah && v.id <= state.endAyah);
       const dest = audioCtx.createMediaStreamDestination();
-      const stream = canvas.captureStream(30);
+      const canvasStream = canvas.captureStream(30);
+      const combinedStream = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks(),
+      ]);
       const isDossary = state.videoTemplate === "dossary_player";
       const isYoussef = state.videoTemplate === "youssef_player";
       const dossaryBgUrl = "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782871516/12_gahaqi.png";
       const youssefBgUrl = "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1783004228/Untitled_design_zawi7h.png";
-      const actualBgUrl = isDossary ? dossaryBgUrl : (isYoussef ? youssefBgUrl : state.backgroundUrl);
-      
-      const isColorOrGradient = !!state.backgroundUrl?.startsWith("color:") || !!state.backgroundUrl?.startsWith("gradient:");
-      const isVideo = !isDossary && !isYoussef && !isColorOrGradient && (/\.(mp4|webm|mov|ogg|m4v|3gp|flv|avi)(\?.*|#.*)?$/i.test(state.backgroundUrl || "") || (state.backgroundUrl || "").includes("video"));
+      const actualBgUrl = isDossary ? dossaryBgUrl : (isYoussef ? youssefBgUrl : (state.backgroundUrl || ""));
+
+      const isColorOrGradient = actualBgUrl.startsWith("color:") || actualBgUrl.startsWith("gradient:");
+      const hasLoadableBgUrl = Boolean(actualBgUrl && actualBgUrl.trim().length > 0 && !isColorOrGradient);
+      const isVideo = !isDossary && !isYoussef && hasLoadableBgUrl && (/\.(mp4|webm|mov|ogg|m4v|3gp|flv|avi)(\?.*|#.*)?$/i.test(actualBgUrl) || actualBgUrl.includes("video"));
 
       if (isVideo) bgVideo = await loadVideo(actualBgUrl);
-      else if (isDossary || isYoussef || !isColorOrGradient) bgImage = await loadImage(actualBgUrl); 
+      else if (hasLoadableBgUrl) bgImage = await loadImage(actualBgUrl);
 
       let templatePhoto: HTMLImageElement | null = null;
       let templateCalligraphy: HTMLImageElement | null = null;
@@ -865,7 +977,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
 
       if (isPlayerTemplate) {
         const sheikh = getSheikhAsset(state.reciterId || "");
-        templatePhoto = await loadImage(sheikh.photoUrl);
+        if (sheikh.photoUrl) {
+          templatePhoto = await loadImage(sheikh.photoUrl);
+        }
         if ((state.videoTemplate === "youssef_player" || state.videoTemplate === "basit_player") && sheikh.calligraphyUrl) {
           templateCalligraphy = await loadImage(sheikh.calligraphyUrl);
         }
@@ -877,10 +991,14 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       let options: any = { videoBitsPerSecond: 5000000 };
 
       if (typeof MediaRecorder.isTypeSupported === "function") {
-        if (MediaRecorder.isTypeSupported("video/mp4;codecs=h264")) {
-          mimeType = "video/mp4;codecs=h264";
+        if (MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42E01E,mp4a.40.2")) {
+          mimeType = "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
         } else if (MediaRecorder.isTypeSupported("video/mp4")) {
           mimeType = "video/mp4";
+        } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")) {
+          mimeType = "video/webm;codecs=vp9,opus";
+        } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp8,opus")) {
+          mimeType = "video/webm;codecs=vp8,opus";
         } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp9")) {
           mimeType = "video/webm;codecs=vp9";
         } else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp8")) {
@@ -890,7 +1008,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         console.log("[RenderModal] Browser rendering using mimeType:", mimeType);
       }
 
-      const recorder = new MediaRecorder(stream, options);
+      const recorder = new MediaRecorder(combinedStream, options);
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
       recorder.start(100);
@@ -974,6 +1092,8 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
 
   const handleClose = () => {
     isRenderingRef.current = false;
+    activeJobIdRef.current = null;
+    clearPollTimer();
     activeAudiosRef.current.forEach(a => { try { a.pause(); a.src = ""; a.load(); a.remove(); } catch(e) {} });
     activeAudiosRef.current = [];
     if (audioCtxRef.current) { audioCtxRef.current.close().catch(() => {}); audioCtxRef.current = null; }
@@ -1027,75 +1147,107 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     
-    // Apply CSS-like filters manually or via ctx.filter (supported in most modern canvas)
+    // Apply unified CSS filters matching VideoPreview and VideoComposition
     const filterMap: Record<string, string> = {
       none: "none",
-      vintage: "sepia(0.5) contrast(1.1) brightness(0.8)",
-      cool: "saturate(0.8) hue-rotate(20deg) brightness(1.1)",
-      warm: "saturate(1.4) hue-rotate(-10deg) brightness(1.1)",
-      bw: "grayscale(1) contrast(1.3) brightness(0.9)",
-      dramatic: "contrast(1.5) brightness(0.6) saturate(1.3)",
-      blur: "blur(10px) brightness(0.7)",
-      sepia: "sepia(1) contrast(0.8) brightness(1.2)",
+      vintage: "sepia(0.5) contrast(1.1) brightness(0.9)",
+      cool: "saturate(0.8) hue-rotate(20deg) brightness(1.05)",
+      warm: "saturate(1.3) hue-rotate(-10deg) brightness(1.05)",
+      bw: "grayscale(1) contrast(1.2)",
+      dramatic: "contrast(1.4) brightness(0.7) saturate(1.2)",
+      blur: "blur(20px) brightness(0.8)",
+      invert: "invert(1) hue-rotate(180deg)",
       midnight: "brightness(0.5) contrast(1.3) saturate(0.7) hue-rotate(20deg)",
-      oceanic: "hue-rotate(170deg) brightness(1.2) saturate(1.3) contrast(1.1)",
-      saturated: "saturate(3) contrast(1.2)",
-      cinematic: "contrast(1.4) saturate(1.6) brightness(0.85) sepia(0.1)",
-      golden: "brightness(1.1) saturate(1.3) sepia(0.35) hue-rotate(-5deg)",
-      teal_orange: "contrast(1.2) saturate(1.1) sepia(0.15) hue-rotate(5deg) brightness(1.05)",
-      noir: "grayscale(1) contrast(1.5) brightness(0.85)",
-      dreamy: "brightness(1.15) saturate(0.7) contrast(0.9) blur(0.5px) sepia(0.15)",
-      neon: "saturate(2.5) contrast(1.3) hue-rotate(300deg) brightness(1.2)",
-      pastel: "saturate(0.5) brightness(1.2) contrast(0.85) sepia(0.2)",
-      lut_autumn: "sepia(0.6) saturate(1.4) hue-rotate(-20deg) brightness(1.0)",
-      lut_forest: "sepia(0.3) saturate(1.2) hue-rotate(80deg) brightness(0.9)",
-      high_contrast: "contrast(2) brightness(0.8) saturate(1.5)",
-      faded: "brightness(1.1) contrast(0.7) saturate(0.4) sepia(0.3)",
-      vignette: "brightness(0.9) contrast(1.3) saturate(1.1)",
-      cross_process: "contrast(1.3) saturate(0.7) sepia(0.4) hue-rotate(20deg) brightness(0.9)",
+      oceanic: "hue-rotate(30deg) brightness(1.05) saturate(1.2) contrast(1.1)",
+      sepia: "sepia(1) contrast(0.9) brightness(1.1)",
+      saturated: "saturate(2.2) contrast(1.15)",
+      cinematic: "contrast(1.25) brightness(0.85) saturate(1.1) sepia(0.15)",
+      golden: "sepia(0.35) contrast(1.15) brightness(1.05) saturate(1.3) hue-rotate(-5deg)",
+      teal_orange: "contrast(1.2) saturate(1.25) hue-rotate(-15deg) sepia(0.1) brightness(0.9)",
+      noir: "grayscale(1) contrast(1.7) brightness(0.75)",
+      dreamy: "saturate(0.95) brightness(1.15) contrast(0.9) blur(1.5px)",
+      neon: "saturate(2) hue-rotate(60deg) brightness(1.25) contrast(1.1)",
+      pastel: "saturate(0.65) brightness(1.2) contrast(0.95)",
+      lut_autumn: "sepia(0.2) saturate(1.45) hue-rotate(-20deg) contrast(1.15) brightness(0.95)",
+      lut_forest: "hue-rotate(50deg) saturate(1.25) contrast(1.2) brightness(0.85)",
+      high_contrast: "contrast(1.5) saturate(1.35) brightness(1.1)",
+      faded: "contrast(0.8) brightness(1.15) saturate(0.65)",
+      vignette: "brightness(0.95) contrast(1.05)",
+      cross_process: "contrast(1.35) saturate(1.15) hue-rotate(10deg) sepia(0.12)",
     };
     ctx.filter = filterMap[state.filter || "none"] || "none";
 
+    // Proportional scaling factors for both 9:16 (720x1280) and 16:9 (1920x1080)
+    const baseW = 720;
+    const baseH = 1280;
+    const uScale = Math.min(canvas.width / baseW, canvas.height / baseH);
+    const scaleY = canvas.height / baseH;
+    const offsetX = (canvas.width - baseW * uScale) / 2;
+    const offsetY = (canvas.height - baseH * uScale) / 2;
+
+    const formatClock = (secs: number) => {
+      const safe = Math.max(0, Math.floor(Number.isFinite(secs) ? secs : 0));
+      const m = Math.floor(safe / 60);
+      const s = safe % 60;
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    };
+
     if (state.videoTemplate === "minshawi_player") {
         ctx.fillStyle = "#383838";
-        ctx.fillRect(0, 380, canvas.width, 520);
+        ctx.fillRect(0, 380 * scaleY, canvas.width, 520 * scaleY);
     } else if (state.videoTemplate === "dossary_player") {
-        if (bg) {
-            const middleH = 520;
-            const sc = Math.max(canvas.width / bg.width, middleH / bg.height);
-            ctx.drawImage(bg, (canvas.width - bg.width * sc) / 2, 380 + (middleH - bg.height * sc) / 2, bg.width * sc, bg.height * sc);
-        }
-    } else if (state.videoTemplate === "youssef_player") {
-        if (bg) {
+        if (bg && bg.width > 0 && bg.height > 0) {
+            const bandY = 380 * scaleY;
+            const middleH = 520 * scaleY;
             ctx.save();
             ctx.beginPath();
+            ctx.rect(0, bandY, canvas.width, middleH);
+            ctx.clip();
+            const sc = Math.max(canvas.width / bg.width, middleH / bg.height);
+            ctx.drawImage(bg, (canvas.width - bg.width * sc) / 2, bandY + (middleH - bg.height * sc) / 2, bg.width * sc, bg.height * sc);
+            ctx.restore();
+        }
+    } else if (state.videoTemplate === "youssef_player") {
+        if (bg && bg.width > 0 && bg.height > 0) {
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            ctx.scale(uScale, uScale);
+            const cardX = 20;
+            const cardY = 380;
+            const cardW = 680;
+            const cardH = 520;
+            ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
-                ctx.roundRect(30, 380, 1020, 520, 45);
+                ctx.roundRect(cardX, cardY, cardW, cardH, 32);
             } else {
-                ctx.rect(30, 380, 1020, 520);
+                ctx.rect(cardX, cardY, cardW, cardH);
             }
             ctx.closePath();
             ctx.clip();
-            
-            const middleH = 520;
-            const sc = Math.max(1020 / bg.width, middleH / bg.height);
-            ctx.drawImage(bg, 30 + (1020 - bg.width * sc) / 2, 380 + (middleH - bg.height * sc) / 2, bg.width * sc, bg.height * sc);
+
+            const sc = Math.max(cardW / bg.width, cardH / bg.height);
+            ctx.drawImage(bg, cardX + (cardW - bg.width * sc) / 2, cardY + (cardH - bg.height * sc) / 2, bg.width * sc, bg.height * sc);
             ctx.restore();
         }
     } else if (state.videoTemplate === "basit_player") {
         ctx.fillStyle = "#c5beb8";
-        ctx.fillRect(0, 380, canvas.width, 520);
+        ctx.fillRect(0, 380 * scaleY, canvas.width, 520 * scaleY);
     } else {
+        const useContain = state.backgroundFit === "contain";
         if (state.backgroundUrl?.startsWith("color:")) {
             ctx.fillStyle = state.backgroundUrl.substring(6);
             ctx.fillRect(0, 0, canvas.width, canvas.height);
         } else if (state.backgroundUrl?.startsWith("gradient:")) {
             drawCanvasGradient(ctx, canvas, state.backgroundUrl);
-        } else if (video) {
-            const sc = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+        } else if (video && video.videoWidth > 0 && video.videoHeight > 0) {
+            const sc = useContain
+              ? Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight)
+              : Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
             ctx.drawImage(video, (canvas.width - video.videoWidth * sc) / 2, (canvas.height - video.videoHeight * sc) / 2, video.videoWidth * sc, video.videoHeight * sc);
-        } else if (bg) {
-            const sc = Math.max(canvas.width / bg.width, canvas.height / bg.height);
+        } else if (bg && bg.width > 0 && bg.height > 0) {
+            const sc = useContain
+              ? Math.min(canvas.width / bg.width, canvas.height / bg.height)
+              : Math.max(canvas.width / bg.width, canvas.height / bg.height);
             ctx.drawImage(bg, (canvas.width - bg.width * sc) / 2, (canvas.height - bg.height * sc) / 2, bg.width * sc, bg.height * sc);
         }
     }
@@ -1278,7 +1430,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
     }
 
     // 4.7 Draw Surah Name Badge at the top
-    if (surahName && state.videoTemplate !== "dossary_player" && state.videoTemplate !== "minshawi_player" && state.videoTemplate !== "brainrot_detox") {
+    if (surahName && !state.backgroundOnly && state.videoTemplate !== "dossary_player" && state.videoTemplate !== "minshawi_player" && state.videoTemplate !== "youssef_player" && state.videoTemplate !== "basit_player" && state.videoTemplate !== "brainrot_detox") {
         ctx.save();
         ctx.textAlign = "center";
         ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
@@ -1312,6 +1464,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
     }
 
     if (state.videoTemplate === "youssef_player") {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(uScale, uScale);
+
       // 1. Draw Sheikh Photo on the left (y=[480,790])
       const rx = 35;
       const photoX = 45;
@@ -1343,31 +1499,31 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       // 2. Draw Calligraphy on the top right
       if (templateCalligraphy) {
         ctx.save();
-        const callW = 320;
-        const callH = 75;
-        const callX = 330;
-        const callY = 425;
+        const callW = 300;
+        const callH = 70;
+        const callX = 345;
+        const callY = 465;
         ctx.drawImage(templateCalligraphy, callX, callY, callW, callH);
         ctx.restore();
       }
 
       // 3. Draw Active Verse Text (Middle right)
-      if (verse && verse.text) {
+      if (state.showVerseText !== false && verse && verse.text) {
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = "#1a0f00"; // Dark ink
-        ctx.font = `600 32px "Amiri", serif`;
+        ctx.font = `600 30px "Amiri", serif`;
         
         const rightAreaW = 360;
-        const textCenterX = 310 + rightAreaW / 2; // 490
+        const textCenterX = 305 + rightAreaW / 2; // 485
         const lines = wrapText(ctx, verse.text, rightAreaW - 20);
         if (lines.length > 0) {
           const progressPct = ayahProgress || 0;
           const activeLineIdx = Math.min(lines.length - 1, Math.floor(progressPct * lines.length));
           const activeLineText = lines[activeLineIdx];
           
-          const startY = 570;
+          const startY = 585;
           ctx.fillText(activeLineText, textCenterX, startY);
         }
         ctx.restore();
@@ -1376,9 +1532,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       // 4. Visualizer
       ctx.save();
       ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-      const visX = 295;
+      const visX = 305;
       const visY = 740;
-      const barCount = 42;
+      const barCount = 40;
       const barW = 4;
       const barGap = 5;
       for (let i = 0; i < barCount; i++) {
@@ -1392,7 +1548,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
 
       // 5. Player Controls
       const ctrlY = 765;
-      const ctrlCenterX = 490;
+      const ctrlCenterX = 485;
       
       // Shuffle Icon
       ctx.save();
@@ -1446,37 +1602,40 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.stroke();
       ctx.restore();
 
-      // 6. Draw Sheikh Name on RIGHT side above verse text (permanent, right-to-left reveal)
+      // 6. Draw Sheikh Name on RIGHT side above verse text (scaled cleanly inside 720px design frame)
       ctx.save();
-      
       let writeProgress = 1.0;
       if (elapsedTime < 2.0) {
         writeProgress = elapsedTime < 0.5 ? 0 : Math.min(1.0, (elapsedTime - 0.5) / 1.5);
       }
-      
-      const textWidth = 440;
-      const textHeight = 70;
+
+      const rightEdgeX = 675;
+      const textWidth = 370;
+      const textHeight = 60;
       const clipW = textWidth * writeProgress;
-      const clipX = 990 - clipW; // grows from right (990) leftward
-      
+      const clipX = rightEdgeX - clipW;
+
       ctx.beginPath();
-      ctx.rect(clipX, 400, clipW, textHeight);
+      ctx.rect(clipX, 395, clipW, textHeight);
       ctx.closePath();
       ctx.clip();
-      
+
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
-      
-      const nameText = `القارئ الشيخ ${getSheikhAsset(state.reciterId || "").nameAr}`;
-      ctx.font = `bold 32px "Reem Kufi Fun", "Amiri", serif`;
-      
-      ctx.fillStyle = "#1a0f00";
-      ctx.fillText(nameText, 990, 445);
-      
-      ctx.restore();
-    }
 
-    if (state.videoTemplate === "dossary_player") {
+      const nameText = `القارئ الشيخ ${getSheikhAsset(state.reciterId || "").nameAr}`;
+      ctx.font = `bold 24px "Reem Kufi Fun", "Amiri", serif`;
+
+      ctx.fillStyle = "#1a0f00";
+      ctx.fillText(nameText, rightEdgeX, 428);
+
+      ctx.restore();
+      ctx.restore();
+    } else if (state.videoTemplate === "dossary_player") {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(uScale, uScale);
+
       // 1. Draw Sheikh Photo on the left (y=[480,800])
       const rx = 35;
       const photoX = 70;
@@ -1510,7 +1669,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       const textCenterX = rightAreaX + rightAreaW / 2; // 510
 
       // 2. Draw Active Verse Text (Top part of right area y=[480,620])
-      if (verse && verse.text) {
+      if (state.showVerseText !== false && verse && verse.text) {
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -1533,7 +1692,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       }
 
       // 3. Progress Bar & Controls (in right area y=[640,800])
-      const progressPct = ayahProgress || 0;
+      const progressPct = totalTime > 0
+        ? Math.min(1, Math.max(0, elapsedTime / totalTime))
+        : (ayahProgress || 0);
       const barWidth = 300;
       const progressWidth = barWidth * progressPct;
       const barX = rightAreaX + (rightAreaW - barWidth) / 2; // 360
@@ -1567,9 +1728,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillStyle = "rgba(255, 255, 255, 0.5)";
       ctx.font = "12px monospace";
       ctx.textAlign = "left";
-      ctx.fillText("0:00", barX, barY + 20);
+      ctx.fillText(formatClock(elapsedTime), barX, barY + 20);
       ctx.textAlign = "right";
-      ctx.fillText("1:30", barX + barWidth, barY + 20);
+      ctx.fillText(formatClock(totalTime), barX + barWidth, barY + 20);
       ctx.restore();
       
       // Control Buttons (y around 715)
@@ -1645,7 +1806,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
       ctx.font = "500 22px 'Inter', sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(getSheikhAsset(state.reciterId).nameEn, canvas.width / 2, 1140);
+      ctx.fillText(getSheikhAsset(state.reciterId).nameEn, baseW / 2, 1140);
       ctx.restore();
 
       ctx.save();
@@ -1655,11 +1816,15 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       const startAyah = state.startAyah || 1;
       const endAyah = state.endAyah || 1;
       const rangeText = startAyah === endAyah ? `AYAH ${startAyah}` : `AYAH ${startAyah} - ${endAyah}`;
-      ctx.fillText(rangeText, canvas.width / 2, 1170);
+      ctx.fillText(rangeText, baseW / 2, 1170);
+      ctx.restore();
       ctx.restore();
     } else if (state.videoTemplate === "basit_player") {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(uScale, uScale);
+
       // Draw centered oval/ellipse photo of reciter
-      // Center of oval: x = 360, y = 520 (middle section is from y = 380 to y = 900)
       const ovalW = 360;
       const ovalH = 260;
       const ovalX = 360;
@@ -1673,7 +1838,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         ctx.drawImage(templatePhoto, ovalX - ovalW / 2, ovalY - ovalH / 2, ovalW, ovalH);
         ctx.restore();
         
-        // Soft border around the oval
         ctx.save();
         ctx.strokeStyle = "rgba(0, 0, 0, 0.08)";
         ctx.lineWidth = 2;
@@ -1684,41 +1848,36 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       }
 
       // Progress bar below the oval
-      const progressPct = ayahProgress || 0;
+      const progressPct = totalTime > 0
+        ? Math.min(1, Math.max(0, elapsedTime / totalTime))
+        : (ayahProgress || 0);
       const barX = 180;
       const barY = 690;
       const barW = 360;
       
       ctx.save();
-      // Track line (thin grey/black)
       ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
       ctx.fillRect(barX, barY, barW, 2.5);
-      // Progress line (solid black)
       ctx.fillStyle = "#000000";
       ctx.fillRect(barX, barY, barW * progressPct, 2.5);
-      // Knob dot (black circle)
       ctx.beginPath();
       ctx.arc(barX + barW * progressPct, barY + 1.25, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Controls Row (Shuffle / Prev / Play (Circle) / Next / Repeat) in Black
+      // Controls Row
       const ctrlY = 740;
 
-      // Play circle filled with black, white play/pause icon in center
       ctx.save();
       ctx.fillStyle = "#000000";
       ctx.beginPath();
       ctx.arc(360, ctrlY, 20, 0, Math.PI * 2);
       ctx.fill();
-      
-      // Inside circle: white play/pause icon
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(353, ctrlY - 7, 4, 14);
       ctx.fillRect(363, ctrlY - 7, 4, 14);
       ctx.restore();
 
-      // Shuffle icon at x = 360 - 130 = 230
       ctx.save();
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 2.5;
@@ -1727,14 +1886,12 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.moveTo(0, 5); ctx.lineTo(5, 5); ctx.lineTo(13, 15); ctx.lineTo(18, 15);
       ctx.moveTo(0, 15); ctx.lineTo(5, 15); ctx.lineTo(13, 5); ctx.lineTo(18, 5);
       ctx.stroke();
-      // arrow heads
       ctx.beginPath();
       ctx.moveTo(15, 2); ctx.lineTo(18, 5); ctx.lineTo(15, 8);
       ctx.moveTo(15, 12); ctx.lineTo(18, 15); ctx.lineTo(15, 18);
       ctx.stroke();
       ctx.restore();
 
-      // Prev icon at x = 360 - 70 = 290
       ctx.save();
       ctx.fillStyle = "#000000";
       ctx.translate(280, ctrlY - 10);
@@ -1744,7 +1901,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillRect(4, 2, 2.5, 16);
       ctx.restore();
 
-      // Next icon at x = 360 + 70 = 430
       ctx.save();
       ctx.fillStyle = "#000000";
       ctx.translate(420, ctrlY - 10);
@@ -1754,7 +1910,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillRect(14, 2, 2.5, 16);
       ctx.restore();
 
-      // Repeat icon at x = 360 + 130 = 490
       ctx.save();
       ctx.strokeStyle = "#000000";
       ctx.lineWidth = 2.5;
@@ -1767,7 +1922,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.stroke();
       ctx.restore();
 
-      // Sheikh English Name below controls
       ctx.save();
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
@@ -1778,7 +1932,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillText(getReciterEnglishName(state.reciterId), 360, 815);
       ctx.restore();
 
-      // Draw Surah Name in bottom black section (y from 900 to 1280)
       ctx.save();
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
@@ -1786,7 +1939,12 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.font = "bold 34px 'Noto Naskh Arabic', Amiri, sans-serif";
       ctx.fillText(surahName || "سورة", 360, 1090);
       ctx.restore();
+      ctx.restore();
     } else if (state.videoTemplate === "minshawi_player") {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(uScale, uScale);
+
       // Draw Minshawi player
       const cardX = 80;
       const cardY = 450;
@@ -1829,8 +1987,9 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillText(getReciterEnglishName(state.reciterId), 190, 733);
       ctx.restore();
       
-      // progress bar
-      const progressPct = ayahProgress || 0;
+      const progressPct = totalTime > 0
+        ? Math.min(1, Math.max(0, elapsedTime / totalTime))
+        : (ayahProgress || 0);
       ctx.save();
       ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
       ctx.fillRect(190, 760, 340, 4);
@@ -1841,7 +2000,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fill();
       ctx.restore();
       
-      // play button and controls
       ctx.save();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
@@ -1851,8 +2009,11 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.fillRect(351, 799, 4, 12);
       ctx.fillRect(359, 799, 4, 12);
       ctx.restore();
+      ctx.restore();
     } else if (state.videoTemplate === "brainrot_detox") {
-      // 1. Title: "علاج التعفن الدماغي" (Smaller and elegant)
+      const centerY = canvas.height / 2;
+
+      // 1. Title: "علاج التعفن الدماغي"
       if (state.showDetoxTitle !== false) {
         ctx.save();
         ctx.textAlign = "center";
@@ -1860,8 +2021,8 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
         ctx.shadowBlur = 15;
         ctx.shadowOffsetY = 3;
-        ctx.font = `800 26px "Rubik", "IBM Plex Sans Arabic", "Tajawal", sans-serif`;
-        ctx.fillText(state.detoxTitleText || "علاج التعفن الدماغي", canvas.width / 2, 545);
+        ctx.font = `800 ${Math.round(26 * uScale)}px "Rubik", "IBM Plex Sans Arabic", "Tajawal", sans-serif`;
+        ctx.fillText(state.detoxTitleText || "علاج التعفن الدماغي", canvas.width / 2, centerY - 95 * uScale);
         ctx.restore();
       }
 
@@ -1878,22 +2039,21 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         ctx.fillStyle = "#ffffff";
         ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
         ctx.shadowBlur = 30;
-        ctx.font = "900 150px 'Montserrat', 'Inter', 'Poppins', sans-serif";
-        ctx.fillText(timerText, canvas.width / 2, 680);
+        ctx.font = `900 ${Math.round(150 * uScale)}px 'Montserrat', 'Inter', 'Poppins', sans-serif`;
+        ctx.fillText(timerText, canvas.width / 2, centerY + 40 * uScale);
         ctx.restore();
       }
 
       // 3. Sleek minimalist progress line
       if (state.showDetoxProgressBar !== false) {
-        const progressW = 240;
-        const progressH = 3.5;
+        const progressW = 240 * uScale;
+        const progressH = Math.max(3, 3.5 * uScale);
         const progressX = (canvas.width - progressW) / 2;
-        const progressY = 715;
+        const progressY = centerY + 75 * uScale;
         const totalDurationSecs = totalTime > 0 ? totalTime : 300;
         const progressRatio = Math.min(1, Math.max(0, elapsedTime / totalDurationSecs));
 
         ctx.save();
-        // Track
         ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
         ctx.beginPath();
         if (typeof ctx.roundRect === 'function') {
@@ -1903,7 +2063,6 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         }
         ctx.fill();
 
-        // Active
         ctx.fillStyle = "#ffffff";
         ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
         ctx.shadowBlur = 10;
@@ -1925,22 +2084,24 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
         ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
         ctx.shadowBlur = 15;
         ctx.shadowOffsetY = 4;
-        ctx.font = `700 36px "Amiri", serif`;
-        const vLines = wrapText(ctx, verse.text, canvas.width - 160);
-        let vStartY = 810;
+        ctx.font = `700 ${Math.round(36 * uScale)}px "Amiri", serif`;
+        const vLines = wrapText(ctx, verse.text, canvas.width - 160 * uScale);
+        let vStartY = centerY + 170 * uScale;
+        const lineStep = 52 * uScale;
         for (const vLine of vLines) {
+          if (vStartY > canvas.height - 40) break;
           ctx.fillText(vLine, canvas.width / 2, vStartY);
-          vStartY += 52;
+          vStartY += lineStep;
         }
         ctx.restore();
       }
-    } else {
+    } else if (state.showVerseText !== false && !state.backgroundOnly) {
       // 5. Text Animation & Rendering
-      // ayahProgress goes from 0 to 1
       let opacity = 1;
       let scale = 1;
       let translateY = state.textVerticalOffset || 0;
       let blur = 0;
+      let rotationDeg = 0;
 
       const ap = Math.min(1, ayahProgress * 2);
       if (state.animation === "fade") { opacity = ap; }
@@ -1951,12 +2112,12 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       if (state.animation === "flip") { scale = 1 - (1 - ap) * 0.5; opacity = ap; }
       if (state.animation === "bounce") { scale = 0.9 + Math.sin(ap * Math.PI * 3) * 0.1; opacity = ap; }
       if (state.animation === "glitch") { if (ap < 0.9) { opacity = Math.random() > 0.9 ? 0 : 1; translateY += (Math.random() - 0.5) * 20; } else { opacity = 1; } }
-      if (state.animation === "rotate") { opacity = ap; scale = ap; }
-      if (state.animation === "wave") { translateY += Math.sin(Date.now() / 200 + 0) * (1 - ap) * 30; opacity = ap; }
+      if (state.animation === "rotate") { opacity = ap; scale = ap; rotationDeg = (1 - ap) * -180; }
+      if (state.animation === "wave") { translateY += Math.sin(Date.now() / 200) * (1 - ap) * 30; opacity = ap; }
       if (state.animation === "elastic") { scale = 0.5 + (ap * 0.5) + Math.sin(ap * Math.PI * 4) * (1 - ap) * 0.2; opacity = ap; }
-      if (state.animation === "swing") { const rot = (1 - ap) * 30 * Math.sin(ap * Math.PI * 2); ctx.rotate(rot * Math.PI / 180); opacity = ap; }
+      if (state.animation === "swing") { rotationDeg = (1 - ap) * 30 * Math.sin(ap * Math.PI * 2); opacity = ap; }
       if (state.animation === "typewriter") { opacity = ap; }
-      if (state.animation === "spiral") { translateY += (1 - ap) * 200; const rot = (1 - ap) * 720; ctx.rotate(rot * Math.PI / 180); opacity = ap; }
+      if (state.animation === "spiral") { translateY += (1 - ap) * 200; rotationDeg = (1 - ap) * 720; opacity = ap; }
       if (state.animation === "cinematic") { scale = 1 + (1 - ap) * 0.3; opacity = Math.min(1, ap * 3); }
       if (state.animation === "split") { opacity = ap; }
 
@@ -1964,7 +2125,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       let centerY = canvas.height / 2;
       if (state.textPosition === "top") centerY = canvas.height * 0.28;
       else if (state.textPosition === "bottom") centerY = canvas.height * 0.72;
-      ctx.translate(canvas.width/2, centerY + translateY);
+      ctx.translate(canvas.width / 2, centerY + translateY);
+      if (rotationDeg !== 0) {
+        ctx.rotate((rotationDeg * Math.PI) / 180);
+      }
       ctx.scale(scale, scale);
       ctx.globalAlpha = opacity;
       if (blur > 0) ctx.filter = `blur(${blur}px)`;
@@ -1974,28 +2138,32 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       ctx.shadowBlur = 15;
       ctx.shadowOffsetY = 6;
       
-      // Main Text
+      // Main Text (drawn relative to (0, 0))
       ctx.fillStyle = state.textColor || "#ffffff";
       ctx.font = `${state.fontWeight || 700} ${state.fontSize * 1.8}px "${state.fontFamily || 'Amiri'}", serif`;
       const lines = wrapText(ctx, verse.text, canvas.width - 140);
       const lineHeight = state.fontSize * 2.2;
-      let startY = -(lines.length * lineHeight / 2);
+      const startY = -(lines.length * lineHeight / 2);
       
       lines.forEach((l, idx) => ctx.fillText(l, 0, startY + (idx * lineHeight)));
       
       // Translation
-      ctx.globalAlpha = opacity * 0.8;
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `500 44px Tajawal`;
-      const tLines = wrapText(ctx, verse.translation, canvas.width - 160);
-      let transStartY = startY + (lines.length * lineHeight) + 80;
-      tLines.forEach((l, idx) => ctx.fillText(l, 0, transStartY + (idx * 60)));
+      if (verse.translation) {
+        ctx.globalAlpha = opacity * 0.8;
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `500 44px Tajawal`;
+        const tLines = wrapText(ctx, verse.translation, canvas.width - 160);
+        const transStartY = startY + (lines.length * lineHeight) + 80;
+        tLines.forEach((l, idx) => ctx.fillText(l, 0, transStartY + (idx * 60)));
+      }
       
       ctx.restore();
 
       // 6. Verse Number (Bottom)
+      ctx.save();
+      ctx.textAlign = "center";
       ctx.fillStyle = "rgba(212,175,55,0.9)";
-      ctx.font = "bold 45px Amiri";
+      ctx.font = `bold ${Math.round(45 * uScale)}px Amiri`;
       let decoratedNum = `﴿ ${verse.id} ﴾`;
       if (state.ayahDecoration === "none") decoratedNum = `${verse.id}`;
       else if (state.ayahDecoration === "bracket1") decoratedNum = `﴿ ${verse.id} ﴾`;
@@ -2003,7 +2171,8 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
       else if (state.ayahDecoration === "star") decoratedNum = `✧ ${verse.id} ✧`;
       else if (state.ayahDecoration === "diamond") decoratedNum = `✥ ${verse.id} ✥`;
       else if (state.ayahDecoration === "ornament") decoratedNum = `۞ ${verse.id} ۞`;
-      ctx.fillText(decoratedNum, canvas.width/2, canvas.height - 180);
+      ctx.fillText(decoratedNum, canvas.width / 2, canvas.height - Math.round(180 * uScale));
+      ctx.restore();
     }
 
     ctx.restore();
@@ -2072,38 +2241,38 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
           </div>
         ) : status === "idle" ? (
           <>
-            <div className="w-full flex items-center justify-between mb-12">
+            <div className="w-full flex items-center justify-between mb-6 px-1">
                 <div className="text-right">
-                    <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em] mb-1 block">الحالة الحالية</span>
-                    <span className="text-base font-black text-white">{!auth?.currentUser ? 'زائر' : userPlan?.plan === 'free' ? 'العضوية المجانية' : 'عضوية التميز'}</span>
+                    <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em] mb-0.5 block">الحالة الحالية</span>
+                    <span className="text-sm font-black text-white">{!auth?.currentUser ? 'زائر' : userPlan?.plan === 'free' ? 'العضوية المجانية' : 'عضوية التميز'}</span>
                 </div>
-                <div className="w-px h-10 bg-white/10" />
+                <div className="w-px h-8 bg-white/10" />
                 <div className="text-right">
-                    <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em] mb-1 block">الرندرة المتاحة</span>
-                    <span className="text-base font-black text-white">{!auth?.currentUser ? '1 فيديو' : userPlan?.plan === 'free' ? `${5 - (userPlan?.count || 0)} فيديوهات` : 'غير محدود'}</span>
+                    <span className="text-[10px] text-primary font-black uppercase tracking-[0.2em] mb-0.5 block">الرندرة المتاحة</span>
+                    <span className="text-sm font-black text-white">{!auth?.currentUser ? '1 فيديو' : userPlan?.plan === 'free' ? `${5 - (userPlan?.count || 0)} فيديوهات` : 'غير محدود'}</span>
                 </div>
             </div>
 
-            <div className="w-24 h-24 rounded-[2.5rem] bg-primary flex items-center justify-center mb-10 shadow-lg">
-              <Play className="w-10 h-10 text-primary-foreground fill-current" />
+            <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mb-5 shadow-md">
+              <Video className="w-8 h-8 text-primary" />
             </div>
             
-            <h3 className="font-['Amiri'] text-4xl font-black text-white mb-2">تجهيز العمل الفني</h3>
-            <p className="text-white/40 text-xs text-center mb-6 uppercase tracking-widest">اختر أبعاد الفيديو ودقة الإخراج</p>
+            <h3 className="font-['Amiri'] text-3xl font-black text-white mb-1">تجهيز وتصدير الفيديو</h3>
+            <p className="text-white/50 text-xs text-center mb-5">اختر أبعاد الإخراج ومحرك المعالجة المناسب</p>
             
-            {/* ⏱️ مدة الفيديو وتوافق YouTube Shorts */}
-            <div className="w-full mb-4 bg-white/[0.03] border border-white/10 rounded-[1.8rem] p-4 text-right space-y-2.5">
+            {/* مدة الفيديو وتوافق YouTube Shorts */}
+            <div className="w-full mb-3.5 bg-white/[0.03] border border-white/10 rounded-2xl p-3.5 text-right space-y-2.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-primary" />
-                  <span className="text-xs font-black text-white">مدة الفيديو المقدرة:</span>
+                  <span className="text-xs font-black text-white">مدة الفيديو المقدرة</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-black text-primary bg-primary/10 px-2.5 py-0.5 rounded-lg border border-primary/20">
                     {Math.floor(modalTotalDuration / 60).toString().padStart(2, "0")}:{(modalTotalDuration % 60).toString().padStart(2, "0")}
                   </span>
                   <span className="text-[10px] text-white/50 font-bold">
-                    ({Math.floor(modalTotalDuration / 60) > 0 ? `${Math.floor(modalTotalDuration / 60)} دقيقة ` : ""}{modalTotalDuration % 60} ثانية)
+                    ({Math.floor(modalTotalDuration / 60) > 0 ? `${Math.floor(modalTotalDuration / 60)}د ` : ""}{modalTotalDuration % 60}ث)
                   </span>
                 </div>
               </div>
@@ -2112,7 +2281,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                 <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between text-[10px] text-emerald-300 font-bold">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>✅ متوافق 100% مع YouTube Shorts (المدة أقل من 3 دقائق)</span>
+                    <span>متوافق مع YouTube Shorts (المدة أقل من 3 دقائق)</span>
                   </div>
                   <span className="text-[9px] font-mono opacity-80">{modalTotalDuration}/180ث</span>
                 </div>
@@ -2121,10 +2290,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                   <div className="flex items-start gap-2 text-[10px] text-amber-300 font-bold leading-relaxed">
                     <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <div className="flex flex-col gap-0.5">
-                      <span>⚠️ يتجاوز 3 دقائق ({modalDurationInfo.formattedArabic}): سينشر كفيديو عادي كامل على يوتيوب وليس كـ Short (حد Shorts الأقصى 180 ثانية).</span>
-                      <span className="text-[8.5px] text-amber-400/80 font-normal">
-                        يوتيوب لا يحتسب أي فيديو يزيد عن 180 ثانية كشورتس ويحوله لفيديو طويل عادي.
-                      </span>
+                      <span>يتجاوز 3 دقائق ({modalDurationInfo.formattedArabic}): سينشر كفيديو عادي كامل على يوتيوب وليس كـ Short.</span>
                     </div>
                   </div>
 
@@ -2132,10 +2298,10 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                     <button
                       type="button"
                       onClick={() => updateState({ endAyah: modalOptimalEndAyah })}
-                      className="w-full py-2.5 px-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 shadow-sm cursor-pointer"
+                      className="w-full py-2 px-3 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer"
                     >
                       <Scissors className="w-3.5 h-3.5" />
-                      <span>✂️ ضبط فوري لـ Shorts (تقليص لآية {modalOptimalEndAyah} ليكون أقل من 3 دقائق)</span>
+                      <span>ضبط فوري لـ Shorts (تقليص لآية {modalOptimalEndAyah})</span>
                     </button>
                   )}
                 </div>
@@ -2143,58 +2309,65 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
             </div>
 
             {/* أبعاد ومقاس الفيديو (طولي 9:16 أو عرضي 16:9) */}
-            <div className="w-full mb-4 bg-white/[0.03] border border-white/10 rounded-[1.8rem] p-3 text-right">
-              <span className="text-[11px] font-black text-white/60 mb-2 block px-2">
-                📐 أبعاد وتنسيق الفيديو:
+            <div className="w-full mb-3.5 bg-white/[0.03] border border-white/10 rounded-2xl p-3 text-right">
+              <span className="text-[11px] font-black text-white/70 mb-2 block px-1">
+                أبعاد وتنسيق الفيديو
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => updateState({ aspectRatio: "9:16" })}
-                  className={`py-3 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1 border ${
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1 border ${
                     (state.aspectRatio || "9:16") === "9:16"
-                      ? "bg-primary text-primary-foreground border-primary shadow-lg scale-[1.02]"
-                      : "bg-white/5 text-white/60 border-white/5 hover:bg-white/10"
+                      ? "bg-primary text-primary-foreground border-primary shadow-md"
+                      : "bg-white/5 text-white/65 border-white/10 hover:bg-white/10"
                   }`}
                 >
-                  <span className="text-sm">📱 طولي (9:16)</span>
-                  <span className="text-[9px] opacity-80">تيك توك • ريلز • شورتس</span>
+                  <span className="flex items-center gap-1.5 text-xs">
+                    <Smartphone className="w-3.5 h-3.5" />
+                    طولي (9:16)
+                  </span>
+                  <span className="text-[9.5px] opacity-80">تيك توك · ريلز · شورتس</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => updateState({ aspectRatio: "16:9" })}
-                  className={`py-3 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1 border ${
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black transition-all flex flex-col items-center justify-center gap-1 border ${
                     state.aspectRatio === "16:9"
-                      ? "bg-red-600 text-white border-red-500 shadow-lg scale-[1.02]"
-                      : "bg-white/5 text-white/60 border-white/5 hover:bg-white/10"
+                      ? "bg-accent text-accent-foreground border-accent shadow-md"
+                      : "bg-white/5 text-white/65 border-white/10 hover:bg-white/10"
                   }`}
                 >
-                  <span className="text-sm">🖥️ عرضي (16:9)</span>
-                  <span className="text-[9px] opacity-80">يوتيوب كامل • شاشات</span>
+                  <span className="flex items-center gap-1.5 text-xs">
+                    <Monitor className="w-3.5 h-3.5" />
+                    عرضي (16:9)
+                  </span>
+                  <span className="text-[9.5px] opacity-80">يوتيوب كامل · شاشات</span>
                 </button>
               </div>
             </div>
 
-            {/* ⚡ خيار وضع خلفية فقط (Hyper Render v24) */}
-            <div className={`w-full mb-6 border rounded-[1.8rem] p-4 text-right transition-all ${
+            {/* خيار وضع خلفية فقط (Hyper Render v24) */}
+            <div className={`w-full mb-4 border rounded-2xl p-3.5 text-right transition-all ${
               state.backgroundOnly 
-                ? "bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/5" 
+                ? "bg-amber-500/10 border-amber-500/40" 
                 : "bg-white/[0.02] border-white/10 hover:border-white/20"
             }`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex flex-col text-right">
-                  <span className="text-xs sm:text-sm font-black text-amber-300 flex items-center gap-1.5">
-                    ⚡ وضع "خلفية فقط" (رندرة فائقة السرعة)
-                    <span className="text-[9px] bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">v24</span>
+                  <span className="text-xs font-black text-amber-300 flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-amber-400" />
+                    وضع «خلفية فقط» فائق السرعة
+                    <span className="text-[9px] bg-amber-400/20 text-amber-300 px-1.5 py-0.5 rounded font-mono font-bold">v24</span>
                   </span>
-                  <span className="text-[10px] text-white/60 mt-1 leading-relaxed">
-                    دمج فيديو الخلفية مع الصوت فقط بدون نصوص (تلاوة 10 دقائق تنتهي في 20 ثانية فقط عبر Stream Copy).
+                  <span className="text-[10px] text-white/55 mt-1 leading-relaxed">
+                    دمج الخلفية مع الصوت بدون طبقة نصوص عبر Stream Copy المباشر.
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => updateState({ backgroundOnly: !state.backgroundOnly })}
-                  className={`w-12 h-6 flex items-center rounded-full p-1 cursor-pointer transition-colors shrink-0 ${
+                  className={`w-11 h-6 flex items-center rounded-full p-0.5 cursor-pointer transition-colors shrink-0 ${
                     state.backgroundOnly ? "bg-amber-500 justify-end" : "bg-white/20 justify-start"
                   }`}
                 >
@@ -2203,24 +2376,30 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
               </div>
             </div>
 
-            <div className="w-full space-y-4 mb-6">
-                <button onClick={() => setRenderMode("server")} className={`w-full p-6 rounded-[2rem] border-2 transition-all flex items-center justify-between gap-4 text-right ${renderMode === "server" ? "border-primary bg-primary/10" : "border-white/5 bg-white/5 hover:bg-white/10"}`}>
+            <div className="w-full space-y-2.5 mb-5">
+                <button type="button" onClick={() => setRenderMode("server")} className={`w-full p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 text-right ${renderMode === "server" ? "border-primary bg-primary/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
                     <div className="flex flex-col items-start gap-1 flex-1">
-                        <span className="text-base font-black text-white flex items-center gap-2">
+                        <span className="text-sm font-black text-white flex items-center gap-2">
                           الرندرة السحابية الفائقة
-                          <span className="text-[9px] font-black text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full">موصى به</span>
+                          <span className="text-[9px] font-black text-emerald-400 bg-emerald-400/15 px-2 py-0.5 rounded-md">موصى به</span>
                         </span>
-                        <span className="text-[10px] text-primary/60 font-bold uppercase tracking-widest">فيديو MP4 حقيقي يعمل على كل الأجهزة والآيفون والواتساب بنسبة 100%</span>
+                        <span className="text-[10px] text-white/55 font-bold">فيديو MP4 متوافق مع كل الأجهزة والآيفون والواتساب</span>
                     </div>
-                    <Crown className="w-6 h-6 text-primary shrink-0" />
+                    <Cloud className="w-5 h-5 text-primary shrink-0" />
                 </button>
-                <button onClick={() => setRenderMode("browser")} className={`w-full p-6 rounded-[2rem] border-2 transition-all flex flex-col items-start gap-1 text-right ${renderMode === "browser" ? "border-primary bg-primary/10" : "border-white/5 bg-white/5 hover:bg-white/10"}`}>
-                    <span className="text-base font-black text-white">رندرة المتصفح السريعة</span>
-                    <span className="text-[10px] text-primary/60 font-bold uppercase tracking-widest">تصدير فوري بصيغة WebM (قد لا يشتغل على بعض هواتف الآيفون والواتساب)</span>
+                <button type="button" onClick={() => setRenderMode("browser")} className={`w-full p-4 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 text-right ${renderMode === "browser" ? "border-primary bg-primary/10" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
+                    <div className="flex flex-col items-start gap-1 flex-1">
+                      <span className="text-sm font-black text-white">رندرة المتصفح الفورية</span>
+                      <span className="text-[10px] text-white/55 font-bold">تصدير محلي مباشر من جهازك بدون انتظار السيرفر</span>
+                    </div>
+                    <Laptop className="w-5 h-5 text-white/50 shrink-0" />
                 </button>
             </div>
 
-            <button onClick={handleStart} className="w-full bg-primary text-primary-foreground py-6 rounded-[1.5rem] font-black text-lg shadow-md hover:scale-[1.03] transition-all">بدء التصميم والتصدير الآن</button>
+            <button type="button" onClick={handleStart} className="w-full bg-primary hover:brightness-110 text-primary-foreground py-4 rounded-2xl font-black text-sm shadow-md active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+              <Download className="w-4 h-4" />
+              <span>بدء التصميم والتصدير الآن</span>
+            </button>
           </>
         ) : (
           <div className="w-full flex flex-col items-center py-4">
@@ -2275,7 +2454,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
               </button>
             )}
 
-            {status === "success" && downloadUrl && (
+            {status === "success" && downloadUrl && isAdmin && (
               <div className="w-full mt-4 border-t border-white/10 pt-4 space-y-3 text-right">
                 {/* ── Destination Selector: YouTube Only / Both / TikTok Only ── */}
                 <div className="space-y-1.5">
@@ -2435,7 +2614,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
                             onClick={() => setShowTitlePicker(!showTitlePicker)}
                             className="flex items-center gap-1 px-2 py-0.5 bg-red-600/20 hover:bg-red-600/30 text-red-300 rounded text-[10px] font-bold transition cursor-pointer"
                           >
-                            <Sparkles className="w-3 h-3 text-red-400" />
+                            <Tag className="w-3 h-3 text-red-400" />
                             <span>11 عنوان فيروسي ({showTitlePicker ? "إخفاء" : "عرض"})</span>
                             <ChevronDown className={`w-3 h-3 transition-transform ${showTitlePicker ? "rotate-180" : ""}`} />
                           </button>

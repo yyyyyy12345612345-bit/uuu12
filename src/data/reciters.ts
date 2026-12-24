@@ -1120,7 +1120,7 @@ export const RECITERS: Reciter[] = [
     "id": "nathier",
     "name": "نذير المالكي",
     "folder": "Rewayat-Hafs-A-n-Assem",
-    "mp3quranServer": "server16.mp3quran.net//nathier/Rewayat-Hafs-A-n-Assem"
+    "mp3quranServer": "server16.mp3quran.net/nathier/Rewayat-Hafs-A-n-Assem"
   },
   {
     "id": "h_dukhain",
@@ -1531,7 +1531,7 @@ export const SHEIKH_ASSETS: Record<string, SheikhAsset> = {
     nameAr: "الشيخ محمد صديق المنشاوي",
     nameEn: "Mohammad Siddiq Al-Minshawi",
     photoUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782848606/%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_filgf2.jpg",
-    calligraphyUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782885918/%D8%AA%D9%88%D9%82%D9%8A%D8%B9_%D8%A7%D9%84%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8Side_u3ytsf.png"
+    calligraphyUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782885918/%D8%AA%D9%88%D9%82%D9%8A%D8%B9_%D8%A7%D9%84%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_u3ytsf.png"
   },
   yasser: {
     id: "yasser",

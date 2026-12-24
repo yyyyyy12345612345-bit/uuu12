@@ -26,29 +26,35 @@ const KaabaIcon = ({ className }: { className?: string }) => (
 
 export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoading, error }: QiblaCompassProps) {
   const [deviceHeading, setDeviceHeading] = useState<number>(0);
+  const [continuousQiblaAngle, setContinuousQiblaAngle] = useState<number>(0);
   const [isSupported, setIsSupported] = useState<boolean>(true);
   const [locationName, setLocationName] = useState<string>("جاري تحديد الموقع...");
   const [distanceText, setDistanceText] = useState<string>("");
   const [requiresPermission, setRequiresPermission] = useState<boolean>(false);
   const [lastAligned, setLastAligned] = useState<boolean>(false);
 
-  const lastHeadingRef = useRef<number>(0);
+  const rawHeadingRef = useRef<number>(0);
+  const accumulatedHeadingRef = useRef<number>(0);
+  const accumulatedQiblaRef = useRef<number>(0);
   const lastHeadingTimeRef = useRef<number>(0);
 
-  // Compass listener callback throttled for 60fps smooth rendering without React state thrashing
+  // Compass listener callback using shortest-delta accumulation (eliminates 360° wrap-around spin)
   const handleOrientation = useCallback((e: any) => {
-    let heading = null;
-    if (e.webkitCompassHeading !== undefined) {
-      heading = e.webkitCompassHeading;
-    } else if (e.alpha !== null) {
-      heading = (360 - e.alpha) % 360;
+    let heading: number | null = null;
+    if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
+      heading = ((e.webkitCompassHeading % 360) + 360) % 360;
+    } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
+      heading = ((360 - e.alpha) % 360 + 360) % 360;
     }
     if (heading !== null) {
       const now = Date.now();
-      if (now - lastHeadingTimeRef.current > 40 || Math.abs(heading - lastHeadingRef.current) > 1.5) {
+      const prevRaw = rawHeadingRef.current;
+      const delta = ((heading - prevRaw + 540) % 360) - 180;
+      if (now - lastHeadingTimeRef.current > 40 || Math.abs(delta) > 1.5) {
         lastHeadingTimeRef.current = now;
-        lastHeadingRef.current = heading;
-        setDeviceHeading(heading);
+        rawHeadingRef.current = heading;
+        accumulatedHeadingRef.current += delta;
+        setDeviceHeading(accumulatedHeadingRef.current);
       }
     }
   }, []);
@@ -56,13 +62,15 @@ export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoadin
   // Handle device orientation for real-time compass
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const DeviceOrientationEventAny = DeviceOrientationEvent as any;
-      if (typeof DeviceOrientationEventAny.requestPermission === "function") {
-        setRequiresPermission(true);
+      if (typeof DeviceOrientationEvent !== "undefined") {
+        const DeviceOrientationEventAny = DeviceOrientationEvent as any;
+        if (typeof DeviceOrientationEventAny.requestPermission === "function") {
+          setRequiresPermission(true);
+        }
       }
 
       const hasAbsolute = "ondeviceorientationabsolute" in window;
-      const hasDeviceOrientation = "DeviceOrientationEvent" in window;
+      const hasDeviceOrientation = typeof DeviceOrientationEvent !== "undefined" && "DeviceOrientationEvent" in window;
 
       if (hasAbsolute) {
         const win = window as any;
@@ -85,7 +93,7 @@ export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoadin
 
   // Request iOS Sensor Permissions
   const requestSensorPermission = async () => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && typeof DeviceOrientationEvent !== "undefined") {
       const DeviceOrientationEventAny = DeviceOrientationEvent as any;
       if (typeof DeviceOrientationEventAny.requestPermission === "function") {
         try {
@@ -124,8 +132,17 @@ export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoadin
     onRequestLocation();
   };
 
-  const relativeQiblaAngle = qiblaAngle !== null ? (qiblaAngle - deviceHeading + 360) % 360 : 0;
+  const normalizedHeading = ((deviceHeading % 360) + 360) % 360;
+  const relativeQiblaAngle = qiblaAngle !== null ? (qiblaAngle - normalizedHeading + 360) % 360 : 0;
   const isAligned = qiblaAngle !== null && (Math.abs(relativeQiblaAngle) < 6 || Math.abs(relativeQiblaAngle - 360) < 6);
+
+  // Shortest-delta continuous angle for Qibla indicator so it never spins 358° across 0°/360°
+  useEffect(() => {
+    const prevMod = ((accumulatedQiblaRef.current % 360) + 360) % 360;
+    const delta = ((relativeQiblaAngle - prevMod + 540) % 360) - 180;
+    accumulatedQiblaRef.current += delta;
+    setContinuousQiblaAngle(accumulatedQiblaRef.current);
+  }, [relativeQiblaAngle]);
 
   // Vibration on Alignment
   useEffect(() => {
@@ -261,7 +278,7 @@ export function QiblaCompass({ qiblaAngle, distance, onRequestLocation, isLoadin
           {/* Qibla Indicator (Kaaba and Target Indicator) */}
           <motion.div
             className="absolute inset-0 z-30"
-            animate={{ rotate: relativeQiblaAngle }}
+            animate={{ rotate: continuousQiblaAngle }}
             transition={{ type: "spring", stiffness: 45, damping: 15 }}
           >
             <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-5 flex flex-col items-center">

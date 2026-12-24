@@ -1,1004 +1,1180 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useEditor } from "@/store/useEditor";
-import { usePexelsBackgrounds, PexelsMediaItem } from "@/hooks/usePexelsBackgrounds";
 import { RECITERS } from "@/data/reciters";
 import { useUserPlan } from "@/hooks/useUserPlan";
-import { Crown, Lock, ShieldCheck, Search, Image as ImageIcon, Music, Type, MessageSquare, Check, Loader2, Heart, Clock } from "lucide-react";
-
-
-// ============================================================
-// مكتبة خلفيات إسلامية ثابتة — لن تتغير أبداً
-// ============================================================
-import { STATIC_BACKGROUNDS } from "@/data/backgrounds";
+import {
+  STUDIO_SOLID_COLORS,
+  STUDIO_GRADIENTS,
+  STUDIO_FILTERS,
+  STUDIO_OVERLAYS,
+  STUDIO_ANIMATIONS,
+  STUDIO_FONTS,
+  STUDIO_TEMPLATES,
+  STUDIO_TEXT_COLORS,
+  STUDIO_AYAH_DECORATIONS,
+  STUDIO_BG_CATEGORIES,
+  STUDIO_CATEGORY_MAP,
+  normalizeArabicSearch,
+  getTemplateStateUpdates,
+} from "@/data/studioPresets";
+import {
+  Crown,
+  Lock,
+  SlidersHorizontal,
+  Search,
+  Image as ImageIcon,
+  Music,
+  Type,
+  MessageSquare,
+  Check,
+  Heart,
+  Clock,
+  LayoutTemplate,
+  AudioLines,
+  Maximize2,
+  Minimize2,
+  AlignVerticalJustifyStart,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  Palette,
+  Zap,
+} from "lucide-react";
 import { useCustomBackgrounds } from "@/hooks/useCustomBackgrounds";
 
-export function Controls({ onOpenSubscription }: { onOpenSubscription: () => void }) {
-  const [activeTab, setActiveTab] = useState("bg");
-  const [bgMode, setBgMode] = useState<"library" | "videos">("library");
-  const [searchType, setSearchType] = useState<"images" | "videos">("images");
-  const [search, setSearch] = useState("");
+const FILTER_PREVIEW_THUMB =
+  "https://images.unsplash.com/photo-1519817650390-64a93db51149?auto=format&fit=crop&w=200&h=130&q=70";
+
+interface ControlsProps {
+  onOpenSubscription: () => void;
+  initialTab?: string;
+}
+
+export function Controls({ onOpenSubscription, initialTab }: ControlsProps) {
+  const [activeTab, setActiveTab] = useState(initialTab || "bg");
+  const [bgMode, setBgMode] = useState<"library" | "videos" | "colors">("library");
   const [librarySearch, setLibrarySearch] = useState("");
   const [reciterSearch, setReciterSearch] = useState("");
   const [libraryCategory, setLibraryCategory] = useState("الكل");
-  const [query, setQuery] = useState("");
+  const [bgVisibleLimit, setBgVisibleLimit] = useState(40);
   const { state, updateState } = useEditor();
-  const { media, loading } = usePexelsBackgrounds(query, "both");
   const { userPlan, isFeatureLocked } = useUserPlan();
   const { backgrounds, videos } = useCustomBackgrounds();
 
-  const isSearchLocked = isFeatureLocked("search");
+  useEffect(() => {
+    if (initialTab && initialTab !== "surah") {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  useEffect(() => {
+    setBgVisibleLimit(40);
+  }, [bgMode, libraryCategory, librarySearch]);
+
   const isVideoLocked = isFeatureLocked("video_bg");
 
-  const categories = ["الكل", "مساجد", "بحار", "جبال", "غابات", "الثلج", "غروب", "سماء"];
-  
-  const normalizeForSearch = (text: string) => {
-    return text.toLowerCase()
-      .replace(/[أإآ]/g, "ا")
-      .replace(/ة/g, "ه")
-      .replace(/ى/g, "ي")
-      .replace(/[ًٌٍَُِّْ]/g, "");
-  };
-
-  const categoryMap: Record<string, string[]> = {
-    "الكل": [],
-    "مساجد": ["islamic", "مساجد", "مسجد", "مكة", "كعبة", "mosque", "islam", "prayer"],
-    "بحار": ["sea", "بحر", "محيط", "شاطئ", "ماء", "ocean", "water", "beach", "waves"],
-    "جبال": ["mountain", "جبال", "جبل", "صخور", "rocks", "peaks"],
-    "غابات": ["forest", "غابة", "أشجار", "شجر", "نبات", "أخضر", "nature", "طبيعة", "jungle"],
-    "الثلج": ["arctic", "ثلج", "جليد", "شتاء", "قطب", "snow", "ice", "winter", "cold", "تلج"],
-    "غروب": ["sunset", "غروب", "شمس", "أفق", "sun", "dawn", "dusk"],
-    "سماء": ["sky", "سماء", "نجوم", "ليل", "سحب", "غيوم", "clouds", "stars", "night", "سما"]
-  };
-
   const filteredLibrary = useMemo(() => {
-    const normalizedSearch = normalizeForSearch(librarySearch);
+    if (bgMode === "colors") return [];
+    const normalizedSearch = normalizeArabicSearch(librarySearch);
     const sourceList = bgMode === "library" ? backgrounds : videos;
-    return sourceList.filter(item => {
-      const itemTags = item.tags?.map(t => normalizeForSearch(t)) || [];
-      const matchesCategory = libraryCategory === "الكل" || 
-        item.tags?.some(tag => categoryMap[libraryCategory].some(catTag => normalizeForSearch(tag).includes(normalizeForSearch(catTag))));
-      
-      const matchesSearch = !librarySearch || itemTags.some(tag => tag.includes(normalizedSearch));
+    return sourceList.filter((item) => {
+      const itemTags = item.tags?.map((t) => normalizeArabicSearch(t)) || [];
+      const matchesCategory =
+        libraryCategory === "الكل" ||
+        item.tags?.some((tag) =>
+          (STUDIO_CATEGORY_MAP[libraryCategory] || []).some((catTag) =>
+            normalizeArabicSearch(tag).includes(normalizeArabicSearch(catTag))
+          )
+        );
+      const matchesSearch =
+        !normalizedSearch || itemTags.some((tag) => tag.includes(normalizedSearch));
       return matchesCategory && matchesSearch;
     });
   }, [libraryCategory, librarySearch, bgMode, backgrounds, videos]);
 
-  const displayMedia = filteredLibrary;
+  const filterPreviewImg = useMemo(() => {
+    const url = state.backgroundUrl || "";
+    if (
+      url &&
+      !url.startsWith("color:") &&
+      !url.startsWith("gradient:") &&
+      !url.match(/\.(mp4|webm|mov)(\?|$)/i)
+    ) {
+      return url.includes("pexels.com")
+        ? `${url.split("?")[0]}?auto=compress&cs=tinysrgb&fit=crop&h=130&w=200`
+        : url;
+    }
+    return FILTER_PREVIEW_THUMB;
+  }, [state.backgroundUrl]);
 
   const videoReciters = useMemo(() => {
-    const cleanSearch = reciterSearch.trim().toLowerCase()
-      .replace(/[أإآ]/g, "ا")
-      .replace(/ة/g, "ه")
-      .replace(/ى/g, "ي")
-      .replace(/[ًٌٍَُِّْ]/g, "");
-
-    return RECITERS.filter(r => {
+    const cleanSearch = normalizeArabicSearch(reciterSearch);
+    return RECITERS.filter((r) => {
       const isAvailable = !!r.everyAyahFolder || r.id === "omar_diaa";
       if (!isAvailable) return false;
       if (!cleanSearch) return true;
-      const cleanName = r.name.toLowerCase()
-        .replace(/[أإآ]/g, "ا")
-        .replace(/ة/g, "ه")
-        .replace(/ى/g, "ي")
-        .replace(/[ًٌٍَُِّْ]/g, "");
-      return cleanName.includes(cleanSearch);
+      return normalizeArabicSearch(r.name).includes(cleanSearch);
     });
   }, [reciterSearch]);
 
   const tabs = [
     { id: "bg", label: "الخلفية", icon: ImageIcon },
-    { id: "reciter", label: "القاريء", icon: Music },
+    { id: "templates", label: "القوالب", icon: LayoutTemplate },
+    { id: "reciter", label: "القارئ", icon: Music },
     { id: "style", label: "التصميم", icon: Type },
-    { id: "advanced", label: "متقدم", icon: ShieldCheck },
+    { id: "advanced", label: "متقدم", icon: SlidersHorizontal },
     { id: "support", label: "الدعم", icon: MessageSquare },
   ];
 
   return (
-    <div className="flex flex-col gap-8 font-['Tajawal']">
-      {/* Premium Subscription Card */}
-      <button 
+    <div className="flex flex-col gap-4 font-arabic">
+      {/* Compact Support Banner */}
+      <button
+        type="button"
         onClick={onOpenSubscription}
-        className="relative overflow-hidden group p-6 rounded-[2.5rem] border border-primary/20 bg-primary/10 hover:bg-primary/20 transition-all flex items-center justify-between shadow-[0_20px_50px_rgba(16,185,129,0.1)]"
+        className="group p-3.5 rounded-2xl border border-primary/25 bg-primary/8 hover:bg-primary/14 transition-all flex items-center justify-between active:scale-[0.99]"
       >
-         <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-transparent to-transparent" />
-         <div className="flex items-center gap-5 relative z-10">
-            <div className="w-14 h-14 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground shadow-xl shadow-primary/20 group-hover:scale-110 transition-transform duration-500">
-               <Crown className="w-7 h-7 fill-current" />
-            </div>
-            <div className="text-right">
-               <span className="block text-lg font-black text-foreground leading-tight">ادعم يقين القرآن</span>
-               <p className="text-[10px] text-primary font-black uppercase tracking-[0.2em] mt-1">
-                  {userPlan?.plan === 'free' ? 'ساهم في استمرار المشروع' : 'شكراً لدعمك المستمر ❤️'}
-               </p>
-            </div>
-         </div>
-         <div className="w-10 h-10 rounded-2xl bg-foreground/5 flex items-center justify-center text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-500">
-            <Heart className="w-4 h-4" />
-         </div>
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-2xs shrink-0">
+            <Crown className="w-5 h-5" />
+          </div>
+          <div className="text-right">
+            <span className="block text-xs font-black text-foreground">
+              ادعم منصة يقين القرآن
+            </span>
+            <span className="block text-[10px] text-primary font-bold mt-0.5">
+              {userPlan?.plan === "free"
+                ? "افتح خلفيات الفيديو وسرّع التصدير"
+                : "شكراً لدعمك المستمر للمنصة"}
+            </span>
+          </div>
+        </div>
+        <div className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-accent group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
+          <Heart className="w-4 h-4" />
+        </div>
       </button>
 
-      {/* Main Tabs */}
-      <div className="flex p-1.5 bg-secondary/80 backdrop-blur-xl rounded-2xl border border-border shadow-2xs gap-1">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`flex-1 flex flex-col items-center gap-1.5 py-2.5 px-1 rounded-xl transition-all duration-300 ${
-              activeTab === tab.id
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground hover:bg-card/60"
-            }`}
-          >
-            <tab.icon className="w-4 h-4" />
-            <span className="text-[10px] font-black whitespace-nowrap">{tab.label}</span>
-          </button>
-        ))}
+      {/* Main Navigation Tabs */}
+      <div className="grid grid-cols-6 p-1 bg-secondary/80 rounded-2xl border border-border gap-1">
+        {tabs.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl transition-all active:scale-95 ${
+                active
+                  ? "bg-card text-primary border border-border shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <tab.icon className="w-4 h-4" strokeWidth={active ? 2.2 : 1.75} />
+              <span className="text-[9.5px] font-black whitespace-nowrap">
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Content Container */}
-      <div className="flex-1 min-h-[420px] rounded-3xl bg-card/85 backdrop-blur-xl border border-border p-4 md:p-5 relative overflow-hidden group">
-        <div className="h-full overflow-y-auto no-scrollbar pb-10">
-          
-          {activeTab === "bg" && (
-            <div className="flex flex-col gap-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                {/* Bg Mode Switcher */}
-                <div className="flex p-1 bg-secondary rounded-xl border border-border gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => setBgMode("library")}
-                        className={`flex-1 py-2.5 text-[11px] font-black rounded-lg transition-all duration-300 ${bgMode === "library" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                        المكتبة الذكية (1000+)
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setBgMode("videos")}
-                        className={`flex-1 py-2.5 text-[11px] font-black rounded-lg transition-all duration-300 flex items-center justify-center gap-2 ${bgMode === "videos" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
-                    >
-                        فيديوهات
-                    </button>
-                </div>
-
-                <div className="space-y-4">
-                   {/* Smart Search for Library */}
-                   <div className="relative">
-                      <Search className="absolute right-4 top-1/2 -translate-y-1/2 text-primary/60 w-4 h-4" />
-                      <input
-                          value={librarySearch}
-                          onChange={(e) => setLibrarySearch(e.target.value)}
-                          placeholder="بحث ذكي في المكتبة (ثلج، بحر، هدوء...)"
-                          className="w-full rounded-xl bg-background border border-border pr-11 pl-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-all font-arabic"
-                      />
-                   </div>
-                   {/* Category Chips */}
-                   <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                      {categories.map(cat => (
-                         <button
-                            key={cat}
-                            type="button"
-                            onClick={() => setLibraryCategory(cat)}
-                            className={`px-4 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all border ${libraryCategory === cat ? 'bg-primary text-primary-foreground border-primary shadow-xs' : 'bg-secondary text-muted-foreground border-border hover:text-foreground'}`}
-                         >
-                            {cat}
-                         </button>
-                      ))}
-                   </div>
-                </div>
-
-                {/* Media Grid */}
-                <div className="grid grid-cols-2 gap-4">
-                    {displayMedia.length === 0 ? (
-                        <div className="col-span-2 py-20 flex flex-col items-center justify-center gap-4 text-center">
-                            <Search className="w-12 h-12 text-foreground/5" />
-                            <p className="text-sm font-arabic text-foreground/20">لا توجد نتائج.. جرب كلمات بحث أخرى (مثل: مكة، طبيعة، بحر)</p>
-                        </div>
-                    ) : (
-                        displayMedia.map((item, idx) => (
-                            <button
-                                key={`${item.src}-${idx}`}
-                                onClick={() => {
-                                    if (item.type === 'video' && isVideoLocked) return;
-                                    console.log("Selected Background URL:", item.src);
-                                    updateState({ backgroundUrl: item.src, backgroundFit: (item as any).fit || 'cover' });
-                                }}
-                                className="group/item relative h-48 rounded-3xl overflow-hidden border-2 transition-all duration-500 border-white/5 hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/20"
-                            >
-                                 {item.type === 'video' ? (
-                                  <video 
-                                     src={item.src}
-                                     muted 
-                                     loop 
-                                     playsInline 
-                                     preload="none"
-                                     poster={item.src.replace(/\.(mp4|webm|mov)$/i, '.jpg')}
-                                     onMouseEnter={(e) => (e.currentTarget as HTMLVideoElement).play().catch(() => {})}
-                                     onMouseLeave={(e) => {
-                                       const v = e.currentTarget as HTMLVideoElement;
-                                       v.pause();
-                                       v.currentTime = 0;
-                                     }}
-                                     className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-110 gpu-layer" 
-                                  />
-                                  ) : (
-                                  <img 
-                                     src={item.src.includes('pexels.com') ? `${item.src.split('?')[0]}?auto=compress&cs=tinysrgb&fit=crop&h=400&w=225` : item.src} 
-                                     alt="bg" 
-                                     loading="lazy"
-                                     className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-110 gpu-layer" 
-                                  />
-                                  )}
-                                <div className={`absolute inset-0 bg-black/40 group-hover/item:bg-transparent transition-colors duration-700 ${state.backgroundUrl === item.src ? 'bg-transparent' : ''}`} />
-                                
-                                {state.backgroundUrl === item.src && (
-                                <div className="absolute inset-0 flex items-center justify-center">
-                                    {/* Checkmark removed by user request */}
-                                </div>
-                                )}
-    
-                                {item.type === "video" && (
-                                <div className={`absolute bottom-4 right-4 flex items-center gap-2 rounded-xl px-3 py-1.5 text-[10px] font-black text-white backdrop-blur-xl border ${isVideoLocked ? 'bg-primary/80 border-primary text-black' : 'bg-black/60 border-white/10'}`}>
-                                    {isVideoLocked ? <Lock className="w-3 h-3" /> : <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />}
-                                    {isVideoLocked ? 'PREMIUM' : 'LIVE'}
-                                </div>
-                                )}
-                            </button>
-                        ))
-                    )}
-                </div>
+      {/* Active Panel Surface */}
+      <div className="rounded-2xl bg-card border border-border p-4">
+        {/* ── TAB 1: BACKGROUNDS (Images, Videos, Solid & Gradients) ── */}
+        {activeTab === "bg" && (
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-3 p-1 bg-secondary rounded-xl border border-border gap-1">
+              {[
+                { id: "library", label: "صور (3000+)" },
+                { id: "videos", label: "فيديوهات" },
+                { id: "colors", label: "ألوان وتدرجات" },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setBgMode(m.id as any)}
+                  className={`py-2 text-[10.5px] font-black rounded-lg transition-all ${
+                    bgMode === m.id
+                      ? "bg-card text-primary shadow-2xs border border-border/80"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
-          )}
 
-          {activeTab === "reciter" && (
-            <div className="flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                <div className="relative">
+            {bgMode !== "colors" ? (
+              <>
+                <div className="space-y-2.5">
+                  <div className="relative">
+                    <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                    <input
+                      value={librarySearch}
+                      onChange={(e) => setLibrarySearch(e.target.value)}
+                      placeholder="ابحث في المكتبة (مساجد، بحر، جبال، غروب...)"
+                      className="w-full rounded-xl bg-background border border-border pr-10 pl-3.5 py-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-all"
+                    />
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {STUDIO_BG_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setLibraryCategory(cat)}
+                        className={`px-3 py-1 rounded-lg text-[10.5px] font-black whitespace-nowrap transition-all border ${
+                          libraryCategory === cat
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-secondary text-muted-foreground border-border hover:text-foreground"
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {filteredLibrary.length === 0 ? (
+                    <div className="col-span-2 py-12 flex flex-col items-center gap-2 text-center">
+                      <Search className="w-8 h-8 text-muted-foreground/30" />
+                      <p className="text-xs text-muted-foreground">
+                        لا توجد نتائج مطابقة، جرب كلمة بحث أخرى
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {filteredLibrary.slice(0, bgVisibleLimit).map((item, idx) => {
+                        const active = state.backgroundUrl === item.src;
+                        return (
+                          <button
+                            key={`${item.src}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              if (item.type === "video" && isVideoLocked) {
+                                onOpenSubscription();
+                                return;
+                              }
+                              updateState({
+                                backgroundUrl: item.src,
+                                backgroundFit: (item as any).fit || "cover",
+                              });
+                            }}
+                            className={`force-dark group relative h-40 rounded-2xl overflow-hidden border-2 transition-all active:scale-[0.98] ${
+                              active
+                                ? "border-primary ring-2 ring-primary/25 shadow-sm"
+                                : "border-border hover:border-primary/50"
+                            }`}
+                          >
+                            {item.type === "video" ? (
+                              <video
+                                src={item.src}
+                                muted
+                                loop
+                                playsInline
+                                preload="none"
+                                poster={item.src.replace(/\.(mp4|webm|mov)$/i, ".jpg")}
+                                onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                                onMouseLeave={(e) => {
+                                  e.currentTarget.pause();
+                                  e.currentTarget.currentTime = 0;
+                                }}
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                            ) : (
+                              <img
+                                src={
+                                  item.src.includes("pexels.com")
+                                    ? `${item.src.split("?")[0]}?auto=compress&cs=tinysrgb&fit=crop&h=360&w=220`
+                                    : item.src
+                                }
+                                alt="خلفية"
+                                loading="lazy"
+                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                            )}
+                            <div
+                              className={`absolute inset-0 transition-colors ${
+                                active ? "bg-black/5" : "bg-black/25 group-hover:bg-black/10"
+                              }`}
+                            />
+                            {active && (
+                              <span className="absolute top-2 right-2 w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
+                                <Check className="w-3.5 h-3.5 stroke-[3px]" />
+                              </span>
+                            )}
+                            {item.type === "video" && (
+                              <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-lg bg-black/70 px-2 py-0.5 text-[9.5px] font-black text-white border border-white/10">
+                                {isVideoLocked ? (
+                                  <Lock className="w-3 h-3 text-accent" />
+                                ) : (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                                )}
+                                <span>{isVideoLocked ? "بريميوم" : "متحرك"}</span>
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                      {filteredLibrary.length > bgVisibleLimit && (
+                        <button
+                          type="button"
+                          onClick={() => setBgVisibleLimit((n) => n + 40)}
+                          className="col-span-2 py-2.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-black text-foreground"
+                        >
+                          عرض المزيد ({filteredLibrary.length - bgVisibleLimit})
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <span className="text-[11px] font-black text-muted-foreground block">
+                    ألوان ثابتة
+                  </span>
+                  <div className="grid grid-cols-4 gap-2">
+                    {STUDIO_SOLID_COLORS.map((col) => {
+                      const active = state.backgroundUrl === col.id;
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => updateState({ backgroundUrl: col.id })}
+                          className={`force-dark relative h-14 rounded-xl overflow-hidden border-2 transition-all ${
+                            active
+                              ? "border-primary ring-2 ring-primary/25"
+                              : "border-border"
+                          }`}
+                          style={{ backgroundColor: col.color }}
+                        >
+                          {active && (
+                            <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5 stroke-[3px]" />
+                            </span>
+                          )}
+                          <span className="absolute bottom-1 inset-x-1 text-[9px] font-bold text-white bg-black/55 rounded px-1 truncate">
+                            {col.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="text-[11px] font-black text-muted-foreground block">
+                    تدرّجات لونية
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {STUDIO_GRADIENTS.map((grad) => {
+                      const active = state.backgroundUrl === grad.id;
+                      return (
+                        <button
+                          key={grad.id}
+                          type="button"
+                          onClick={() => updateState({ backgroundUrl: grad.id })}
+                          className={`force-dark relative h-16 rounded-xl overflow-hidden border-2 transition-all ${
+                            active
+                              ? "border-primary ring-2 ring-primary/25"
+                              : "border-border"
+                          }`}
+                          style={{ background: grad.style }}
+                        >
+                          {active && (
+                            <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5 stroke-[3px]" />
+                            </span>
+                          )}
+                          <span className="absolute bottom-1.5 right-1.5 text-[9.5px] font-bold text-white bg-black/55 px-2 py-0.5 rounded-md">
+                            {grad.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB 2: TEMPLATES (All 6 + Brainrot Detox Controls) ── */}
+        {activeTab === "templates" && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {STUDIO_TEMPLATES.map((t) => {
+                const active = (state.videoTemplate || "default") === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() =>
+                      updateState(getTemplateStateUpdates(t.id, state.backgroundUrl))
+                    }
+                    className={`group flex items-center gap-3 p-2.5 rounded-2xl border-2 text-right transition-all active:scale-[0.99] ${
+                      active
+                        ? "bg-primary/10 border-primary shadow-2xs"
+                        : "bg-secondary/45 border-border hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="force-dark relative w-16 h-14 rounded-xl overflow-hidden shrink-0 border border-border">
+                      <img
+                        src={t.img}
+                        alt={t.label}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-black/25" />
+                      {active && (
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                          <Check className="w-2.5 h-2.5 stroke-[3px]" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-black text-foreground truncate">
+                          {t.label}
+                        </span>
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-accent/15 text-accent shrink-0">
+                          {t.tag}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2">
+                        {t.desc}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {state.videoTemplate === "brainrot_detox" && (
+              <div className="p-4 rounded-2xl bg-primary/8 border border-primary/25 space-y-3 mt-1">
+                <span className="text-xs font-black text-primary flex items-center gap-2 border-b border-primary/20 pb-2">
+                  <Clock className="w-4 h-4" />
+                  خيارات تخصيص «علاج التعفن الدماغي»
+                </span>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-foreground">
+                      إظهار العنوان العلوي
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateState({
+                          showDetoxTitle: state.showDetoxTitle === false ? true : false,
+                        })
+                      }
+                      className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors ${
+                        state.showDetoxTitle !== false
+                          ? "bg-primary justify-end"
+                          : "bg-secondary border border-border justify-start"
+                      }`}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                    </button>
+                  </div>
+                  {state.showDetoxTitle !== false && (
+                    <input
+                      type="text"
+                      value={state.detoxTitleText || "علاج التعفن الدماغي"}
+                      onChange={(e) => updateState({ detoxTitleText: e.target.value })}
+                      placeholder="اكتب العنوان المخصص..."
+                      className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
+                    />
+                  )}
+                </div>
+
+                {[
+                  {
+                    title: "العدّاد التنازلي الضخم بالثواني",
+                    desc: "إظهار أو إخفاء التايمر من الفيديو",
+                    checked: state.showDetoxTimer !== false,
+                    onToggle: () =>
+                      updateState({
+                        showDetoxTimer: state.showDetoxTimer === false ? true : false,
+                      }),
+                  },
+                  {
+                    title: "شريط تقدم الوقت",
+                    desc: "مؤشر التقدم الانسيابي الهادئ",
+                    checked: state.showDetoxProgressBar !== false,
+                    onToggle: () =>
+                      updateState({
+                        showDetoxProgressBar:
+                          state.showDetoxProgressBar === false ? true : false,
+                      }),
+                  },
+                  {
+                    title: "إظهار نص الآيات القرآني",
+                    desc: "عرض الآيات المقروءة أسفل التايمر",
+                    checked: Boolean(state.showVerseText),
+                    onToggle: () =>
+                      updateState({ showVerseText: !state.showVerseText }),
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex items-center justify-between pt-2.5 border-t border-border/60 gap-2"
+                  >
+                    <div>
+                      <span className="text-xs font-bold text-foreground block">
+                        {item.title}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {item.desc}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={item.onToggle}
+                      className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                        item.checked
+                          ? "bg-primary justify-end"
+                          : "bg-secondary border border-border justify-start"
+                      }`}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB 3: RECITERS ── */}
+        {activeTab === "reciter" && (
+          <div className="flex flex-col gap-3">
+            <div className="relative">
+              <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="ابحث عن القارئ..."
+                value={reciterSearch}
+                onChange={(e) => setReciterSearch(e.target.value)}
+                className="w-full bg-background border border-border pr-10 pl-3.5 py-2.5 rounded-xl outline-none text-xs text-foreground placeholder:text-muted-foreground focus:border-primary"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 max-h-[56vh] overflow-y-auto no-scrollbar">
+              {videoReciters.map((r) => {
+                const active = state.reciterId === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => {
+                      updateState({ reciterId: r.id });
+                      if (r.id === "omar_diaa") {
+                        window.alert(
+                          "تنبيه: القارئ عمر ضياء الدين لا تتوفر له تلاوة مقسمة آية بآية. سيتم استخدام صوت العفاسي كبديل في الفيديو."
+                        );
+                      }
+                    }}
+                    className={`flex items-center justify-between p-3 rounded-2xl border-2 transition-all active:scale-[0.99] text-right ${
+                      active
+                        ? "bg-primary/10 border-primary"
+                        : r.isPremiumSync
+                        ? "bg-accent/5 border-accent/25 hover:border-accent/50"
+                        : "bg-secondary/40 border-border hover:bg-secondary/75"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          active
+                            ? "bg-primary text-primary-foreground"
+                            : r.isPremiumSync
+                            ? "bg-accent/15 text-accent"
+                            : "bg-card border border-border text-muted-foreground"
+                        }`}
+                      >
+                        <AudioLines className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black text-foreground truncate">
+                            {r.name}
+                          </span>
+                          {r.isPremiumSync && (
+                            <span className="px-1.5 py-0.5 rounded bg-accent/15 text-accent text-[8.5px] font-black shrink-0">
+                              SYNC
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground block mt-0.5">
+                          {r.isPremiumSync
+                            ? "تزامن كلمات فائق الدقة"
+                            : "تلاوة نقية عالية الجودة"}
+                        </span>
+                      </div>
+                    </div>
+                    {active && (
+                      <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 stroke-[3px]" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ── TAB 4: STYLE (Fonts, 24 Visual Filters, 12 Overlays, 16 Animations, Typography) ── */}
+        {activeTab === "style" && (
+          <div className="flex flex-col gap-6">
+            {/* Show/Hide Verse Text */}
+            <div className="flex items-center justify-between p-3 rounded-xl bg-secondary/50 border border-border">
+              <div className="text-right">
+                <span className="text-xs font-black text-foreground block">
+                  إظهار نصوص الآيات
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  عرض النص القرآني فوق الخلفية
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateState({
+                    showVerseText: state.showVerseText !== false ? false : true,
+                  })
+                }
+                className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors ${
+                  state.showVerseText !== false
+                    ? "bg-primary justify-end"
+                    : "bg-muted border border-border justify-start"
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+              </button>
+            </div>
+
+            {/* Fonts (16) */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black text-foreground block">
+                الخطوط القرآنية والعربية (16)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {STUDIO_FONTS.map((font) => {
+                  const active = state.fontFamily === font.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      onClick={() => updateState({ fontFamily: font.id })}
+                      className={`p-3 rounded-xl border-2 text-center transition-all active:scale-95 ${
+                        active
+                          ? "bg-primary/10 border-primary text-foreground"
+                          : "bg-secondary/40 border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span className="text-[10px] font-black block mb-1 truncate">
+                        {font.label}
+                      </span>
+                      <span
+                        className="text-lg block truncate text-foreground"
+                        style={{
+                          fontFamily: `"${font.id}", Amiri, serif`,
+                          direction: "rtl",
+                        }}
+                      >
+                        بسم الله
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Filters (24 Visual Color-Graded Swatches) */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black text-foreground block">
+                فلاتر الألوان السينمائية (24)
+              </span>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {STUDIO_FILTERS.map((f) => {
+                  const active = state.filter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => updateState({ filter: f.id })}
+                      className={`flex flex-col rounded-xl overflow-hidden border-2 transition-all active:scale-95 ${
+                        active
+                          ? "border-primary ring-2 ring-primary/20"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="relative h-12 w-full bg-black overflow-hidden">
+                        <img
+                          src={filterPreviewImg}
+                          alt={f.label}
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                          style={{ filter: f.cssFilter }}
+                        />
+                        {active && (
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5 stroke-[3px]" />
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`py-1 px-1 text-[9.5px] font-black truncate w-full text-center ${
+                          active
+                            ? "bg-primary/12 text-primary"
+                            : "bg-secondary/70 text-foreground/80"
+                        }`}
+                      >
+                        {f.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Overlays (12) */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black text-foreground block">
+                تأثيرات الإضاءة والأجواء (12)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {STUDIO_OVERLAYS.map((o) => {
+                  const active = state.overlay === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      onClick={() => updateState({ overlay: o.id as any })}
+                      className={`flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-right transition-all ${
+                        active
+                          ? "bg-primary/12 border-primary text-primary font-black"
+                          : "bg-secondary/45 border-border text-foreground/80 font-bold"
+                      }`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: o.accent }}
+                      />
+                      <span className="text-[10px] truncate">{o.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Animations (16) */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black text-foreground block">
+                انتقالات النص (16 حركة)
+              </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {STUDIO_ANIMATIONS.map((a) => {
+                  const active = state.animation === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => updateState({ animation: a.id as any })}
+                      className={`p-2.5 rounded-xl border text-right transition-all ${
+                        active
+                          ? "bg-primary/12 border-primary text-primary"
+                          : "bg-secondary/45 border-border text-foreground"
+                      }`}
+                    >
+                      <span className="text-[10.5px] font-black block">{a.label}</span>
+                      <span className="text-[9px] text-muted-foreground font-bold block">
+                        {a.tag}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Typography Details */}
+            <div className="space-y-4 pt-2 border-t border-border">
+              {/* Color Picker */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-accent" />
+                    لون النص
+                  </span>
                   <input
-                    type="text"
-                    placeholder="ابحث عن القارئ..."
-                    value={reciterSearch}
-                    onChange={(e) => setReciterSearch(e.target.value)}
-                    className="w-full bg-foreground/5 border-2 border-foreground/5 p-4 rounded-2xl outline-none text-xs text-foreground placeholder-foreground/30 transition-all duration-500 focus:border-primary/30 focus:bg-foreground/10 mb-1"
+                    type="color"
+                    value={state.textColor}
+                    onChange={(e) => updateState({ textColor: e.target.value })}
+                    className="w-7 h-7 rounded-lg bg-transparent border border-border cursor-pointer"
                   />
                 </div>
-                <p className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em] mb-4">اختر الصوت المناسب للمشهد</p>
-                {videoReciters.map((r) => (
+                <div className="grid grid-cols-7 gap-2.5">
+                  {STUDIO_TEXT_COLORS.map((color) => (
                     <button
-                        key={r.id}
-                        onClick={() => {
-                          updateState({ reciterId: r.id });
-                          if (r.id === "omar_diaa") {
-                            window.alert("تنبيه: القارئ عمر ضياء الدين لا تتوفر له تلاوة مقسمة آية بآية. سيتم استخدام صوت العفاسي كبديل في الفيديو.");
-                          }
-                        }}
-                        className={`flex items-center justify-between p-6 rounded-[2rem] border-2 transition-all duration-500 group/reciter ${state.reciterId === r.id ? 'bg-primary/10 border-primary shadow-2xl shadow-primary/10' : (r.isPremiumSync ? 'bg-[#D4AF37]/5 border-[#D4AF37]/20 hover:border-[#D4AF37]/50' : 'bg-foreground/5 border-foreground/5 hover:border-foreground/10')}`}
+                      key={color}
+                      type="button"
+                      onClick={() => updateState({ textColor: color })}
+                      style={{ backgroundColor: color }}
+                      className={`w-8 h-8 rounded-full border-2 transition-all ${
+                        state.textColor.toLowerCase() === color.toLowerCase()
+                          ? "border-primary scale-115 ring-2 ring-primary/25"
+                          : "border-border hover:scale-105"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Font Size */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-black text-foreground">حجم الخط</span>
+                  <span className="text-xs font-black text-primary font-mono">
+                    {state.fontSize}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="24"
+                  max="200"
+                  step="2"
+                  value={state.fontSize}
+                  onChange={(e) => updateState({ fontSize: Number(e.target.value) })}
+                  className="w-full h-1.5 bg-border rounded-full appearance-none cursor-pointer accent-primary"
+                />
+              </div>
+
+              {/* Text Position */}
+              <div className="space-y-2">
+                <span className="text-xs font-black text-foreground block">
+                  تموضع النص
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: "top", label: "أعلى", Icon: AlignVerticalJustifyStart },
+                    { id: "center", label: "وسط", Icon: AlignVerticalJustifyCenter },
+                    { id: "bottom", label: "أسفل", Icon: AlignVerticalJustifyEnd },
+                  ].map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => updateState({ textPosition: id as any })}
+                      className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border text-[11px] font-black transition-all ${
+                        state.textPosition === id
+                          ? "border-primary bg-primary/12 text-primary"
+                          : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                      }`}
                     >
-                        <div className="flex items-center gap-4">
-                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${state.reciterId === r.id ? 'bg-primary text-primary-foreground shadow-md' : (r.isPremiumSync ? 'bg-[#D4AF37]/20 text-[#D4AF37]' : 'bg-foreground/5 text-foreground/20')}`}>
-                                <Music className="w-5 h-5" />
-                            </div>
-                            <div className="text-right">
-                                <div className="flex items-center gap-2 justify-end">
-                                    {r.isPremiumSync && <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-500 text-[8px] font-black tracking-widest border border-amber-500/30">PREMIUM SYNC</span>}
-                                    <span className={`block text-base font-bold font-arabic ${state.reciterId === r.id ? 'text-foreground' : 'text-foreground/60'}`}>{r.name}</span>
-                                </div>
-                                <p className={`text-[9px] font-black uppercase tracking-widest mt-0.5 ${r.isPremiumSync ? 'text-amber-500/70' : 'text-primary/40'}`}>
-                                    {r.isPremiumSync ? 'تزامن كلمات فائق الدقة 100%' : 'صوت نقي عالي الجودة'}
-                                </p>
-                            </div>
-                        </div>
-                        {state.reciterId === r.id && <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground"><Check className="w-4 h-4 stroke-[4px]" /></div>}
+                      <Icon className="w-4 h-4" />
+                      <span>{label}</span>
                     </button>
-                ))}
-            </div>
-          )}
+                  ))}
+                </div>
+              </div>
 
-          {activeTab === "style" && (
-            <div className="flex flex-col gap-10 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                {/* التصاميم الجاهزة */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">التصاميم الجاهزة</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button
-                            onClick={() => {
-                                updateState({
-                                    videoTemplate: "minshawi_player",
-                                    reciterId: "minsh_murattal",
-                                    fontFamily: "Amiri",
-                                    textColor: "#FFD700",
-                                    fontSize: 56,
-                                    filter: "cinematic",
-                                    overlay: "rays",
-                                    animation: "slide",
-                                    textPosition: "center",
-                                    showVisualizer: true,
-                                    visualizerColor: "#D4AF37",
-                                    visualizerStyle: "bars",
-                                    ayahDecoration: "ornament"
-                                });
-                            }}
-                            className={`relative overflow-hidden group p-5 rounded-2xl border-2 transition-all duration-500 text-right flex items-center justify-between ${
-                                state.videoTemplate === "minshawi_player"
-                                    ? 'bg-primary/10 border-primary shadow-xl'
-                                    : 'bg-foreground/5 border-foreground/5 hover:bg-foreground/10'
-                            }`}
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary">
-                                    <Music className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-sm font-black block font-arabic text-foreground">تصميم المنشاوي</span>
-                                    <p className="text-[9px] text-foreground/40 font-arabic mt-0.5">مشغل المنشاوي المخصص</p>
-                                </div>
-                            </div>
-                            {state.videoTemplate === "minshawi_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                    <Check className="w-3.5 h-3.5 stroke-[4px]" />
-                                </div>
-                            )}
-                        </button>
-
-                        <button
-                            onClick={() => {
-                                updateState({
-                                    videoTemplate: "dossary_player",
-                                    reciterId: "yasser",
-                                    fontFamily: "Noto Naskh Arabic",
-                                    textColor: "#ffffff",
-                                    fontSize: 56,
-                                    filter: "cinematic",
-                                    overlay: "rays",
-                                    animation: "slide",
-                                    textPosition: "center",
-                                    showVisualizer: true,
-                                    visualizerColor: "#ffffff",
-                                    visualizerStyle: "bars",
-                                    ayahDecoration: "ornament"
-                                });
-                            }}
-                            className={`relative overflow-hidden group p-5 rounded-2xl border-2 transition-all duration-500 text-right flex items-center justify-between ${
-                                state.videoTemplate === "dossary_player"
-                                    ? 'bg-primary/10 border-primary shadow-xl'
-                                    : 'bg-foreground/5 border-foreground/5 hover:bg-foreground/10'
-                            }`}
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary">
-                                    <Music className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-sm font-black block font-arabic text-foreground">تصميم الدوسري</span>
-                                    <p className="text-[9px] text-foreground/40 font-arabic mt-0.5">مشغل الدوسري المخصص</p>
-                                </div>
-                            </div>
-                            {state.videoTemplate === "dossary_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                    <Check className="w-3.5 h-3.5 stroke-[4px]" />
-                                </div>
-                            )}
-                        </button>
-
-                        <button
-                            onClick={() => {
-                                updateState({
-                                    videoTemplate: "youssef_player",
-                                    reciterId: "minsh_murattal",
-                                    fontFamily: "Amiri",
-                                    textColor: "#1a0f00",
-                                    fontSize: 50,
-                                    filter: "none",
-                                    overlay: "none",
-                                    animation: "fade",
-                                    textPosition: "center",
-                                    showVisualizer: true,
-                                    visualizerColor: "#ffffff",
-                                    visualizerStyle: "bars",
-                                    ayahDecoration: "none"
-                                });
-                            }}
-                            className={`relative overflow-hidden group p-5 rounded-2xl border-2 transition-all duration-500 text-right flex items-center justify-between ${
-                                state.videoTemplate === "youssef_player"
-                                    ? 'bg-primary/10 border-primary shadow-xl'
-                                    : 'bg-foreground/5 border-foreground/5 hover:bg-foreground/10'
-                            }`}
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary">
-                                    <Music className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-sm font-black block font-arabic text-foreground">تصميم يوسف</span>
-                                    <p className="text-[9px] text-foreground/40 font-arabic mt-0.5">مشغل يوسف الفاخر</p>
-                                </div>
-                            </div>
-                            {state.videoTemplate === "youssef_player" && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                    <Check className="w-3.5 h-3.5 stroke-[4px]" />
-                                </div>
-                            )}
-                        </button>
-
-                        <button
-                            onClick={() => {
-                                updateState({
-                                    videoTemplate: "brainrot_detox",
-                                    fontFamily: "Amiri",
-                                    textColor: "#ffffff",
-                                    fontSize: 54,
-                                    filter: "none",
-                                    overlay: "none",
-                                    animation: "fade",
-                                    textPosition: "center",
-                                    showVisualizer: true,
-                                    visualizerColor: "#ffffff",
-                                    visualizerStyle: "wave",
-                                    ayahDecoration: "none"
-                                });
-                            }}
-                            className={`relative overflow-hidden group p-5 rounded-2xl border-2 transition-all duration-500 text-right flex items-center justify-between ${
-                                state.videoTemplate === "brainrot_detox"
-                                    ? 'bg-emerald-500/10 border-emerald-500 shadow-xl'
-                                    : 'bg-foreground/5 border-foreground/5 hover:bg-foreground/10'
-                            }`}
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                                    <Clock className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-sm font-black block font-arabic text-foreground">علاج التعفن الدماغي</span>
-                                    <p className="text-[9px] text-foreground/40 font-arabic mt-0.5">عدّاد تنازلي ضخم واستشفاء قرآني</p>
-                                </div>
-                            </div>
-                            {state.videoTemplate === "brainrot_detox" && (
-                                <div className="w-5 h-5 rounded-full bg-emerald-500 flex items-center justify-center text-black">
-                                    <Check className="w-3.5 h-3.5 stroke-[4px]" />
-                                </div>
-                            )}
-                        </button>
-
-                        <button
-                            onClick={() => {
-                                updateState({
-                                    videoTemplate: "default"
-                                });
-                            }}
-                            className={`relative overflow-hidden group p-5 rounded-2xl border-2 transition-all duration-500 text-right flex items-center justify-between ${
-                                (state.videoTemplate === "default" || !state.videoTemplate)
-                                    ? 'bg-primary/10 border-primary shadow-xl'
-                                    : 'bg-foreground/5 border-foreground/5 hover:bg-foreground/10'
-                            }`}
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-10 h-10 rounded-xl bg-foreground/10 flex items-center justify-center text-foreground/40">
-                                    <Type className="w-5 h-5" />
-                                </div>
-                                <div>
-                                    <span className="text-sm font-black block font-arabic text-foreground">التصميم الافتراضي</span>
-                                    <p className="text-[9px] text-foreground/40 font-arabic mt-0.5">عرض الآيات والترجمة الكلاسيكية</p>
-                                </div>
-                            </div>
-                            {(state.videoTemplate === "default" || !state.videoTemplate) && (
-                                <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-                                    <Check className="w-3.5 h-3.5 stroke-[4px]" />
-                                </div>
-                            )}
-                        </button>
-                    </div>
-
-                    {/* Brainrot Detox Customization Panel */}
-                    {state.videoTemplate === "brainrot_detox" && (
-                        <div className="p-6 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 space-y-4 animate-in fade-in duration-300">
-                            <div className="flex items-center justify-between pb-2 border-b border-emerald-500/20">
-                                <span className="text-xs font-black text-emerald-400 font-arabic flex items-center gap-2">
-                                    <Clock className="w-4 h-4" />
-                                    خيارات تخصيص «علاج التعفن الدماغي»
-                                </span>
-                            </div>
-
-                            {/* 1. Toggle & Edit Title */}
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-xs font-bold text-foreground font-arabic">إظهار العنوان العلوي</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => updateState({ showDetoxTitle: state.showDetoxTitle === false ? true : false })}
-                                        className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center ${state.showDetoxTitle !== false ? 'bg-emerald-500 justify-end' : 'bg-foreground/20 justify-start'}`}
-                                    >
-                                        <div className="w-4 h-4 rounded-full bg-white shadow-md" />
-                                    </button>
-                                </div>
-                                {state.showDetoxTitle !== false && (
-                                    <input
-                                        type="text"
-                                        value={state.detoxTitleText || "علاج التعفن الدماغي"}
-                                        onChange={(e) => updateState({ detoxTitleText: e.target.value })}
-                                        placeholder="اكتب العنوان المخصص (مثل: علاج التعفن الدماغي)..."
-                                        className="w-full bg-background/60 border border-foreground/15 rounded-xl px-3.5 py-2 text-xs text-foreground font-arabic outline-none focus:border-emerald-500 transition-all"
-                                    />
-                                )}
-                            </div>
-
-                            {/* 2. Toggle Countdown Timer */}
-                            <div className="flex items-center justify-between pt-2 border-t border-foreground/10">
-                                <div>
-                                    <span className="text-xs font-bold text-foreground font-arabic block">العدّاد التنازلي الضخم بالثواني</span>
-                                    <p className="text-[10px] text-foreground/50 font-arabic">إظهار أو إخفاء التايمر من الفيديو</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => updateState({ showDetoxTimer: state.showDetoxTimer === false ? true : false })}
-                                    className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center ${state.showDetoxTimer !== false ? 'bg-emerald-500 justify-end' : 'bg-foreground/20 justify-start'}`}
-                                >
-                                    <div className="w-4 h-4 rounded-full bg-white shadow-md" />
-                                </button>
-                            </div>
-
-                            {/* 3. Toggle Progress Bar */}
-                            <div className="flex items-center justify-between pt-2 border-t border-foreground/10">
-                                <div>
-                                    <span className="text-xs font-bold text-foreground font-arabic block">شريط تقدم الوقت</span>
-                                    <p className="text-[10px] text-foreground/50 font-arabic">مؤشر التقدم الانسيابي الهادئ</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => updateState({ showDetoxProgressBar: state.showDetoxProgressBar === false ? true : false })}
-                                    className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center ${state.showDetoxProgressBar !== false ? 'bg-emerald-500 justify-end' : 'bg-foreground/20 justify-start'}`}
-                                >
-                                    <div className="w-4 h-4 rounded-full bg-white shadow-md" />
-                                </button>
-                            </div>
-
-                            {/* 4. Toggle Verse Text */}
-                            <div className="flex items-center justify-between pt-2 border-t border-foreground/10">
-                                <div>
-                                    <span className="text-xs font-bold text-foreground font-arabic block">إظهار نص الآيات القرآني</span>
-                                    <p className="text-[10px] text-foreground/50 font-arabic">عرض الآيات المقروءة أسفل التايمر</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => updateState({ showVerseText: state.showVerseText ? false : true })}
-                                    className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center ${state.showVerseText ? 'bg-emerald-500 justify-end' : 'bg-foreground/20 justify-start'}`}
-                                >
-                                    <div className="w-4 h-4 rounded-full bg-white shadow-md" />
-                                </button>
-                            </div>
-                        </div>
+              {/* Vertical Offset */}
+              <div className="space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-black text-foreground">
+                    الإزاحة الرأسية الدقيقة
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black text-primary font-mono">
+                      {state.textVerticalOffset > 0 ? "+" : ""}
+                      {state.textVerticalOffset}px
+                    </span>
+                    {state.textVerticalOffset !== 0 && (
+                      <button
+                        type="button"
+                        onClick={() => updateState({ textVerticalOffset: 0 })}
+                        className="text-[10px] font-black text-muted-foreground hover:text-primary"
+                      >
+                        تصفير
+                      </button>
                     )}
+                  </div>
                 </div>
+                <input
+                  type="range"
+                  min="-400"
+                  max="400"
+                  step="5"
+                  value={state.textVerticalOffset}
+                  onChange={(e) =>
+                    updateState({ textVerticalOffset: Number(e.target.value) })
+                  }
+                  className="w-full h-1.5 bg-border rounded-full appearance-none cursor-pointer accent-primary"
+                />
+              </div>
 
-                {/* Font Family */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">مكتبة الخطوط القرآنية والعربية (16 خط)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {[
-                            { id: "Uthman Taha Naskh", label: "عثمان طه (المصحف)" },
-                            { id: "Scheherazade New", label: "شهرزاد (قرآني)" },
-                            { id: "Amiri", label: "أميري (نسخ فاخر)" },
-                            { id: "Noto Naskh Arabic", label: "نوتو نسخ" },
-                            { id: "Lateef", label: "لطيف (قرآني مغربي)" },
-                            { id: "Aref Ruqaa", label: "عارف رقعة" },
-                            { id: "Noto Kufi Arabic", label: "نوتو كوفي" },
-                            { id: "Reem Kufi", label: "ريم كوفي" },
-                            { id: "Katibeh", label: "كتيبة (عربي)" },
-                            { id: "Harmattan", label: "هرمتان (إسلامي)" },
-                            { id: "Cairo", label: "القاهرة" },
-                            { id: "Tajawal", label: "تجوال" },
-                            { id: "El Messiri", label: "المسيري" },
-                            { id: "Lalezar", label: "لاليزار" },
-                            { id: "Changa", label: "تشانغا" },
-                            { id: "Mada", label: "مدى" },
-                        ].map((font) => (
-                        <button
-                            key={font.id}
-                            onClick={() => updateState({ fontFamily: font.id })}
-                            className={`p-4 rounded-2xl border-2 transition-all duration-500 text-center ${state.fontFamily === font.id ? 'bg-primary/10 border-primary text-foreground shadow-lg' : 'bg-foreground/5 border-foreground/5 text-foreground/30 hover:bg-foreground/10'}`}
-                        >
-                            <span className="text-[10px] font-black block mb-1.5">{font.label}</span>
-                            <span className="text-xl block truncate" style={{ fontFamily: `"${font.id}", Amiri, serif`, direction: 'rtl' }}>بسم الله</span>
-                        </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Filters — 20+ فلتر سينمائي احترافي */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">مرشحات المشهد (20+)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                        {[
-                            { id: "none", icon: "🚫", label: "بدون" },
-                            { id: "vintage", icon: "🎞️", label: "قديم" },
-                            { id: "cool", icon: "❄️", label: "بارد" },
-                            { id: "warm", icon: "🔥", label: "دافئ" },
-                            { id: "bw", icon: "🖤", label: "أبيض" },
-                            { id: "dramatic", icon: "🌑", label: "درامي" },
-                            { id: "blur", icon: "🌫️", label: "ضباب" },
-                            { id: "sepia", icon: "📜", label: "عتيق" },
-                            { id: "midnight", icon: "🌃", label: "ليل" },
-                            { id: "oceanic", icon: "🌊", label: "محيط" },
-                            { id: "saturated", icon: "🌈", label: "مشبع" },
-                            { id: "cinematic", icon: "🎬", label: "سينما" },
-                            { id: "golden", icon: "🌅", label: "ذهبي" },
-                            { id: "teal_orange", icon: "🎭", label: "هوليود" },
-                            { id: "noir", icon: "🕶️", label: "نوار" },
-                            { id: "dreamy", icon: "💫", label: "حالم" },
-                            { id: "neon", icon: "💜", label: "نيون" },
-                            { id: "pastel", icon: "🎨", label: "باستيل" },
-                            { id: "lut_autumn", icon: "🍂", label: "خريف" },
-                            { id: "lut_forest", icon: "🌲", label: "غابة" },
-                            { id: "high_contrast", icon: "⚡", label: "حاد" },
-                            { id: "faded", icon: "🌤️", label: "باهت" },
-                            { id: "vignette", icon: "🔲", label: "فنيات" },
-                            { id: "cross_process", icon: "🧪", label: "كيمياء" },
-                        ].map((f) => (
-                        <button
-                            key={f.id}
-                            onClick={() => updateState({ filter: f.id })}
-                            className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all duration-500 ${state.filter === f.id ? 'bg-primary/10 border-primary shadow-xl' : 'bg-foreground/5 border-foreground/5'}`}
-                        >
-                            <span className="text-xl">{f.icon}</span>
-                            <span className="text-[9px] font-black text-foreground/40 uppercase tracking-widest">{f.label}</span>
-                        </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Overlays — 12 تأثير إضاءة */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">تأثيرات الإضاءة والجسيمات (12)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                        {[
-                            { id: "none", icon: "🚫", label: "بدون" },
-                            { id: "dust", icon: "🌫️", label: "غبار" },
-                            { id: "rays", icon: "☀️", label: "أشعة" },
-                            { id: "bokeh", icon: "🔮", label: "بوكيه" },
-                            { id: "snow", icon: "❄️", label: "ثلج" },
-                            { id: "rain", icon: "🌧️", label: "مطر" },
-                            { id: "fireflies", icon: "🪲", label: "يراعات" },
-                            { id: "smoke", icon: "💨", label: "دخان" },
-                            { id: "sparkle", icon: "💎", label: "بريق" },
-                            { id: "film_grain", icon: "📽️", label: "حبيبات" },
-                            { id: "light_leak", icon: "💡", label: "تسريب" },
-                            { id: "aurora", icon: "🌌", label: "شفق" },
-                        ].map((o) => (
-                        <button
-                            key={o.id}
-                            onClick={() => updateState({ overlay: o.id as any })}
-                            className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all duration-500 ${state.overlay === o.id ? 'bg-primary/10 border-primary shadow-xl' : 'bg-foreground/5 border-foreground/5'}`}
-                        >
-                            <span className="text-xl">{o.icon}</span>
-                            <span className="text-[9px] font-black text-foreground/40 uppercase tracking-widest">{o.label}</span>
-                        </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Animations — 16 أنيميشن احترافي */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">انتقالات النص (16 حركة)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-                        {[
-                            { id: "fade", icon: "🌫️", label: "ظهور" },
-                            { id: "scale", icon: "🔍", label: "تكبير" },
-                            { id: "slide", icon: "➡️", label: "انزلاق" },
-                            { id: "blur", icon: "💨", label: "ضبابي" },
-                            { id: "zoom", icon: "🔭", label: "زووم" },
-                            { id: "flip", icon: "🔄", label: "قلب" },
-                            { id: "bounce", icon: "🏀", label: "قفز" },
-                            { id: "glitch", icon: "📺", label: "تشويش" },
-                            { id: "typewriter", icon: "⌨️", label: "طباعة" },
-                            { id: "wave", icon: "🌊", label: "موجة" },
-                            { id: "spiral", icon: "🌀", label: "لولب" },
-                            { id: "elastic", icon: "🪀", label: "مطاط" },
-                            { id: "swing", icon: "🎡", label: "أرجوحة" },
-                            { id: "cinematic", icon: "🎬", label: "سينمائي" },
-                            { id: "split", icon: "✂️", label: "انشقاق" },
-                            { id: "rotate", icon: "🔃", label: "دوران" },
-                        ].map((a) => (
-                        <button
-                            key={a.id}
-                            onClick={() => updateState({ animation: a.id as any })}
-                            className={`flex flex-col items-center gap-2 p-4 rounded-2xl border-2 transition-all duration-500 ${state.animation === a.id ? 'bg-primary/10 border-primary shadow-xl' : 'bg-foreground/5 border-foreground/5'}`}
-                        >
-                            <span className="text-xl">{a.icon}</span>
-                            <span className="text-[9px] font-black text-foreground/40 uppercase tracking-widest">{a.label}</span>
-                        </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Text Controls */}
-                <div className="space-y-8">
-                    {/* Color Picker */}
-                    <div className="space-y-4">
-                        <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">لون النص</span>
-                        <div className="grid grid-cols-7 gap-3">
-                            {[
-                                '#ffffff', '#FFD700', '#D4AF37', '#C0C0C0', '#F5F5DC', '#FFFDD0', '#E6E6FA',
-                                '#00FFC2', '#00E5FF', '#3B82F6', '#8B5CF6', '#F43F5E', '#FB923C', '#22C55E',
-                                '#1E293B', '#F8FAFC', '#E2E8F0', '#94A3B8', '#64748B', '#475569', '#334155'
-                            ].map((color) => (
-                            <button
-                                key={color}
-                                onClick={() => updateState({ textColor: color })}
-                                style={{ backgroundColor: color }}
-                                className={`w-8 h-8 rounded-full border-2 transition-all duration-300 ${state.textColor === color ? 'border-primary scale-125 ring-4 ring-primary/20' : 'border-white/10 hover:scale-110'}`}
-                            />
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Font Size Slider */}
-                    <div className="space-y-6">
-                        <div className="flex justify-between items-center px-2">
-                            <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">حجم الخط</span>
-                            <span className="text-xs font-black text-primary font-mono">{state.fontSize}px</span>
-                        </div>
-                        <input
-                            type="range" min="24" max="200" step="2"
-                            value={state.fontSize}
-                            onChange={(e) => updateState({ fontSize: Number(e.target.value) })}
-                            className="w-full h-2 bg-foreground/10 rounded-full appearance-none cursor-pointer accent-primary"
-                        />
-                    </div>
-
-                    {/* Text Position */}
-                    <div className="space-y-4">
-                        <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">موقع النص</span>
-                        <div className="flex gap-3">
-                            {[
-                                { id: "top", label: "أعلى", icon: "⬆️" },
-                                { id: "center", label: "وسط", icon: "🎯" },
-                                { id: "bottom", label: "أسفل", icon: "⬇️" },
-                            ].map((pos) => (
-                                <button
-                                    key={pos.id}
-                                    onClick={() => updateState({ textPosition: pos.id as any })}
-                                    className={`flex-1 flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 text-[10px] font-black transition-all ${
-                                        state.textPosition === pos.id
-                                            ? 'border-primary bg-primary/10 text-white'
-                                            : 'border-white/5 text-white/40 hover:border-white/20'
-                                    }`}
-                                >
-                                    <span>{pos.icon}</span>
-                                    <span>{pos.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Vertical Offset */}
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">الضبط الرأسي الدقيق</span>
-                            <span className="text-xs font-black text-primary font-mono">{state.textVerticalOffset > 0 ? '+' : ''}{state.textVerticalOffset}px</span>
-                        </div>
-                        <input
-                            type="range" min="-400" max="400" step="5"
-                            value={state.textVerticalOffset}
-                            onChange={(e) => updateState({ textVerticalOffset: Number(e.target.value) })}
-                            className="w-full h-2 bg-foreground/10 rounded-full appearance-none cursor-pointer accent-primary"
-                        />
-                        <button
-                            onClick={() => updateState({ textVerticalOffset: 0 })}
-                            className="w-full py-2 rounded-lg bg-white/5 text-[9px] font-black text-white/30 hover:text-white/60 hover:bg-white/10 transition-all uppercase tracking-widest"
-                        >
-                            إعادة ضبط ← 0
-                        </button>
-                    </div>
-
-                    {/* Font Weight */}
-                    <div className="space-y-4">
-                        <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">سُمك الخط</span>
-                        <div className="flex gap-3">
-                            {[
-                                { id: 400, label: "خفيف", sample: "بسم" },
-                                { id: 700, label: "عادي", sample: "بسم" },
-                                { id: 900, label: "عريض", sample: "بسم" },
-                            ].map((w) => (
-                                <button
-                                    key={w.id}
-                                    onClick={() => updateState({ fontWeight: w.id })}
-                                    className={`flex-1 flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 text-[10px] font-black transition-all ${
-                                        Number(state.fontWeight) === w.id
-                                            ? 'border-primary bg-primary/10 text-white shadow-lg shadow-primary/20'
-                                            : 'border-white/5 text-white/40 hover:border-white/20'
-                                    }`}
-                                >
-                                    <span style={{ fontWeight: w.id, fontFamily: state.fontFamily || 'Amiri', fontSize: '18px', direction: 'rtl' }}>{w.sample}</span>
-                                    <span>{w.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Ayah Decoration */}
-                    <div className="space-y-4">
-                        <div className="flex items-center gap-4">
-                            <div className="h-px flex-1 bg-foreground/10" />
-                            <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">شكل رقم الآية</span>
-                            <div className="h-px flex-1 bg-foreground/10" />
-                        </div>
-                        <div className="grid grid-cols-3 gap-3">
-                            {[
-                                { id: "none", label: "بدون", preview: "١" },
-                                { id: "bracket1", label: "أقواس", preview: "﴿ ١ ﴾" },
-                                { id: "bracket2", label: "معكوس", preview: "﴾ ١ ﴿" },
-                                { id: "star", label: "نجوم", preview: "✧ ١ ✧" },
-                                { id: "diamond", label: "ماسة", preview: "✥ ١ ✥" },
-                                { id: "ornament", label: "زخرفة", preview: "۞ ١ ۞" },
-                            ].map((w) => (
-                                <button
-                                    key={w.id}
-                                    onClick={() => updateState({ ayahDecoration: w.id as any })}
-                                    className={`flex flex-col items-center gap-1.5 py-3 rounded-xl border-2 transition-all ${
-                                        state.ayahDecoration === w.id
-                                            ? 'border-primary bg-primary/10 text-white shadow-lg shadow-primary/20'
-                                            : 'border-white/5 text-white/40 hover:border-white/20'
-                                    }`}
-                                >
-                                    <span className="text-sm font-bold text-primary" style={{ fontFamily: 'Amiri, serif' }}>{w.preview}</span>
-                                    <span className="text-[9px] font-black uppercase tracking-widest">{w.label}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </div>
-          )}
-
-          {activeTab === "advanced" && (
-            <div className="flex flex-col gap-10 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                {/* Audio Visualizer */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">الموجات الصوتية (Visualizer)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    
-                    <div className="flex items-center justify-between p-4 rounded-2xl bg-foreground/5 border border-foreground/10">
-                        <div className="text-right">
-                           <span className="block text-sm font-bold text-white">إظهار الموجات التفاعلية</span>
-                           <span className="text-[10px] text-white/40">تتفاعل مباشرة مع صوت القارئ</span>
-                        </div>
-                        <button 
-                           onClick={() => updateState({ showVisualizer: !state.showVisualizer })}
-                           className={`w-14 h-8 rounded-full transition-colors relative ${state.showVisualizer ? 'bg-primary' : 'bg-white/10'}`}
-                        >
-                           <div className={`w-6 h-6 rounded-full bg-white absolute top-1 transition-all ${state.showVisualizer ? 'left-1' : 'left-7'}`} />
-                        </button>
-                    </div>
-
-                    {state.showVisualizer && (
-                       <div className="space-y-4">
-                           <span className="text-[10px] font-black text-foreground/20 uppercase tracking-[0.3em]">لون الموجات</span>
-                           <div className="flex flex-wrap gap-3">
-                               {['#ffffff', '#FFD700', '#D4AF37', '#00E5FF', '#F43F5E', '#22C55E'].map((color) => (
-                               <button
-                                   key={color}
-                                   onClick={() => updateState({ visualizerColor: color })}
-                                   style={{ backgroundColor: color }}
-                                   className={`w-8 h-8 rounded-full border-2 transition-all duration-300 ${state.visualizerColor === color ? 'border-white scale-125 ring-4 ring-white/20' : 'border-transparent hover:scale-110'}`}
-                               />
-                               ))}
-                           </div>
-                       </div>
-                    )}
-                </div>
-
-                {/* تناسب الخلفية (Background Fit) */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">أبعاد وتناسب الخلفية</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    <div className="flex gap-3">
-                        {[
-                            { id: "cover", label: "ملء الشاشة (قص الأطراف)", icon: "📺" },
-                            { id: "contain", label: "احتواء كامل (شريط أسود)", icon: "↕️" },
-                        ].map((fitOpt) => (
-                            <button
-                                key={fitOpt.id}
-                                onClick={() => updateState({ backgroundFit: fitOpt.id as "cover" | "contain" })}
-                                className={`flex-1 flex flex-col items-center gap-1.5 py-4 rounded-2xl border-2 text-[11px] font-black transition-all duration-500 ${
-                                    (state.backgroundFit || "cover") === fitOpt.id
-                                        ? 'border-primary bg-primary/10 text-white shadow-xl shadow-primary/10'
-                                        : 'border-white/5 text-white/40 hover:border-white/20'
-                                }`}
-                            >
-                                <span className="text-lg">{fitOpt.icon}</span>
-                                <span>{fitOpt.label}</span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Social Layers */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-4">
-                        <div className="h-px flex-1 bg-foreground/10" />
-                        <span className="text-[10px] font-black text-primary uppercase tracking-[0.3em]">الهوية البصرية (Branding)</span>
-                        <div className="h-px flex-1 bg-foreground/10" />
-                    </div>
-                    
-                    <div className="space-y-4">
-                       <div className="relative">
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-black/40 flex items-center justify-center">
-                             <span className="text-white text-[10px] font-bold">TikTok</span>
-                          </div>
-                          <input 
-                             type="text" 
-                             placeholder="يوزر التيك توك (بدون @)"
-                             value={state.tiktokHandle}
-                             onChange={(e) => updateState({ tiktokHandle: e.target.value })}
-                             className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pr-14 pl-4 text-sm text-white font-mono text-left outline-none focus:border-primary/50"
-                             dir="ltr"
-                          />
-                       </div>
-
-                       <div className="relative">
-                          <div className="absolute right-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-md bg-gradient-to-tr from-yellow-400 via-red-500 to-purple-500 flex items-center justify-center">
-                             <span className="text-white text-[10px] font-bold">Insta</span>
-                          </div>
-                          <input 
-                             type="text" 
-                             placeholder="يوزر الانستجرام (بدون @)"
-                             value={state.instaHandle}
-                             onChange={(e) => updateState({ instaHandle: e.target.value })}
-                             className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pr-14 pl-4 text-sm text-white font-mono text-left outline-none focus:border-primary/50"
-                             dir="ltr"
-                          />
-                       </div>
-                    </div>
-                </div>
-            </div>
-          )}
-
-          {activeTab === "support" && (
-            <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-8 duration-700">
-                <div className="p-8 rounded-[2.5rem] bg-foreground/5 border border-foreground/10 space-y-6 text-center">
-                    <div className="w-20 h-20 bg-primary/20 rounded-[2rem] flex items-center justify-center mx-auto mb-4">
-                        <MessageSquare className="w-10 h-10 text-primary" />
-                    </div>
-                    <h3 className="text-xl font-black text-foreground font-arabic">مركز المقترحات والتحسين</h3>
-                    <p className="text-[10px] text-foreground/40 leading-relaxed uppercase tracking-widest px-4">مساهمتكم تبني مستقبل التطبيق. تواصل معنا مباشرة عبر انستجرام لمشاركتنا أفكارك</p>
-                    
-                    <a 
-                        href="https://www.instagram.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-4 w-full py-5 rounded-2xl bg-primary text-primary-foreground font-black text-xs uppercase tracking-[0.3em] transition-all hover:scale-[1.02] shadow-md"
+              {/* Font Weight */}
+              <div className="space-y-2">
+                <span className="text-xs font-black text-foreground block">
+                  سُمك الخط
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 400, label: "خفيف" },
+                    { id: 700, label: "عادي" },
+                    { id: 900, label: "عريض" },
+                  ].map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => updateState({ fontWeight: w.id })}
+                      className={`py-2.5 rounded-xl border text-center transition-all ${
+                        Number(state.fontWeight) === w.id
+                          ? "border-primary bg-primary/12 text-primary"
+                          : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                      }`}
                     >
-                        <span>تواصل معنا على انستجرام</span>
-                    </a>
+                      <span
+                        className="block text-base"
+                        style={{
+                          fontWeight: w.id,
+                          fontFamily: state.fontFamily || "Amiri",
+                        }}
+                      >
+                        بسم
+                      </span>
+                      <span className="text-[10px] font-black">{w.label}</span>
+                    </button>
+                  ))}
                 </div>
+              </div>
+
+              {/* Ayah Decoration */}
+              <div className="space-y-2">
+                <span className="text-xs font-black text-foreground block">
+                  زخرفة رقم الآية
+                </span>
+                <div className="grid grid-cols-3 gap-2">
+                  {STUDIO_AYAH_DECORATIONS.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => updateState({ ayahDecoration: w.id as any })}
+                      className={`flex flex-col items-center gap-1 py-2.5 rounded-xl border transition-all ${
+                        state.ayahDecoration === w.id
+                          ? "border-primary bg-primary/12 text-primary"
+                          : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span
+                        className="text-sm font-bold text-accent"
+                        style={{ fontFamily: "Amiri, serif" }}
+                      >
+                        {w.preview}
+                      </span>
+                      <span className="text-[10px] font-black">{w.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* ── TAB 5: ADVANCED (Visualizer, Fit, Hyper Render, Branding) ── */}
+        {activeTab === "advanced" && (
+          <div className="flex flex-col gap-5">
+            {/* Visualizer */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-secondary/50 border border-border">
+                <div className="text-right">
+                  <span className="block text-xs font-black text-foreground">
+                    الموجات الصوتية التفاعلية
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    تتحرك تلقائياً مع صوت التلاوة
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateState({ showVisualizer: !state.showVisualizer })
+                  }
+                  className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                    state.showVisualizer
+                      ? "bg-primary justify-end"
+                      : "bg-muted border border-border justify-start"
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+                </button>
+              </div>
+
+              {state.showVisualizer && (
+                <div className="p-3.5 rounded-2xl bg-secondary/35 border border-border space-y-3">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: "bars", label: "أعمدة" },
+                      { id: "wave", label: "موجة" },
+                      { id: "dots", label: "نقاط" },
+                    ].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => updateState({ visualizerStyle: s.id as any })}
+                        className={`py-1.5 rounded-lg border text-[10.5px] font-black transition-all ${
+                          state.visualizerStyle === s.id
+                            ? "bg-primary/12 border-primary text-primary"
+                            : "bg-card border-border text-muted-foreground"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {[
+                      "#ffffff",
+                      "#FFD700",
+                      "#D4AF37",
+                      "#21B07C",
+                      "#00E5FF",
+                      "#F43F5E",
+                    ].map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => updateState({ visualizerColor: color })}
+                        style={{ backgroundColor: color }}
+                        className={`w-7 h-7 rounded-full border-2 transition-all ${
+                          state.visualizerColor === color
+                            ? "border-primary scale-115"
+                            : "border-border hover:scale-105"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Background Fit */}
+            <div className="space-y-2">
+              <span className="text-xs font-black text-foreground block">
+                تناسب الخلفية
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: "cover", label: "ملء الشاشة", sub: "قص الأطراف تلقائياً", Icon: Maximize2 },
+                  { id: "contain", label: "احتواء كامل", sub: "بدون قص المشهد", Icon: Minimize2 },
+                ].map(({ id, label, sub, Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() =>
+                      updateState({ backgroundFit: id as "cover" | "contain" })
+                    }
+                    className={`flex flex-col items-center gap-1 py-3 px-2 rounded-2xl border-2 transition-all ${
+                      (state.backgroundFit || "cover") === id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span className="text-xs font-black">{label}</span>
+                    <span className="text-[9.5px] opacity-75">{sub}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Hyper Render Background Only */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-secondary/50 border border-border gap-3">
+              <div className="text-right">
+                <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-accent" />
+                  وضع «خلفية فقط» السريع
+                </span>
+                <span className="text-[10px] text-muted-foreground block mt-0.5">
+                  دمج الخلفية بالصوت مباشرة بسرعة فائقة
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateState({ backgroundOnly: !state.backgroundOnly })}
+                className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                  state.backgroundOnly
+                    ? "bg-accent justify-end"
+                    : "bg-muted border border-border justify-start"
+                }`}
+              >
+                <span className="w-4 h-4 rounded-full bg-white shadow-xs" />
+              </button>
+            </div>
+
+            {/* Social Branding */}
+            <div className="space-y-2.5">
+              <span className="text-xs font-black text-foreground block">
+                العلامة المائية للشبكات
+              </span>
+              <div className="relative">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-secondary border border-border text-[10px] font-black text-foreground">
+                  TikTok
+                </span>
+                <input
+                  type="text"
+                  placeholder="yaqeen.app"
+                  value={state.tiktokHandle}
+                  onChange={(e) => updateState({ tiktokHandle: e.target.value })}
+                  className="w-full bg-background border border-border rounded-xl py-2.5 pr-18 pl-3.5 text-xs text-foreground font-mono text-left outline-none focus:border-primary"
+                  dir="ltr"
+                />
+              </div>
+              <div className="relative">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-md bg-secondary border border-border text-[10px] font-black text-foreground">
+                  Insta
+                </span>
+                <input
+                  type="text"
+                  placeholder="yaqeen.app"
+                  value={state.instaHandle}
+                  onChange={(e) => updateState({ instaHandle: e.target.value })}
+                  className="w-full bg-background border border-border rounded-xl py-2.5 pr-18 pl-3.5 text-xs text-foreground font-mono text-left outline-none focus:border-primary"
+                  dir="ltr"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── TAB 6: SUPPORT ── */}
+        {activeTab === "support" && (
+          <div className="p-5 rounded-2xl bg-secondary/40 border border-border space-y-4 text-center">
+            <div className="w-14 h-14 bg-primary/12 border border-primary/25 rounded-2xl flex items-center justify-center mx-auto">
+              <MessageSquare className="w-7 h-7 text-primary" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-foreground">
+                مركز المقترحات والتحسين
+              </h3>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1.5">
+                ملاحظاتك ومقترحاتك تساعدنا على تطوير استوديو يقين باستمرار.
+              </p>
+            </div>
+            <a
+              href="https://www.instagram.com/youssef_osama04/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-primary hover:brightness-110 text-primary-foreground font-black text-xs transition-all active:scale-95"
+            >
+              <span>تواصل معنا على انستجرام</span>
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

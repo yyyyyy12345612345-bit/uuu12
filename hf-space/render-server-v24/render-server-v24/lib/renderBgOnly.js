@@ -4,23 +4,32 @@ import sharp from "sharp";
 import path from "path";
 import { RENDERS_DIR, WIDTH, HEIGHT } from "../config.js";
 import { downloadFile } from "./security.js";
-import { getDurationCached, getResizedBackground, isVideoBackgroundUrl, scaleFilterFor, probeVideo } from "./cache.js";
+import { getDurationCached, getResizedBackground, isVideoBackgroundUrl, probeVideo } from "./cache.js";
 import { ffmpeg, ffprobe } from "./ffmpeg.js";
 import { mergeAudio } from "./audioMerge.js";
 import { publishResult } from "./finalize.js";
 import { setProgress, setFailed } from "./jobs.js";
+import { escapeXml } from "./svgUtils.js";
 import { RENDER_PHASES, RenderError } from "./errors.js";
 import { logger } from "./logger.js";
 
 const sl = (s) => s.replace(/\\/g, "/");
 
+function parseHexColor(raw) {
+  const m6 = /^#?([0-9a-fA-F]{6})$/.exec(raw.trim());
+  if (m6) return m6[1];
+  const m3 = /^#?([0-9a-fA-F]{3})$/.exec(raw.trim());
+  if (m3) return m3[1].split("").map(c => c + c).join("");
+  return null;
+}
+
 /**
  * ⚡ وضع "خلفية فقط" (backgroundOnly: true)
  * فيديو الخلفية + الصوت بس، بدون أي نص أو تدرج أو علامات. مفيش رسم فريمات ولا خطوط.
  *  - خلفية فيديو: الفيديو بيتنسخ (stream copy) من غير فك ولا تشفير. اللي بيتعالج الصوت بس.
- *  - عدة خلفيات: بتتجهّز وتتوصل بالنسخ.
- *  - صورة / لون: فيديو ثابت بتشفير خفيف جداً (-tune stillimage).
- * لو كل الآيات ليها نفس رابط الصوت (ملف سورة كاملة) بنستخدم الملف كله بدون تقسيم.
+ *  - عدة خلفيات: بتتجهّز بمعدل فريمات موحّد (25fps) وتتوصل بالنسخ بدون فقد تزامن الصوت/الصورة.
+ *  - صورة / تدرج / لون: فيديو ثابت بتشفير خفيف جداً (-tune stillimage).
+ *  - ملف سورة كاملة موحّد (isSingleSurahAudio): بيُستخدم الملف الكامل مباشرة بدون قص أو اقتطاع.
  */
 export async function startBackgroundOnlyRender(jobId, data) {
   const { verses, surahName, reciterName, backgroundFit = "cover" } = data;
@@ -44,9 +53,13 @@ export async function startBackgroundOnlyRender(jobId, data) {
     // ── 2) تحميل الخلفية والصوت بالتوازي ─────────────────────────────
     progress(8, "تحميل الخلفية والصوت...", RENDER_PHASES.BACKGROUND_DOWNLOAD);
     const isSingleSurahAudio = verses.length > 0 && verses.every(v => v.audio === verses[0].audio);
-    const audioUrls = isSingleSurahAudio ? [verses[0].audio] : verses.map(v => v.audio).filter((u, i, a) => i === 0 || u !== a[i - 1]);
-    const audioPaths = isSingleSurahAudio ? verses.map((_, i) => path.resolve(tempDir, `a-${i}.mp3`)) : audioUrls.map((_, i) => path.resolve(tempDir, `a-${i}.mp3`));
-    const multiPaths = multiUrls.map((_, i) => path.resolve(tempDir, `multi_bg_${i}.mp4`));
+    const audioUrls = isSingleSurahAudio
+      ? [verses[0].audio]
+      : verses.map(v => v.audio).filter((u, i, a) => i === 0 || u !== a[i - 1]);
+    const audioPaths = isSingleSurahAudio
+      ? [path.resolve(tempDir, "full_surah.mp3")]
+      : audioUrls.map((_, i) => path.resolve(tempDir, `a-${i}.mp3`));
+    const multiEntries = multiUrls.map((url, i) => ({ url, path: path.resolve(tempDir, `multi_bg_${i}.mp4`) }));
 
     const bgDownloads = [];
     if (kind === "video" || kind === "image") {
@@ -54,25 +67,19 @@ export async function startBackgroundOnlyRender(jobId, data) {
         throw new RenderError(RENDER_PHASES.BACKGROUND_DOWNLOAD, "فشل تحميل الخلفية", { url: bgUrl, error: err.message }, err);
       }));
     } else if (kind === "multi") {
-      multiUrls.forEach((u, i) => bgDownloads.push(downloadFile(u, multiPaths[i], { timeoutMs: 180000 }).catch(err => {
-        logger.warn("multi_bg_download_failed", { index: i + 1, url: u, error: err.message });
+      multiEntries.forEach((entry, i) => bgDownloads.push(downloadFile(entry.url, entry.path, { timeoutMs: 180000 }).catch(err => {
+        logger.warn("multi_bg_download_failed", { index: i + 1, url: entry.url, error: err.message });
         return null;
       })));
     }
 
     const audioDownload = (async () => {
       if (isSingleSurahAudio) {
-        const fullSurahPath = path.resolve(tempDir, "full_surah.mp3");
-        await downloadFile(verses[0].audio, fullSurahPath, { timeoutMs: 180000 });
-        const totalSurahDuration = await getDurationCached(verses[0].audio, fullSurahPath);
-        const verseWordCounts = verses.map(v => (v.text || "").trim().split(/\s+/).filter(Boolean).length || 5);
-        const totalWords = verseWordCounts.reduce((a, b) => a + b, 0) || 1;
-
-        let cursor = 0;
-        for (let i = 0; i < verses.length; i++) {
-          const segDur = (verseWordCounts[i] / totalWords) * Math.min(totalSurahDuration, Math.max(15, totalWords * 1.8));
-          await ffmpeg(["-ss", cursor.toFixed(3), "-t", segDur.toFixed(3), "-i", sl(fullSurahPath), "-c", "copy", "-y", sl(audioPaths[i])]);
-          cursor += segDur;
+        // استخدام ملف السورة الكامل مباشرة بدون قص أو اقتطاع (إصلاح بتر الـ 15 ثانية)
+        try {
+          await downloadFile(audioUrls[0], audioPaths[0], { timeoutMs: 180000 });
+        } catch (e) {
+          throw new RenderError(RENDER_PHASES.AUDIO_DOWNLOAD, "فشل تحميل ملف صوت السورة", { audioUrl: audioUrls[0], error: e.message }, e);
         }
       } else {
         const BATCH = 10;
@@ -92,7 +99,15 @@ export async function startBackgroundOnlyRender(jobId, data) {
 
     // ── 3) دمج الصوت (نفس فلتر v23) ──────────────────────────────────
     progress(30, "تجهيز الصوت...", RENDER_PHASES.AUDIO_PROBE);
-    const rawDurations = await Promise.all(audioPaths.map((p, i) => getDurationCached(verses[i]?.audio || p, p)));
+    const PROBE_BATCH = 6;
+    const rawDurations = [];
+    for (let b = 0; b < audioPaths.length; b += PROBE_BATCH) {
+      const slice = audioPaths.slice(b, b + PROBE_BATCH);
+      const batchDurs = await Promise.all(
+        slice.map((p, k) => getDurationCached(audioUrls[b + k], p))
+      );
+      rawDurations.push(...batchDurs);
+    }
     const rawTotal = rawDurations.reduce((a, b) => a + b, 0);
 
     progress(40, "دمج الصوت...", RENDER_PHASES.AUDIO_MERGE);
@@ -116,10 +131,10 @@ export async function startBackgroundOnlyRender(jobId, data) {
       args = ["-stream_loop", "-1", "-i", sl(clip), "-i", sl(mergedAudio), ...common.slice(0, -2), "-c", "copy", ...common.slice(-2)];
     } else if (kind === "multi") {
       const clips = [];
-      for (let i = 0; i < multiUrls.length; i++) {
-        if (!fs.existsSync(multiPaths[i])) continue;
-        // كلهم بيتشفّروا بنفس الإعدادات عشان التوصيل بالنسخ يبقى سليم
-        const c = await getResizedBackground(multiUrls[i], sl(multiPaths[i]), backgroundFit, isWide, dur);
+      for (const entry of multiEntries) {
+        if (!fs.existsSync(entry.path) || fs.statSync(entry.path).size === 0) continue;
+        // توحيد معدل الفريمات (-r 25) والترميز لكل المقاطع عشان -c copy concat يحافظ على تزامن الصوت والصورة
+        const c = await getResizedBackground(entry.url, sl(entry.path), backgroundFit, isWide, dur, { fps: 25 });
         const info = await probeVideo(c);
         clips.push({ file: c, dur: info?.duration || 5 });
       }
@@ -130,8 +145,7 @@ export async function startBackgroundOnlyRender(jobId, data) {
       fs.writeFileSync(listFile, lines.join("\n"));
       args = ["-f", "concat", "-safe", "0", "-i", sl(listFile), "-i", sl(mergedAudio), ...common.slice(0, -2), "-c", "copy", ...common.slice(-2)];
     } else {
-      // صورة أو لون: بنشفّر مقطع ثابت قصير (حوالي 10 ثواني) مرة واحدة، وبعدين نكرره بالنسخ لطول الصوت.
-      // وقت التشفير ثابت بغض النظر عن طول الفيديو (ساعة = نفس تكلفة 10 ثواني).
+      // صورة أو تدرج أو لون: بنشفّر مقطع ثابت قصير (حوالي 10 ثواني) مرة واحدة، وبعدين نكرره بالنسخ لطول الصوت.
       const clipDur = Math.max(2, Math.min(10, Math.ceil(dur) + 1));
       const stillPath = path.resolve(tempDir, "still.mp4");
       const enc = ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-crf", "23", "-pix_fmt", "yuv420p",
@@ -143,9 +157,35 @@ export async function startBackgroundOnlyRender(jobId, data) {
         const scaled = path.resolve(tempDir, "bg_scaled.jpg");
         await sharp(bgPath).resize(frameW, frameH, { fit: effectiveFit, background: { r: 0, g: 0, b: 0 } }).jpeg({ quality: 93 }).toFile(scaled);
         inArgs = ["-loop", "1", "-framerate", "25", "-i", sl(scaled)];
+      } else if (bgUrl.startsWith("gradient:")) {
+        const gradStr = bgUrl.substring(9);
+        const colorMatches = gradStr.match(/#(?:[0-9a-fA-F]{3}){1,2}\b|rgba?\([^)]+\)/g) || [];
+        if (colorMatches.length >= 2) {
+          const stops = colorMatches.map((color, idx) => {
+            const offset = Math.round((idx / (colorMatches.length - 1)) * 100);
+            return `<stop offset="${offset}%" stop-color="${escapeXml(color)}"/>`;
+          }).join("");
+          const gradSvg = `<svg width="${frameW}" height="${frameH}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%">${stops}</linearGradient></defs><rect width="${frameW}" height="${frameH}" fill="url(#g)"/></svg>`;
+          const gradImg = path.resolve(tempDir, "bg_grad.jpg");
+          await sharp(Buffer.from(gradSvg)).jpeg({ quality: 95 }).toFile(gradImg);
+          inArgs = ["-loop", "1", "-framerate", "25", "-i", sl(gradImg)];
+        } else if (colorMatches.length === 1) {
+          const hex = parseHexColor(colorMatches[0]);
+          if (hex) {
+            inArgs = ["-f", "lavfi", "-i", `color=c=0x${hex}:s=${frameW}x${frameH}:r=25`];
+          } else {
+            const solidSvg = `<svg width="${frameW}" height="${frameH}" xmlns="http://www.w3.org/2000/svg"><rect width="${frameW}" height="${frameH}" fill="${escapeXml(colorMatches[0])}"/></svg>`;
+            const solidImg = path.resolve(tempDir, "bg_grad.jpg");
+            await sharp(Buffer.from(solidSvg)).jpeg({ quality: 95 }).toFile(solidImg);
+            inArgs = ["-loop", "1", "-framerate", "25", "-i", sl(solidImg)];
+          }
+        } else {
+          inArgs = ["-f", "lavfi", "-i", `color=c=0x0a0a0a:s=${frameW}x${frameH}:r=25`];
+        }
       } else {
-        const m = /^color:#?([0-9a-fA-F]{6})$/.exec(bgUrl);
-        inArgs = ["-f", "lavfi", "-i", `color=c=0x${m ? m[1] : "0a0a0a"}:s=${frameW}x${frameH}:r=25`];
+        const rawColor = bgUrl.startsWith("color:") ? bgUrl.substring(6) : bgUrl;
+        const hex = parseHexColor(rawColor);
+        inArgs = ["-f", "lavfi", "-i", `color=c=0x${hex || "0a0a0a"}:s=${frameW}x${frameH}:r=25`];
       }
       try {
         await ffmpeg([...inArgs, "-t", String(clipDur), ...enc, "-y", sl(stillPath)], { timeout: 120000 });

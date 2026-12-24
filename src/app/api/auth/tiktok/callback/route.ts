@@ -1,60 +1,78 @@
 import { NextResponse } from "next/server";
-import { getAdminApp, getAdminAuth } from "@/lib/firebaseAdmin";
-import { isVerifiedAdminToken, escapeHtml, CANONICAL_APP_ORIGIN } from "@/lib/adminAuth";
+import { getAdminApp } from "@/lib/firebaseAdmin";
+import {
+  escapeHtml,
+  verifyOAuthStateSession,
+  buildClearOAuthCookieHeader,
+} from "@/lib/adminAuth";
 import admin from "firebase-admin";
+
+const TIKTOK_OAUTH_COOKIE = "yaqeen_tiktok_oauth_state";
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
+    const requestUrl = new URL(request.url);
+    const { searchParams } = requestUrl;
     const code = searchParams.get("code");
-    const state = searchParams.get("state"); // This is the Firebase ID token of the admin
+    const state = searchParams.get("state");
     const error = searchParams.get("error");
     const errorDescription = searchParams.get("error_description");
+    const isSecure = requestUrl.protocol === "https:";
+    const clearCookie = buildClearOAuthCookieHeader(TIKTOK_OAUTH_COOKIE, isSecure);
 
     if (error) {
-      return NextResponse.json({ error: errorDescription || "Auth failed" }, { status: 400 });
+      return NextResponse.json(
+        { error: errorDescription || "Auth failed" },
+        { status: 400, headers: { "Set-Cookie": clearCookie } }
+      );
     }
 
     if (!code || !state) {
-      return NextResponse.json({ error: "Missing code or state" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Missing code or state" },
+        { status: 400, headers: { "Set-Cookie": clearCookie } }
+      );
     }
 
-    // 1. Verify that the state is a valid Firebase ID Token and belongs to the admin
-    const adminAuth = getAdminAuth();
-    let decodedToken;
-    try {
-      decodedToken = await adminAuth.verifyIdToken(state);
-    } catch (e: any) {
-      return NextResponse.json({ error: `Unauthorized state token: ${e.message}` }, { status: 401 });
-    }
-
-    if (!isVerifiedAdminToken(decodedToken)) {
-      return NextResponse.json({ error: "Access Denied: Only General Admin can link TikTok" }, { status: 403 });
-    }
-
-    // 2. Exchange code for access token and refresh token
     const clientKey = process.env.TIKTOK_CLIENT_KEY;
     const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
-    
-    // Auto-detect redirect URI from origin or use env
-    const requestUrl = new URL(request.url);
-    const redirectUri = `${requestUrl.origin}/api/auth/tiktok/callback`;
 
     if (!clientKey || !clientSecret) {
-      return NextResponse.json({ error: "Server Configuration Error: Missing TikTok credentials" }, { status: 500 });
+      return NextResponse.json(
+        { error: "Server Configuration Error: Missing TikTok credentials" },
+        { status: 500, headers: { "Set-Cookie": clearCookie } }
+      );
     }
 
+    // 1. Verify HMAC-signed HttpOnly state cookie against query state (constant-time)
+    const stateCheck = verifyOAuthStateSession({
+      request,
+      cookieName: TIKTOK_OAUTH_COOKIE,
+      queryState: state,
+      providerSecret: clientSecret,
+    });
+    if (!stateCheck.ok) {
+      return NextResponse.json(
+        { error: stateCheck.error },
+        { status: stateCheck.status, headers: { "Set-Cookie": clearCookie } }
+      );
+    }
+
+    const { uid: adminUid, origin: validatedOrigin } = stateCheck.payload;
+
+    // 2. Exchange code for access token and refresh token
+    const redirectUri = `${requestUrl.origin}/api/auth/tiktok/callback`;
     const tokenUrl = "https://open.tiktokapis.com/v2/oauth/token/";
     const details: Record<string, string> = {
       client_key: clientKey,
       client_secret: clientSecret,
-      code: code,
+      code,
       grant_type: "authorization_code",
       redirect_uri: redirectUri,
     };
 
     const formBody = Object.keys(details)
-      .map(key => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
+      .map((key) => encodeURIComponent(key) + "=" + encodeURIComponent(details[key]!))
       .join("&");
 
     const tokenRes = await fetch(tokenUrl, {
@@ -69,23 +87,28 @@ export async function GET(request: Request) {
     if (!tokenRes.ok) {
       const errText = await tokenRes.text();
       console.error("[TikTok API] Token exchange failed:", errText);
-      return NextResponse.json({ error: `Failed to fetch tokens from TikTok: ${errText}` }, { status: tokenRes.status });
+      return NextResponse.json(
+        { error: `Failed to fetch tokens from TikTok: ${errText}` },
+        { status: tokenRes.status, headers: { "Set-Cookie": clearCookie } }
+      );
     }
 
     const tokenData = await tokenRes.json();
     const { access_token, refresh_token, expires_in, refresh_expires_in, open_id } = tokenData;
 
     if (!access_token || !open_id) {
-      return NextResponse.json({ error: "Invalid token response from TikTok", data: tokenData }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid token response from TikTok" },
+        { status: 400, headers: { "Set-Cookie": clearCookie } }
+      );
     }
 
     // 3. Fetch Creator Profile Information
-    const userInfoUrl = "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name,username";
+    const userInfoUrl =
+      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,avatar_url,display_name,username";
     const userInfoRes = await fetch(userInfoUrl, {
       method: "GET",
-      headers: {
-        "Authorization": `Bearer ${access_token}`,
-      },
+      headers: { Authorization: `Bearer ${access_token}` },
     });
 
     let profile = {
@@ -112,18 +135,25 @@ export async function GET(request: Request) {
     const accountRef = adminDb.collection("tiktok_accounts").doc(open_id);
 
     const now = Date.now();
-    const accountData = {
+    const accountData: Record<string, any> = {
       id: open_id,
       username: profile.username,
       displayName: profile.display_name,
       avatar: profile.avatar_url,
-      accessToken: access_token, // Encrypted/Secured in DB
-      refreshToken: refresh_token,
-      expiresAt: admin.firestore.Timestamp.fromMillis(now + expires_in * 1000),
-      refreshTokenExpiresAt: admin.firestore.Timestamp.fromMillis(now + refresh_expires_in * 1000),
-      addedBy: decodedToken.uid,
+      accessToken: access_token,
+      expiresAt: admin.firestore.Timestamp.fromMillis(now + (expires_in || 86400) * 1000),
+      addedBy: adminUid,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
+
+    if (refresh_token) {
+      accountData.refreshToken = refresh_token;
+      if (refresh_expires_in) {
+        accountData.refreshTokenExpiresAt = admin.firestore.Timestamp.fromMillis(
+          now + refresh_expires_in * 1000
+        );
+      }
+    }
 
     await accountRef.set(accountData, { merge: true });
 
@@ -156,20 +186,9 @@ export async function GET(request: Request) {
             box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.5);
             max-width: 400px;
           }
-          .icon {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-          }
-          h1 {
-            font-size: 1.5rem;
-            margin: 0 0 0.5rem 0;
-            color: #38bdf8;
-          }
-          p {
-            font-size: 0.875rem;
-            color: #94a3b8;
-            margin-bottom: 2rem;
-          }
+          .icon { font-size: 3rem; margin-bottom: 1rem; }
+          h1 { font-size: 1.5rem; margin: 0 0 0.5rem 0; color: #38bdf8; }
+          p { font-size: 0.875rem; color: #94a3b8; margin-bottom: 2rem; }
           button {
             background: #38bdf8;
             color: #0f172a;
@@ -180,9 +199,7 @@ export async function GET(request: Request) {
             cursor: pointer;
             transition: 0.2s;
           }
-          button:hover {
-            background: #0ea5e9;
-          }
+          button:hover { background: #0ea5e9; }
         </style>
       </head>
       <body>
@@ -194,20 +211,20 @@ export async function GET(request: Request) {
         </div>
         <script>
           if (window.opener) {
-            window.opener.postMessage({ type: "TIKTOK_LINKED", success: true }, ${JSON.stringify(CANONICAL_APP_ORIGIN)});
+            window.opener.postMessage({ type: "TIKTOK_LINKED", success: true }, ${JSON.stringify(validatedOrigin)});
           }
-          setTimeout(() => {
-            window.close();
-          }, 3000);
+          setTimeout(() => { window.close(); }, 3000);
         </script>
       </body>
       </html>
     `;
 
     return new Response(html, {
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Set-Cookie": clearCookie,
+      },
     });
-
   } catch (error: any) {
     console.error("[TikTok API Error] Callback handling failed:", error);
     return NextResponse.json({ error: error.message || "Internal server error" }, { status: 500 });

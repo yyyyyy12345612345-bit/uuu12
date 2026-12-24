@@ -27,11 +27,11 @@ const API_BASE = "";
   };
 })();
 
-// Default Restored Credentials
+// Default Stream URLs (keys must be provided by user / localStorage — never hardcoded)
 const DEFAULT_YT_URL = "rtmps://a.rtmps.youtube.com/live2";
-const DEFAULT_YT_KEY = "pqby-wwgw-580q-71p4-4fsy";
-const DEFAULT_KICK_URL = "rtmps://fa723fc1b171.global-contribute.live-video.net/app";
-const DEFAULT_KICK_KEY = "sk_us-west-2_TWSRR9NxRuk1_CjaubpnSEKkiZ5LvYJ2nVDDDyCVUrS";
+const DEFAULT_YT_KEY = "";
+const DEFAULT_KICK_URL = "";
+const DEFAULT_KICK_KEY = "";
 
 // DOM Elements
 const uiThemeToggleBtn = document.getElementById("uiThemeToggleBtn");
@@ -76,6 +76,7 @@ const monitorTickerBar = document.getElementById("monitorTickerBar");
 const monitorProgressBar = document.getElementById("monitorProgressBar");
 
 const previewBannerOverlay = document.getElementById("previewBannerOverlay");
+const previewBannerCrescent = document.getElementById("previewBannerCrescent");
 const previewBannerTitle = document.getElementById("previewBannerTitle");
 const previewBannerSub = document.getElementById("previewBannerSub");
 const hudResolution = document.getElementById("hudResolution");
@@ -169,9 +170,6 @@ const FALLBACK_THEMES = [
   { id: "al_aqsa_turquoise", name: "💎 قبة الصخرة الفيروزية", badge: "فيروزي", primary: "#06b6d4", secondary: "#fde047", bg: "#061e2e" },
   { id: "laylat_alqadr", name: "🌙 سكينة ليلة القدر", badge: "ليلي", primary: "#818cf8", secondary: "#fde047", bg: "#0f0c29" },
   { id: "modern_glass", name: "✨ القناة الفضائية الحديثة", badge: "عصري", primary: "#38bdf8", secondary: "#fbbf24", bg: "#0f172a" },
-  { id: "sapphire_night", name: "💠 ياقوت الليل", badge: "أزرق", primary: "#60a5fa", secondary: "#e0f2fe", bg: "#0a1633" },
-  { id: "emerald_garden", name: "🌿 روضة الزمرد", badge: "أخضر", primary: "#34d399", secondary: "#fef3c7", bg: "#07281a" },
-  { id: "rose_dawn", name: "🌸 فجر الورد", badge: "وردي", primary: "#fb7185", secondary: "#fde68a", bg: "#2a0f1c" },
   { id: "sapphire_night", name: "💠 ياقوت الليل", badge: "أزرق", primary: "#60a5fa", secondary: "#e0f2fe", bg: "#0a1633" },
   { id: "emerald_garden", name: "🌿 روضة الزمرد", badge: "أخضر", primary: "#34d399", secondary: "#fef3c7", bg: "#07281a" },
   { id: "rose_dawn", name: "🌸 فجر الورد", badge: "وردي", primary: "#fb7185", secondary: "#fde68a", bg: "#2a0f1c" },
@@ -1298,9 +1296,9 @@ function setupEventListeners() {
         { reciterId: "maher_muaiqly", surahId: 19, title: "سورة مريم", reciterName: "الشيخ ماهر المعيقلي", backgroundUrl: pool[4 % pool.length] },
         { reciterId: "mishary_afasy", surahId: 18, title: "سورة الكهف", reciterName: "الشيخ مشاري راشد العفاسي", backgroundUrl: pool[5 % pool.length] },
         { reciterId: "husary", surahId: 12, title: "سورة يوسف", reciterName: "الشيخ محمود خليل الحصري", backgroundUrl: pool[6 % pool.length] },
-        { reciterId: "sudais", surahId: 2, title: "سورة البقرة", reciterName: "الشيخ عبد الرحمن السديس", backgroundUrl: pool[7 % pool.length] },
-        { reciterId: "islam_sobhi", surahId: 31, title: "سورة لقمان", reciterName: "القارئ إسلام صبحي", backgroundUrl: pool[8 % pool.length] },
-        { reciterId: "hazza_balushi", surahId: 50, title: "سورة ق", reciterName: "القارئ هزاع البلوشي", backgroundUrl: pool[9 % pool.length] }
+        { reciterId: "abdulrahman_sudais", surahId: 2, title: "سورة البقرة", reciterName: "الشيخ عبد الرحمن السديس", backgroundUrl: pool[7 % pool.length] },
+        { reciterId: "fares_abbad", surahId: 31, title: "سورة لقمان", reciterName: "الشيخ فارس عباد", backgroundUrl: pool[8 % pool.length] },
+        { reciterId: "khalid_jalil", surahId: 50, title: "سورة ق", reciterName: "الشيخ خالد الجليل", backgroundUrl: pool[9 % pool.length] }
       ];
       activeTvIndex = 0;
       window.playTvScheduleItemNow(0);
@@ -1312,8 +1310,8 @@ function setupEventListeners() {
     addPeaceSurahsBtn.addEventListener("click", () => {
       const pool = getVideoBgPool();
       tvSchedule = [
-        { reciterId: "islam_sobhi", surahId: 55, title: "سورة الرحمن", reciterName: "القارئ إسلام صبحي", backgroundUrl: pool[0 % pool.length] },
-        { reciterId: "hazza_balushi", surahId: 67, title: "سورة الملك", reciterName: "القارئ هزاع البلوشي", backgroundUrl: pool[1 % pool.length] },
+        { reciterId: "fares_abbad", surahId: 55, title: "سورة الرحمن", reciterName: "الشيخ فارس عباد", backgroundUrl: pool[0 % pool.length] },
+        { reciterId: "khalid_jalil", surahId: 67, title: "سورة الملك", reciterName: "الشيخ خالد الجليل", backgroundUrl: pool[1 % pool.length] },
         { reciterId: "hassan_saleh", surahId: 36, title: "سورة يس", reciterName: "الشيخ حسن صالح", backgroundUrl: pool[2 % pool.length] },
         { reciterId: "maher_muaiqly", surahId: 56, title: "سورة الواقعة", reciterName: "الشيخ ماهر المعيقلي", backgroundUrl: pool[3 % pool.length] },
         { reciterId: "nasser_qatami", surahId: 19, title: "سورة مريم", reciterName: "الشيخ ناصر القطامي", backgroundUrl: pool[4 % pool.length] },
@@ -1359,7 +1357,7 @@ function setupEventListeners() {
       const pool = getVideoBgPool();
       applyTimePreset("الغروب والسكينة", [
         { reciterId: "hassan_saleh", surahId: 18, title: "سورة الكهف", reciterName: "الشيخ حسن صالح", backgroundUrl: pool[6 % pool.length] },
-        { reciterId: "islam_sobhi", surahId: 19, title: "سورة مريم", reciterName: "القارئ إسلام صبحي", backgroundUrl: pool[3 % pool.length] }
+        { reciterId: "saad_ghamdi", surahId: 19, title: "سورة مريم", reciterName: "الشيخ سعد الغامدي", backgroundUrl: pool[3 % pool.length] }
       ], "andalusian_arch");
     });
   }
@@ -1582,9 +1580,10 @@ function connectSSE() {
         const d = msg.data;
         updateStatusUI(d.status);
         if (d.stats) updateMetricsUI(d.stats);
-        if (d.logs && msg.type === "init") {
+        const initLogs = d.recentLogs || d.logs;
+        if (initLogs && msg.type === "init") {
           terminalBody.innerHTML = "";
-          d.logs.forEach((l) => appendLog(l));
+          initLogs.forEach((l) => appendLog(l));
         }
         if (d.config) {
           const t = d.config.targets || {};

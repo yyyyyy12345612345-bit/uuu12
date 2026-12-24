@@ -3,7 +3,7 @@
  * Yaqeen AlQuran - Automatic GitHub Push & Sync Bot
  */
 
-const { execSync, spawn } = require('child_process');
+const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
@@ -86,7 +86,11 @@ async function doPush(customMessage) {
     const commitMsg = customMessage || `تحديث تلقائي - منصة يقين القرآن (${timeStr})`;
 
     console.log(`💬 رسالة الـ Commit: "${commitMsg}"`);
-    run(`git commit -m "${commitMsg}"`);
+    try {
+      execFileSync('git', ['commit', '-m', commitMsg], { stdio: 'inherit', encoding: 'utf-8' });
+    } catch (err) {
+      // ignore if commit failed or nothing to commit
+    }
   } else if (unpushed) {
     console.log(`📦 تم العثور على تحديثات محلية بانتظار الرفع: \n${unpushed}`);
   }
@@ -113,7 +117,7 @@ async function doPush(customMessage) {
 // Watch Mode: Automatically pushes whenever files are changed
 function watchMode() {
   console.log('👀 تم تفعيل وضع المراقبة التلقائي (Watch Mode)...');
-  console.log('أي تعديل أو حفظ لملفات المشروع سيتم رفعه تلقائياً كل 30 ثانية.\n');
+  console.log('أي تعديل أو حفظ لملفات المشروع سيتم رفعه تلقائياً بعد 5 ثوانٍ (5s).\n');
 
   let debounceTimer = null;
   fs.watch(process.cwd(), { recursive: true }, (eventType, filename) => {

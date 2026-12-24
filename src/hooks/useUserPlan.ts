@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { db, auth, initFirebase } from "@/lib/firebase";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 
 export function useUserPlan() {
@@ -10,21 +10,34 @@ export function useUserPlan() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let isMounted = true;
     let unsubscribeAuth: (() => void) | null = null;
     let unsubscribeDoc: (() => void) | null = null;
 
+    const cleanupDocListener = () => {
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = null;
+      }
+    };
+
     const setup = async () => {
       await initFirebase();
-      if (!auth) {
+      if (!isMounted) return;
+      if (!auth || !db) {
         setLoading(false);
         return;
       }
       unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+        cleanupDocListener();
+        if (!isMounted) return;
+
         if (user) {
           // Use onSnapshot for real-time updates when admin approves
-          unsubscribeDoc = onSnapshot(doc(db, "users", user.uid), (doc) => {
-            if (doc.exists()) {
-              const data = doc.data();
+          unsubscribeDoc = onSnapshot(doc(db, "users", user.uid), (snap) => {
+            if (!isMounted) return;
+            if (snap.exists()) {
+              const data = snap.data();
               const totalPoints = data.totalPoints || 0;
               // Automatically upgrade users with 10k+ points to premium for free!
               const computedPlan = totalPoints >= 10000 ? "premium" : (data.plan || "free");
@@ -38,6 +51,7 @@ export function useUserPlan() {
             }
             setLoading(false);
           }, (err) => {
+            if (!isMounted) return;
             console.warn("[Plan] user snapshot error:", err.message);
             setLoading(false);
           });
@@ -50,8 +64,12 @@ export function useUserPlan() {
     setup();
 
     return () => {
-      if (unsubscribeAuth) unsubscribeAuth();
-      if (unsubscribeDoc) unsubscribeDoc();
+      isMounted = false;
+      if (unsubscribeAuth) {
+        unsubscribeAuth();
+        unsubscribeAuth = null;
+      }
+      cleanupDocListener();
     };
   }, []);
 

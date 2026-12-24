@@ -441,6 +441,7 @@ export function PrayerTimes() {
   const [times, setTimes] = useState<PrayerTimesData | null>(null);
   const [clockLabel, setClockLabel] = useState("");
   const [clockParts, setClockParts] = useState({ hh: "00", mm: "00", ss: "00" });
+  const [todayKey, setTodayKey] = useState(() => new Date().toDateString());
   const [loading, setLoading] = useState(true);
   const [syncMessage, setSyncMessage] = useState("");
   const [showLocationPicker, setShowLocationPicker] = useState(false);
@@ -461,14 +462,26 @@ export function PrayerTimes() {
     error: string | null;
   }>({ angle: null, distance: null, loading: false, error: null });
 
-  const searchOnlineLocation = async (query: string) => {
-    if (!query.trim()) return;
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchAbortRef = useRef<AbortController | null>(null);
+
+  const searchOnlineLocation = useCallback(async (query: string) => {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     setIsSearchingOnline(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=6&accept-language=ar`
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(trimmed)}&limit=6&accept-language=ar`,
+        { signal: controller.signal }
       );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (searchAbortRef.current !== controller) return;
       if (Array.isArray(data) && data.length > 0) {
         const mapped: PresetCity[] = data.map((item: any) => ({
           name: item.name || item.display_name.split(",")[0],
@@ -482,12 +495,48 @@ export function PrayerTimes() {
       } else {
         setOnlineResults([]);
       }
-    } catch (e) {
-      console.warn("Online search error:", e);
+    } catch (e: any) {
+      if (e?.name !== "AbortError") {
+        console.warn("Online search error:", e);
+      }
     } finally {
+      if (searchAbortRef.current === controller) {
+        setIsSearchingOnline(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
+    if (locationSearch.trim().length > 2) {
+      searchDebounceRef.current = setTimeout(() => {
+        void searchOnlineLocation(locationSearch);
+      }, 500);
+    } else {
+      if (searchAbortRef.current) {
+        searchAbortRef.current.abort();
+        searchAbortRef.current = null;
+      }
+      setOnlineResults([]);
       setIsSearchingOnline(false);
     }
-  };
+    return () => {
+      if (searchDebounceRef.current) {
+        clearTimeout(searchDebounceRef.current);
+        searchDebounceRef.current = null;
+      }
+    };
+  }, [locationSearch, searchOnlineLocation]);
+
+  useEffect(() => {
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, []);
 
   const { state: editorState, updateState: updateEditor } = useEditor();
   const activeSettingsPrayer = editorState.activeSettingsPrayer;
@@ -589,11 +638,19 @@ export function PrayerTimes() {
       const ss = n.getSeconds().toString().padStart(2, "0");
       setClockParts({ hh, mm, ss });
       setClockLabel(`${hh}:${mm}:${ss}`);
+      const nextDayKey = n.toDateString();
+      setTodayKey((prev) => (prev === nextDayKey ? prev : nextDayKey));
     };
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    if (!calendar) return;
+    const today = getTodayTimes(calendar);
+    if (today) setTimes(today);
+  }, [todayKey, calendar]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && navigator?.permissions?.query) {
@@ -706,8 +763,7 @@ export function PrayerTimes() {
       let label = "موقعي الحالي";
       try {
         const geoRes = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=ar`,
-          { headers: { "User-Agent": "QuranApp/1.0" } }
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=ar`
         );
         const geoData = await geoRes.json();
         if (geoData?.address) {
@@ -867,7 +923,7 @@ export function PrayerTimes() {
         month: "long",
         year: "numeric",
       }),
-    []
+    [todayKey]
   );
 
   return (
@@ -1245,12 +1301,7 @@ export function PrayerTimes() {
               <input
                 type="text"
                 value={locationSearch}
-                onChange={(e) => {
-                  setLocationSearch(e.target.value);
-                  if (e.target.value.length > 2) {
-                    searchOnlineLocation(e.target.value);
-                  }
-                }}
+                onChange={(e) => setLocationSearch(e.target.value)}
                 placeholder="ابحث عن أي محافظة، مدينة، أو دولة..."
                 className="sanctuary-input w-full py-3 pr-10 pl-12 text-xs font-bold placeholder:text-muted-foreground"
               />

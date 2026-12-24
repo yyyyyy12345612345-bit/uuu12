@@ -10,10 +10,10 @@ import fs from "fs";
 import os from "os";
 import { Readable } from "stream";
 import { finished } from "stream/promises";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { promisify } from "util";
 
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 
 async function downloadFile(url, dest) {
   const res = await fetch(url);
@@ -24,7 +24,9 @@ async function downloadFile(url, dest) {
 
 async function getAudioDuration(filePath) {
   try {
-    const { stdout } = await execAsync(`ffprobe -v error -show_entries format=duration -of csv=p=0 "${filePath}"`);
+    const { stdout } = await execFileAsync("ffprobe", [
+      "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", filePath,
+    ]);
     return parseFloat(stdout.trim()) || 5;
   } catch {
     return 5;
@@ -94,17 +96,18 @@ async function main() {
 
     if (validAudioPaths.length > 0) {
       mergedAudioPath = path.join(tempWorkDir, "merged-audio.aac");
-      const audioInputs = validAudioPaths.map(p => `-i "${p.replace(/\\/g, "/")}"`).join(" ");
-      const filterParts = validAudioPaths.map((_, i) => 
+      const audioInputArgs = validAudioPaths.flatMap(p => ["-i", p.replace(/\\/g, "/")]);
+      const filterParts = validAudioPaths.map((_, i) =>
         `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`
       ).join(";");
       const concatInputs = validAudioPaths.map((_, i) => `[a${i}]`).join("");
       // 🛡️ درع كسر البصمة الرقمية لحقوق النشر (Anti-Copyright Stealth Filter)
       const stealthChain = `;[raw_aout]asetrate=44629,atempo=0.988142,aresample=44100,equalizer=f=120:t=q:w=1.5:g=1.4,equalizer=f=3200:t=q:w=1.2:g=1.2,aecho=0.88:0.88:32|48:0.14|0.08,alimiter=limit=0.96[aout]`;
       const concatFilter = `${filterParts};${concatInputs}concat=n=${validAudioPaths.length}:v=0:a=1[raw_aout]${stealthChain}`;
-      
-      await execAsync(
-        `ffmpeg ${audioInputs} -filter_complex "${concatFilter}" -map "[aout]" -c:a aac -b:a 192k -ar 44100 "${mergedAudioPath}" -y`,
+
+      await execFileAsync(
+        "ffmpeg",
+        [...audioInputArgs, "-filter_complex", concatFilter, "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-y", mergedAudioPath],
         { maxBuffer: 50 * 1024 * 1024 }
       );
       mergedDuration = await getAudioDuration(mergedAudioPath);
@@ -173,21 +176,37 @@ async function main() {
 
     // 6. FFmpeg Final Composition
     if (fs.existsSync(bgPath) && fs.existsSync(mergedAudioPath)) {
-      const bgInputArg = isVideoBg
-        ? `-stream_loop -1 -i "${bgPath}"`
-        : `-loop 1 -i "${bgPath}"`;
+      const bgInputArgs = isVideoBg
+        ? ["-stream_loop", "-1", "-i", bgPath]
+        : ["-loop", "1", "-i", bgPath];
 
-      const filterParts = [
+      const videoFilterParts = [
         `[0:v]scale=720:1280:force_original_aspect_ratio=increase:force_divisible_by=2,crop=720:1280,setsar=1[bg]`,
         `[1:v]scale=720:1280[txt]`,
         `[bg][txt]blend=all_mode=screen:all_opacity=1,format=yuv420p[out]`
       ];
-      const filterComplex = filterParts.join(";");
+      const filterComplex = videoFilterParts.join(";");
 
-      const ffmpegCmd = `ffmpeg ${bgInputArg} -i "${overlayVideoPath}" -i "${mergedAudioPath}" -filter_complex "${filterComplex}" -map "[out]" -map 2:a -c:v libx264 -preset medium -crf 20 -shortest -movflags +faststart "${finalOutputPath}" -y`;
-      await execAsync(ffmpegCmd, { maxBuffer: 50 * 1024 * 1024 });
+      await execFileAsync(
+        "ffmpeg",
+        [
+          ...bgInputArgs,
+          "-i", overlayVideoPath,
+          "-i", mergedAudioPath,
+          "-filter_complex", filterComplex,
+          "-map", "[out]", "-map", "2:a",
+          "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+          "-c:a", "copy",
+          "-shortest", "-movflags", "+faststart",
+          "-y", finalOutputPath,
+        ],
+        { maxBuffer: 50 * 1024 * 1024 }
+      );
     } else if (fs.existsSync(mergedAudioPath)) {
-      await execAsync(`ffmpeg -i "${overlayVideoPath}" -i "${mergedAudioPath}" -c:v copy -c:a aac -shortest "${finalOutputPath}" -y`);
+      await execFileAsync("ffmpeg", [
+        "-i", overlayVideoPath, "-i", mergedAudioPath,
+        "-c:v", "copy", "-c:a", "copy", "-shortest", "-y", finalOutputPath,
+      ]);
     } else {
       fs.copyFileSync(overlayVideoPath, finalOutputPath);
     }

@@ -116,46 +116,75 @@ export function ChatBot() {
     if (!reader) return "";
 
     let text = "";
+    let lineBuffer = "";
+
+    const processLine = (rawLine: string): boolean => {
+      const line = rawLine.trim();
+      if (!line || line.startsWith(":")) return false;
+
+      if (line.startsWith("data:")) {
+        const data = line.slice(5).trim();
+        if (!data) return false;
+        if (data === "[DONE]") return true;
+        try {
+          const parsed = JSON.parse(data);
+          const content =
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.candidates?.[0]?.content?.parts?.[0]?.text ??
+            parsed.text ??
+            "";
+          if (content) {
+            text += content;
+            updateLastMessage(text);
+          }
+        } catch {
+          // Ignore malformed/partial SSE JSON frames; never leak raw `data: {...}` into chat text
+        }
+        return false;
+      }
+
+      if (line.startsWith("{")) {
+        try {
+          const parsed = JSON.parse(line);
+          const content =
+            parsed.candidates?.[0]?.content?.parts?.[0]?.text ??
+            parsed.choices?.[0]?.delta?.content ??
+            parsed.text ??
+            "";
+          if (content) {
+            text += content;
+            updateLastMessage(text);
+          }
+        } catch {
+          // Ignore malformed JSON frames; never append raw JSON to visible chat message
+        }
+      }
+      return false;
+    };
+
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      const chunk = decoder.decode(value, { stream: true });
 
-      const lines = chunk.split("\n").filter((line) => line.trim() !== "");
+      lineBuffer += decoder.decode(value, { stream: true });
+      const lines = lineBuffer.split("\n");
+      lineBuffer = lines.pop() ?? "";
+
+      let streamDone = false;
       for (const line of lines) {
-        if (line.startsWith("data: ")) {
-          const data = line.slice(6);
-          if (data === "[DONE]") break;
-          try {
-            const parsed = JSON.parse(data);
-            const content = parsed.choices?.[0]?.delta?.content || "";
-            text += content;
-            updateLastMessage(text);
-          } catch {}
-        } else if (line.startsWith("{")) {
-          try {
-            const parsed = JSON.parse(line);
-            const content = parsed.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            text += content;
-            updateLastMessage(text);
-          } catch {}
-        } else {
-          try {
-            const parsed = JSON.parse(line);
-            if (parsed.text) {
-              text += parsed.text;
-              updateLastMessage(text);
-            }
-          } catch {
-            if (!line.includes('"candidates"')) {
-              text += chunk;
-              updateLastMessage(text);
-              break;
-            }
-          }
+        if (processLine(line)) {
+          streamDone = true;
+          break;
         }
       }
+      if (streamDone) break;
     }
+
+    lineBuffer += decoder.decode();
+    if (lineBuffer.trim()) {
+      processLine(lineBuffer);
+    }
+
     return text;
   };
 
@@ -170,14 +199,9 @@ export function ChatBot() {
   };
 
   const logChatInteraction = async (msgText: string, sender: "user" | "bot") => {
-    if (!db) return;
+    const currentUser = auth?.currentUser;
+    if (!db || !currentUser || !msgText) return;
     try {
-      let sessionId = typeof window !== "undefined" ? localStorage.getItem("chat_session_id") : null;
-      if (!sessionId && typeof window !== "undefined") {
-        sessionId = "guest_" + Math.random().toString(36).substring(2, 9);
-        localStorage.setItem("chat_session_id", sessionId);
-      }
-
       let isInsult = false;
       let sentiment = "neutral";
 
@@ -192,8 +216,8 @@ export function ChatBot() {
         }
       }
 
-      const uid = userData?.uid || auth?.currentUser?.uid || sessionId || "unknown";
-      const name = userData?.name || userData?.displayName || auth?.currentUser?.displayName || "زائر";
+      const uid = currentUser.uid;
+      const name = userData?.name || userData?.displayName || currentUser.displayName || "مستخدم";
 
       await addDoc(collection(db, "chatbot_logs"), {
         userId: uid,
@@ -219,7 +243,9 @@ export function ChatBot() {
     setInput("");
     setIsLoading(true);
 
-    logChatInteraction(trimmed, "user");
+    if (auth?.currentUser) {
+      logChatInteraction(trimmed, "user");
+    }
 
     try {
       const res = await fetch("/api/chat", {
@@ -237,17 +263,23 @@ export function ChatBot() {
 
       if (isStream) {
         const fullResponse = await parseStream(res);
-        logChatInteraction(fullResponse, "bot");
+        if (auth?.currentUser && fullResponse) {
+          logChatInteraction(fullResponse, "bot");
+        }
       } else {
         const data = await res.json();
         const replyText = data.reply || data.error || "عذراً، لم أتمكن من الإجابة.";
         updateLastMessage(replyText);
-        logChatInteraction(replyText, "bot");
+        if (auth?.currentUser) {
+          logChatInteraction(replyText, "bot");
+        }
       }
     } catch {
       const errorMsg = "حدث خطأ في الاتصال. يرجى المحاولة لاحقاً.";
       updateLastMessage(errorMsg);
-      logChatInteraction(errorMsg, "bot");
+      if (auth?.currentUser) {
+        logChatInteraction(errorMsg, "bot");
+      }
     } finally {
       setIsLoading(false);
     }

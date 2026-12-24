@@ -1,4 +1,4 @@
-import { db } from "./firebase";
+import { db, initFirebase } from "./firebase";
 import { doc, getDoc, updateDoc, arrayUnion } from "firebase/firestore";
 
 export interface Badge {
@@ -60,7 +60,9 @@ export const BADGES: Badge[] = [
  * @returns قائمة الشارات الجديدة التي تم اكتسابها
  */
 export async function checkAndAwardBadges(userId: string): Promise<string[]> {
-  if (!db || !userId) return [];
+  if (!userId) return [];
+  await initFirebase();
+  if (!db) return [];
 
   try {
     const userRef = doc(db, "users", userId);

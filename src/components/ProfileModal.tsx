@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
    X, User, Phone, Eye, EyeOff,
    Save, Loader2, CheckCircle, LogOut, ShieldCheck,
@@ -105,6 +105,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
    const [loadingFriends, setLoadingFriends] = useState(false);
    const [blockedList, setBlockedList] = useState<any[]>([]);
    const [loadingBlocked, setLoadingBlocked] = useState(false);
+   const blockedUsersRef = useRef<string[]>([]);
    const [showSearchSection, setShowSearchSection] = useState(false);
    const [showRequestsSection, setShowRequestsSection] = useState(false);
 
@@ -142,26 +143,33 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
       }
    };
 
-   // --- Social Helper Functions ---
+   // --- Social Helper Functions (via safe /api/users/public endpoint) ---
    const handleSearchFriends = async (queryText: string) => {
       setSearchQuery(queryText);
-      if (!queryText.trim() || !db) {
+      if (!queryText.trim()) {
          setSearchResults([]);
          return;
       }
       setSearching(true);
       try {
          const searchLower = queryText.trim().toLowerCase();
-         const q = query(
-            collection(db, "users"),
-            where("username", ">=", searchLower),
-            where("username", "<=", searchLower + "\uf8ff")
-         );
-         const snap = await getDocs(q);
-         const list = snap.docs
-            .map(doc => doc.data())
-            .filter(u => u.uid !== auth?.currentUser?.uid);
-         setSearchResults(list);
+         const headers: Record<string, string> = { "Content-Type": "application/json" };
+         const token = await auth?.currentUser?.getIdToken().catch(() => null);
+         if (token) headers["Authorization"] = `Bearer ${token}`;
+
+         const res = await fetch("/api/users/public", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action: "search", query: searchLower, limit: 20 }),
+         });
+         if (res.ok) {
+            const data = await res.json();
+            const list = (Array.isArray(data?.list) ? data.list : Object.values(data?.users || {}))
+               .filter((u: any) => u?.uid && u.uid !== auth?.currentUser?.uid);
+            setSearchResults(list);
+         } else {
+            setSearchResults([]);
+         }
       } catch (e) {
          console.error("Error searching friends:", e);
       } finally {
@@ -198,20 +206,49 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
             where("users", "array-contains", myUid)
          );
          const snap = await getDocs(q);
-         const friendships = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+         const friendships = snap.docs.map(d => ({ id: d.id, ...d.data() as any }));
 
-         const list = await Promise.all(
-            friendships.map(async (f: any) => {
-               const friendUid = f.users.find((uid: string) => uid !== myUid);
+         const friendUids = friendships
+            .map((f: any) => f.users?.find((uid: string) => uid !== myUid))
+            .filter(Boolean) as string[];
+
+         if (friendUids.length === 0) {
+            setFriendsList([]);
+            setLoadingFriends(false);
+            return;
+         }
+
+         const headers: Record<string, string> = { "Content-Type": "application/json" };
+         const token = await auth.currentUser.getIdToken().catch(() => null);
+         if (token) headers["Authorization"] = `Bearer ${token}`;
+
+         let usersMap: Record<string, any> = {};
+         try {
+            const res = await fetch("/api/users/public", {
+               method: "POST",
+               headers,
+               body: JSON.stringify({ action: "get", uids: friendUids }),
+            });
+            if (res.ok) {
+               const data = await res.json();
+               usersMap = data?.users || {};
+            }
+         } catch (apiErr) {
+            console.warn("[ProfileModal] friends profile lookup error:", apiErr);
+         }
+
+         const list = friendships
+            .map((f: any) => {
+               const friendUid = f.users?.find((uid: string) => uid !== myUid);
                if (!friendUid) return null;
-               const userSnap = await getDoc(doc(db, "users", friendUid));
-               if (userSnap.exists()) {
-                  return { friendshipId: f.id, ...userSnap.data() };
+               const userProfile = usersMap[friendUid];
+               if (userProfile) {
+                  return { friendshipId: f.id, ...userProfile };
                }
                return { friendshipId: f.id, uid: friendUid, displayName: "مستخدم يقين", photoURL: "" };
             })
-         );
-         setFriendsList(list.filter(Boolean));
+            .filter(Boolean);
+         setFriendsList(list);
       } catch (e) {
          console.error("Error fetching friends:", e);
       } finally {
@@ -220,22 +257,31 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
    };
 
    const fetchBlockedUsers = async (blockedUids: string[]) => {
-      if (!db || !blockedUids || blockedUids.length === 0) {
+      if (!blockedUids || blockedUids.length === 0) {
          setBlockedList([]);
          return;
       }
       setLoadingBlocked(true);
       try {
-         const list = await Promise.all(
-            blockedUids.map(async (uid) => {
-               const userSnap = await getDoc(doc(db, "users", uid));
-               if (userSnap.exists()) {
-                  return userSnap.data();
-               }
-               return { uid, displayName: "مستخدم محظور", photoURL: "" };
-            })
+         const headers: Record<string, string> = { "Content-Type": "application/json" };
+         const token = await auth?.currentUser?.getIdToken().catch(() => null);
+         if (token) headers["Authorization"] = `Bearer ${token}`;
+
+         let usersMap: Record<string, any> = {};
+         const res = await fetch("/api/users/public", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action: "get", uids: blockedUids }),
+         });
+         if (res.ok) {
+            const data = await res.json();
+            usersMap = data?.users || {};
+         }
+
+         const list = blockedUids.map((uid) =>
+            usersMap[uid] ? usersMap[uid] : { uid, displayName: "مستخدم محظور", photoURL: "" }
          );
-         setBlockedList(list.filter(Boolean));
+         setBlockedList(list);
       } catch (e) {
          console.error("Error fetching blocked users:", e);
       } finally {
@@ -295,6 +341,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
 
          if (!currentBlocked.includes(targetUid)) {
             await updateDoc(userRef, { blockedUsers: updatedBlocked });
+            blockedUsersRef.current = updatedBlocked;
             setBlockedList(prev => [...prev.filter((u: any) => u.uid !== targetUid), { uid: targetUid }]);
             fetchBlockedUsers(updatedBlocked);
             setUserStats((prev: any) => prev ? { ...prev, blockedUsers: updatedBlocked } : prev);
@@ -330,6 +377,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
          const updatedBlocked = currentBlocked.filter((uid: string) => uid !== targetUid);
          await updateDoc(userRef, { blockedUsers: updatedBlocked });
 
+         blockedUsersRef.current = updatedBlocked;
          fetchBlockedUsers(updatedBlocked);
          setUserStats((prev: any) => prev ? { ...prev, blockedUsers: updatedBlocked } : prev);
          alert("تم إلغاء الحظر");
@@ -429,12 +477,12 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
          } else if (activeTab === "social") {
             fetchFriendRequests();
             fetchFriends();
-            if (userStats?.blockedUsers) {
-               fetchBlockedUsers(userStats.blockedUsers);
+            if (blockedUsersRef.current.length > 0) {
+               fetchBlockedUsers(blockedUsersRef.current);
             }
          }
       }
-   }, [activeTab, isOpen, userStats]);
+   }, [activeTab, isOpen]);
 
    const fetchUserData = async () => {
       if (!auth?.currentUser || !db) return;
@@ -457,6 +505,7 @@ export function ProfileModal({ isOpen, onClose }: ProfileModalProps) {
                completedSurahsCount
             });
 
+            blockedUsersRef.current = Array.isArray(data.blockedUsers) ? data.blockedUsers : [];
             if (data.blockedUsers) {
                fetchBlockedUsers(data.blockedUsers);
             }

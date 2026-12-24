@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Plus, ExternalLink } from "lucide-react";
 import { useSocialAdmin } from "./useSocialAdmin";
 import { TikTokAccountList } from "./TikTokAccountList";
@@ -24,8 +24,23 @@ export const SocialManagerPanel: React.FC = () => {
     handleRetryTiktokPublish,
   } = useSocialAdmin();
 
+  const ytMessageListenerRef = useRef<((event: MessageEvent) => void) | null>(null);
+  const ytPopupIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const cleanupYouTubeListener = () => {
+    if (ytMessageListenerRef.current) {
+      window.removeEventListener("message", ytMessageListenerRef.current);
+      ytMessageListenerRef.current = null;
+    }
+    if (ytPopupIntervalRef.current) {
+      clearInterval(ytPopupIntervalRef.current);
+      ytPopupIntervalRef.current = null;
+    }
+  };
+
   useEffect(() => {
     fetchTikTokData();
+    return () => cleanupYouTubeListener();
   }, []);
 
   const handleLinkYouTube = async () => {
@@ -35,18 +50,34 @@ export const SocialManagerPanel: React.FC = () => {
       const width = 600, height = 700;
       const left = window.screen.width / 2 - width / 2;
       const top = window.screen.height / 2 - height / 2;
+
+      cleanupYouTubeListener();
+
       const popup = window.open(
         `/api/auth/youtube?token=${encodeURIComponent(token)}`,
         "YouTubeAuth",
         `width=${width},height=${height},top=${top},left=${left},resizable=yes,scrollbars=yes`
       );
+      if (!popup) {
+        alert("تعذر فتح نافذة الربط. يرجى السماح بالنوافذ المنبثقة ثم المحاولة مجدداً.");
+        return;
+      }
+
       const handleMsg = (event: MessageEvent) => {
+        if (event.origin !== window.location.origin) return;
         if (event.data?.type === "YOUTUBE_LINKED" && event.data?.success) {
           alert("تم ربط قناة يوتيوب بنجاح! ✅");
-          window.removeEventListener("message", handleMsg);
+          cleanupYouTubeListener();
         }
       };
+      ytMessageListenerRef.current = handleMsg;
       window.addEventListener("message", handleMsg);
+
+      ytPopupIntervalRef.current = setInterval(() => {
+        if (popup.closed) {
+          cleanupYouTubeListener();
+        }
+      }, 500);
     } catch (e: any) {
       alert(`خطأ: ${e.message}`);
     }

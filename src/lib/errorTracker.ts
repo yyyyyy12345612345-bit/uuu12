@@ -1,10 +1,7 @@
 "use client";
 
-import { db, auth } from "./firebase";
-import { 
-  collection, addDoc, serverTimestamp, query, orderBy, 
-  limit, onSnapshot, doc, updateDoc, deleteDoc, getDocs, where
-} from "firebase/firestore";
+import { db, auth, initFirebase } from "./firebase";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 export interface ErrorReport {
   id?: string;
@@ -73,6 +70,8 @@ export async function reportErrorToSystem(
     return;
   }
   recentErrors.set(errorKey, now);
+
+  await initFirebase();
 
   const currentUser = auth?.currentUser;
   const ua = navigator.userAgent || "";

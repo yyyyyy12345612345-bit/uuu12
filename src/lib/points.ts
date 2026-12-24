@@ -1,4 +1,4 @@
-import { db, auth } from "./firebase";
+import { db, auth, initFirebase } from "./firebase";
 import { 
   doc, 
   updateDoc, 
@@ -9,6 +9,54 @@ import {
   FirestoreError
 } from "firebase/firestore";
 import { checkAndAwardBadges } from "./badges";
+
+/**
+ * Returns local calendar date string "YYYY-MM-DD" in the user's local timezone.
+ * Used consistently across daily limits, stats/{date}, and streak tracking.
+ */
+export function getLocalDateKey(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Parses a "YYYY-MM-DD" date key into a UTC midnight timestamp (ms)
+ * so day differences are exact integers and immune to DST shifts.
+ */
+function parseDateKeyUtcMidnight(dateStr: string): number | null {
+  const trimmed = dateStr.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (match) {
+    return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  const legacyDate = new Date(trimmed);
+  if (!isNaN(legacyDate.getTime())) {
+    return Date.UTC(legacyDate.getFullYear(), legacyDate.getMonth(), legacyDate.getDate());
+  }
+  return null;
+}
+
+function findLatestTimerKey(prefix: string): string | undefined {
+  let latestKey: string | undefined;
+  let latestStart = -1;
+  for (const [key, startedAt] of Object.entries(activeTimers)) {
+    if (key.startsWith(prefix) && startedAt >= latestStart) {
+      latestStart = startedAt;
+      latestKey = key;
+    }
+  }
+  return latestKey;
+}
+
+function clearTimersWithPrefix(prefix: string): void {
+  for (const key of Object.keys(activeTimers)) {
+    if (key.startsWith(prefix)) {
+      delete activeTimers[key];
+    }
+  }
+}
 
 /**
  * نتيجة عملية تحديث النقاط
@@ -43,6 +91,7 @@ let lastAwardedAt: Record<string, number> = {};
  * @returns نتيجة العملية
  */
 export async function addPoints(type: string, amount: number = 1): Promise<PointUpdateResult> {
+  await initFirebase();
   const user = auth?.currentUser;
   if (!user) return { success: false, message: "يجب تسجيل الدخول لتجميع النقاط" };
   
@@ -61,53 +110,61 @@ export async function addPoints(type: string, amount: number = 1): Promise<Point
   }
   // --------------------------
 
+  const todayKey = getLocalDateKey();
+
   // --- Daily Limit Logic ---
   let finalPointsToAdd = pointsToAdd;
-  try {
-    const today = new Date().toDateString();
-    const limitDateKey = "points_limit_date";
-    const earnedTodayKey = `points_earned_today_${type}`;
-    
-    const savedDate = localStorage.getItem(limitDateKey);
-    if (savedDate !== today) {
-      localStorage.setItem(limitDateKey, today);
-      Object.keys(DAILY_LIMITS).forEach(k => localStorage.setItem(`points_earned_today_${k}`, "0"));
+  if (typeof localStorage !== "undefined") {
+    try {
+      const limitDateKey = "points_limit_date";
+      const earnedTodayKey = `points_earned_today_${type}`;
+      
+      const savedDate = localStorage.getItem(limitDateKey);
+      if (savedDate !== todayKey) {
+        localStorage.setItem(limitDateKey, todayKey);
+        Object.keys(DAILY_LIMITS).forEach(k => localStorage.setItem(`points_earned_today_${k}`, "0"));
+      }
+
+      const currentEarned = parseFloat(localStorage.getItem(earnedTodayKey) || "0") || 0;
+      const limit = DAILY_LIMITS[type] || 100;
+
+      if (currentEarned >= limit) {
+        console.warn(`[Points] Daily limit reached for ${type}`);
+        return { success: false, message: "لقد وصلت للحد الأقصى للنقاط لهذا النشاط اليوم" };
+      }
+
+      finalPointsToAdd = Math.round(Math.min(pointsToAdd, limit - currentEarned) * 100) / 100;
+      const updatedEarned = Math.round((currentEarned + finalPointsToAdd) * 100) / 100;
+      localStorage.setItem(earnedTodayKey, updatedEarned.toString());
+      lastAwardedAt[type] = now;
+    } catch (error) {
+      console.error("[Points] Daily limit calculation error:", error);
+      return { success: false, message: "خطأ في حساب الحدود اليومية" };
     }
-
-    const currentEarned = parseInt(localStorage.getItem(earnedTodayKey) || "0");
-    const limit = DAILY_LIMITS[type] || 100;
-
-    if (currentEarned >= limit) {
-      console.warn(`[Points] Daily limit reached for ${type}`);
-      return { success: false, message: "لقد وصلت للحد الأقصى للنقاط لهذا النشاط اليوم" };
-    }
-
-    finalPointsToAdd = Math.min(pointsToAdd, limit - currentEarned);
-    localStorage.setItem(earnedTodayKey, (currentEarned + finalPointsToAdd).toString());
+  } else {
     lastAwardedAt[type] = now;
-  } catch (error) {
-    console.error("[Points] Daily limit calculation error:", error);
-    return { success: false, message: "خطأ في حساب الحدود اليومية" };
   }
   // --------------------------
 
   console.log(`[Points] Adding ${finalPointsToAdd} for ${type}`);
 
   // 1. Instant Local Update
-  try {
-    const localKey = "cached_total_points";
-    const current = parseInt(localStorage.getItem(localKey) || "0");
-    localStorage.setItem(localKey, (current + finalPointsToAdd).toString());
-  } catch (error) {
-    console.error("[Points] Local storage update error:", error);
+  if (typeof localStorage !== "undefined") {
+    try {
+      const localKey = "cached_total_points";
+      const current = parseFloat(localStorage.getItem(localKey) || "0") || 0;
+      const updatedTotal = Math.round((current + finalPointsToAdd) * 100) / 100;
+      localStorage.setItem(localKey, updatedTotal.toString());
+    } catch (error) {
+      console.error("[Points] Local storage update error:", error);
+    }
   }
 
   // 2. Persistent Firestore Update
   if (user && db) {
     try {
       const userRef = doc(db, "users", user.uid);
-      const todayISO = new Date().toISOString().split("T")[0];
-      const dailyRef = doc(db, "users", user.uid, "stats", todayISO);
+      const dailyRef = doc(db, "users", user.uid, "stats", todayKey);
 
       const fieldMap: Record<string, string> = {
         quran: "quranPoints",
@@ -128,7 +185,8 @@ export async function addPoints(type: string, amount: number = 1): Promise<Point
       }
 
       if (type === "quran") {
-        updateData.readAyahs = increment(1);
+        const ayahsIncrement = Math.max(1, Math.round(finalPointsToAdd));
+        updateData.readAyahs = increment(ayahsIncrement);
       } else if (type === "listen") {
         updateData.audioSeconds = increment(finalPointsToAdd * 30);
       }
@@ -141,22 +199,24 @@ export async function addPoints(type: string, amount: number = 1): Promise<Point
           const lastActiveDate = userData.lastActiveDate || "";
           const streak = userData.streak || 0;
           
-          const todayStr = new Date().toLocaleDateString('en-CA'); // "YYYY-MM-DD"
-          
-          if (lastActiveDate !== todayStr) {
-            let newStreak = 1;
-            if (lastActiveDate) {
-              const lastDate = new Date(lastActiveDate);
-              const todayDate = new Date(todayStr);
-              const diffTime = Math.abs(todayDate.getTime() - lastDate.getTime());
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              
+          if (lastActiveDate !== todayKey) {
+            const todayUtc = parseDateKeyUtcMidnight(todayKey);
+            const lastUtc = lastActiveDate ? parseDateKeyUtcMidnight(lastActiveDate) : null;
+
+            if (todayUtc !== null && lastUtc !== null) {
+              const diffDays = Math.round((todayUtc - lastUtc) / (1000 * 60 * 60 * 24));
               if (diffDays === 1) {
-                newStreak = streak + 1;
+                updateData.streak = streak + 1;
+                updateData.lastActiveDate = todayKey;
+              } else if (diffDays > 1) {
+                updateData.streak = 1;
+                updateData.lastActiveDate = todayKey;
               }
+              // diffDays <= 0 (same day or clock moved backwards): keep existing streak & lastActiveDate unchanged
+            } else {
+              updateData.streak = 1;
+              updateData.lastActiveDate = todayKey;
             }
-            updateData.streak = newStreak;
-            updateData.lastActiveDate = todayStr;
           }
         }
       } catch (e) {
@@ -174,9 +234,11 @@ export async function addPoints(type: string, amount: number = 1): Promise<Point
       // Async check for badges
       checkAndAwardBadges(user.uid).catch(console.error);
 
-      window.dispatchEvent(new CustomEvent('pointsUpdated', { 
-        detail: { type, amount: finalPointsToAdd } 
-      }));
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent('pointsUpdated', { 
+          detail: { type, amount: finalPointsToAdd } 
+        }));
+      }
 
       return { success: true };
     } catch (err) {
@@ -244,6 +306,9 @@ export async function endTimer(
       return { success: false, message: "المؤقت غير موجود" };
     }
 
+    // Consume the timer immediately so short/failed/concurrent timers never leak
+    delete activeTimers[id];
+
     const elapsed = (Date.now() - startTime) / 1000;
     
     const lastAwarded = lastAwardedAt[id] || 0;
@@ -256,7 +321,6 @@ export async function endTimer(
       const result = await addPoints(type, amount);
       if (result.success) {
         lastAwardedAt[id] = Date.now();
-        delete activeTimers[id];
       }
       return result;
     }
@@ -286,14 +350,18 @@ export const startPageTimer = (pageId: string): void => startTimer(`page_${pageI
 /**
  * إنهاء مؤقت قراءة صفحة ومنح النقاط
  * @param amount - عدد النقاط
+ * @param pageId - معرف الصفحة الاختياري
  * @returns نتيجة العملية
  */
-export const endPageTimer = async (amount: number): Promise<PointUpdateResult> => {
+export const endPageTimer = async (amount: number, pageId?: string): Promise<PointUpdateResult> => {
   try {
-    const activePageKey = Object.keys(activeTimers).find(k => k.startsWith("page_"));
-    if (activePageKey) {
-      return await endTimer(activePageKey, 10, "quran", amount);
+    const activePageKey = pageId ? `page_${pageId}` : findLatestTimerKey("page_");
+    if (activePageKey && activeTimers[activePageKey]) {
+      const resPromise = endTimer(activePageKey, 10, "quran", amount);
+      clearTimersWithPrefix("page_");
+      return await resPromise;
     }
+    clearTimersWithPrefix("page_");
     return { success: false, message: "لا يوجد مؤقت نشط للصفحة" };
   } catch (error) {
     console.error("[Points] endPageTimer error:", error);
@@ -310,14 +378,18 @@ export const startAyahTimer = (ayahId: string): void => startTimer(`ayah_${ayahI
 /**
  * إنهاء مؤقت قراءة آية ومنح النقاط
  * @param amount - عدد النقاط
+ * @param ayahId - معرف الآية الاختياري
  * @returns نتيجة العملية
  */
-export const endAyahTimer = async (amount: number): Promise<PointUpdateResult> => {
+export const endAyahTimer = async (amount: number, ayahId?: string): Promise<PointUpdateResult> => {
   try {
-    const activeAyahKey = Object.keys(activeTimers).find(k => k.startsWith("ayah_"));
-    if (activeAyahKey) {
-      return await endTimer(activeAyahKey, 2, "quran", amount);
+    const activeAyahKey = ayahId ? `ayah_${ayahId}` : findLatestTimerKey("ayah_");
+    if (activeAyahKey && activeTimers[activeAyahKey]) {
+      const resPromise = endTimer(activeAyahKey, 2, "quran", amount);
+      clearTimersWithPrefix("ayah_");
+      return await resPromise;
     }
+    clearTimersWithPrefix("ayah_");
     return { success: false, message: "لا يوجد مؤقت نشط للآية" };
   } catch (error) {
     console.error("[Points] endAyahTimer error:", error);
@@ -334,14 +406,18 @@ export const startThikrTimer = (thikrId: string): void => startTimer(`thikr_${th
 /**
  * إنهاء مؤقت ذكر ومنح النقاط
  * @param amount - عدد النقاط
+ * @param thikrId - معرف الذكر الاختياري
  * @returns نتيجة العملية
  */
-export const endThikrTimer = async (amount: number): Promise<PointUpdateResult> => {
+export const endThikrTimer = async (amount: number, thikrId?: string): Promise<PointUpdateResult> => {
   try {
-    const activeThikrKey = Object.keys(activeTimers).find(k => k.startsWith("thikr_"));
-    if (activeThikrKey) {
-      return await endTimer(activeThikrKey, 2, "athkar", amount);
+    const activeThikrKey = thikrId ? `thikr_${thikrId}` : findLatestTimerKey("thikr_");
+    if (activeThikrKey && activeTimers[activeThikrKey]) {
+      const resPromise = endTimer(activeThikrKey, 2, "athkar", amount);
+      clearTimersWithPrefix("thikr_");
+      return await resPromise;
     }
+    clearTimersWithPrefix("thikr_");
     return { success: false, message: "لا يوجد مؤقت نشط للذكر" };
   } catch (error) {
     console.error("[Points] endThikrTimer error:", error);
@@ -398,6 +474,7 @@ export const addSalawatPoints = async (amount: number = 1): Promise<PointUpdateR
  * @returns نتيجة العملية
  */
 export async function claimQuestPoints(questId: string, amount: number): Promise<PointUpdateResult> {
+  await initFirebase();
   const user = auth?.currentUser;
   if (!user || !db) {
     return { success: false, message: "يجب تسجيل الدخول أولاً" };
@@ -439,6 +516,7 @@ export async function claimSurahCompletionPoints(
   surahId: number, 
   amount: number = 10
 ): Promise<PointUpdateResult> {
+  await initFirebase();
   const user = auth?.currentUser;
   if (!user || !db) {
     return { success: false, message: "يجب تسجيل الدخول أولاً" };
@@ -460,6 +538,10 @@ export async function claimSurahCompletionPoints(
         completedAt: serverTimestamp(),
         points: amount
       });
+      await updateDoc(doc(db, "users", user.uid), {
+        completedSurahsCount: increment(1)
+      });
+      checkAndAwardBadges(user.uid).catch(console.error);
     }
     return res;
   } catch (error) {
@@ -477,6 +559,7 @@ export async function claimSurahCompletionPoints(
  * @returns نتيجة العملية
  */
 export async function incrementVideoRenderCount(): Promise<PointUpdateResult> {
+  await initFirebase();
   const user = auth?.currentUser;
   if (!user || !db) {
     return { success: false, message: "يجب تسجيل الدخول أولاً" };

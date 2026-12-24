@@ -10,6 +10,27 @@ import surahsData from "@/data/surahs.json";
  * Provides search functionality to find specific verses for video rendering
  */
 
+const ALLOWED_INLINE_TAGS = new Set(["em", "b", "strong", "p", "br", "span", "mark"]);
+
+function sanitizeSafeHtml(rawHtml: string): string {
+  if (!rawHtml) return "";
+  let clean = rawHtml.replace(
+    /<(script|iframe|style|object|embed|svg|math|form|input|button|textarea|select|link|meta|base)[^>]*>[\s\S]*?<\/\1>/gi,
+    ""
+  );
+  clean = clean.replace(
+    /<\/?(script|iframe|style|object|embed|svg|math|form|input|button|textarea|select|link|meta|base)[^>]*>/gi,
+    ""
+  );
+  clean = clean.replace(/<\/?([a-zA-Z0-9-]+)(?:\s+[^>]*)?\/?>/g, (match, tagName: string) => {
+    const tag = tagName.toLowerCase();
+    if (!ALLOWED_INLINE_TAGS.has(tag)) return "";
+    if (tag === "br") return "<br />";
+    return match.startsWith("</") ? `</${tag}>` : `<${tag}>`;
+  });
+  return clean.replace(/javascript\s*:/gi, "");
+}
+
 export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<any[]>([]);
@@ -143,7 +164,7 @@ export function AyahSearchModal({ isOpen, onClose }: { isOpen: boolean; onClose:
 
                             <p 
                                 className="text-right text-lg md:text-xl font-arabic mb-5 leading-[2.1] text-foreground" 
-                                dangerouslySetInnerHTML={{ __html: res.renderedText }} 
+                                dangerouslySetInnerHTML={{ __html: sanitizeSafeHtml(res.renderedText) }} 
                             />
                             
                             <div className="flex items-center gap-3">

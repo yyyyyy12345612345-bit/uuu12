@@ -45,6 +45,7 @@ const getFilterCSS = (filter?: string): string => {
     lut_forest: "hue-rotate(50deg) saturate(1.25) contrast(1.2) brightness(0.85)",
     high_contrast: "contrast(1.5) saturate(1.35) brightness(1.1)",
     faded: "contrast(0.8) brightness(1.15) saturate(0.65)",
+    vignette: "brightness(0.95) contrast(1.05)",
     cross_process: "contrast(1.35) saturate(1.15) hue-rotate(10deg) sepia(0.12)",
   };
   return map[filter || "none"] || "none";
@@ -110,6 +111,8 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
     setVerseDurations(initial);
 
     // Preload audio metadata safely for up to 15 verses without crashing browser
+    let isActive = true;
+    const preloadedAudios: HTMLAudioElement[] = [];
     const preloadList = versesToLoad.slice(0, 15);
     preloadList.forEach(v => {
       const audio = new Audio();
@@ -117,11 +120,23 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
       audio.src = getAudioUrl(Number(state.surahId), v.id, state.reciterId);
       audio.preload = "metadata";
       audio.onloadedmetadata = () => {
+        if (!isActive) return;
         if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
           setVerseDurations(prev => ({ ...prev, [v.id]: audio.duration }));
         }
       };
+      preloadedAudios.push(audio);
     });
+
+    return () => {
+      isActive = false;
+      preloadedAudios.forEach(audio => {
+        audio.onloadedmetadata = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.src = "";
+      });
+    };
   }, [state.surahId, state.startAyah, state.endAyah, state.reciterId, surahData]);
 
   const totalSelectedDuration = useMemo(() => {
@@ -293,29 +308,70 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
     }
   };
 
+  const currentAudioUrl = useMemo(
+    () => getAudioUrl(Number(state.surahId), currentAyahIndex, state.reciterId),
+    [state.surahId, currentAyahIndex, state.reciterId]
+  );
+  const loadedAudioUrlRef = useRef<string>("");
+  const isPlayingRef = useRef<boolean>(false);
+  isPlayingRef.current = isPlaying;
+
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("preview_play_state_changed", { detail: { isPlaying } }));
   }, [isPlaying]);
 
   useEffect(() => {
-    const handleToggle = () => {
-      togglePlay();
-    };
-    window.addEventListener("toggle_preview_play", handleToggle);
-    return () => {
-      window.removeEventListener("toggle_preview_play", handleToggle);
-    };
-  }, [isPlaying, state.showVisualizer]);
+    window.dispatchEvent(
+      new CustomEvent("preview_ayah_changed", {
+        detail: {
+          ayahId: currentAyahIndex,
+          currentTime,
+          duration,
+          isPlaying,
+        },
+      })
+    );
+  }, [currentAyahIndex, currentTime, duration, isPlaying]);
 
   useEffect(() => {
-    if (isPlaying && audioRef.current) {
-      audioRef.current.load();
-      const playPromise = audioRef.current.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(error => console.error("Auto-play blocked:", error));
+    const handleSeekAyah = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (!detail) return;
+      if (typeof detail.ayahId === "number") {
+        const clamped = Math.max(state.startAyah, Math.min(state.endAyah, detail.ayahId));
+        setCurrentAyahIndex(clamped);
+        if (audioRef.current) {
+          audioRef.current.currentTime = 0;
+        }
+      } else if (typeof detail.delta === "number") {
+        setCurrentAyahIndex((prev) => {
+          const next = Math.max(state.startAyah, Math.min(state.endAyah, prev + detail.delta));
+          return next;
+        });
+        if (audioRef.current) {
+          audioRef.current.currentTime = 0;
+        }
+      }
+    };
+    window.addEventListener("preview_seek_ayah", handleSeekAyah);
+    return () => window.removeEventListener("preview_seek_ayah", handleSeekAyah);
+  }, [state.startAyah, state.endAyah]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (loadedAudioUrlRef.current !== currentAudioUrl) {
+      loadedAudioUrlRef.current = currentAudioUrl;
+      audio.src = currentAudioUrl;
+      audio.load();
+      if (isPlayingRef.current) {
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(error => console.error("Auto-play blocked:", error));
+        }
       }
     }
-  }, [currentAyahIndex, isPlaying]);
+  }, [currentAudioUrl]);
 
   const setupAudioVisualizer = async () => {
     if (!audioRef.current || !state.showVisualizer) return;
@@ -348,9 +404,10 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
   };
 
   const togglePlay = async () => {
-    if (!audioRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
     if (isPlaying) {
-      audioRef.current.pause();
+      audio.pause();
       videoRef.current?.pause();
       setIsPlaying(false);
       setVisualizerActive(false);
@@ -362,19 +419,41 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
         if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
           await audioContextRef.current.resume();
         }
-        audioRef.current.load();
-        await audioRef.current.play();
+        const isSameSrcLoaded =
+          loadedAudioUrlRef.current === currentAudioUrl &&
+          Boolean(audio.src) &&
+          audio.readyState >= 1;
+
+        if (!isSameSrcLoaded) {
+          loadedAudioUrlRef.current = currentAudioUrl;
+          audio.src = currentAudioUrl;
+          audio.load();
+        }
+        await audio.play();
         
         if (videoRef.current) {
-          videoRef.current.volume = 0.25;
+          videoRef.current.muted = true;
+          videoRef.current.play().catch(() => {});
         }
-        videoRef.current?.play();
         setIsPlaying(true);
       } catch (error) {
         console.error("Play failed:", error);
       }
     }
   };
+
+  const togglePlayRef = useRef(togglePlay);
+  togglePlayRef.current = togglePlay;
+
+  useEffect(() => {
+    const handleToggle = () => {
+      void togglePlayRef.current();
+    };
+    window.addEventListener("toggle_preview_play", handleToggle);
+    return () => {
+      window.removeEventListener("toggle_preview_play", handleToggle);
+    };
+  }, []);
 
   const handleTimeUpdate = () => {
     if (!audioRef.current) return;
@@ -468,7 +547,7 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
                   className={`absolute inset-0 w-full h-full transition-all duration-1000 ${isContainFit ? 'object-contain bg-black' : 'object-cover'}`}
                   style={{ filter: getFilterCSS(state.filter) }}
                   loop
-                  muted={false}
+                  muted={true}
                   playsInline
                 />
               ) : (
@@ -1428,7 +1507,7 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
               showTitle={state.showDetoxTitle !== false}
               titleText={state.detoxTitleText || "علاج التعفن الدماغي:"}
               showTimer={state.showDetoxTimer !== false}
-              showProgressBar={state.showDetoxProgressBar === true}
+              showProgressBar={state.showDetoxProgressBar !== false}
               reciterName={getSheikhAsset(state.reciterId).nameAr}
               verseText={currentVerse?.text}
               showVerseText={state.showVerseText === true}
@@ -1544,7 +1623,7 @@ export function VideoPreview({ hideAspectToggle = false }: { hideAspectToggle?: 
 
         <audio
           ref={audioRef}
-          src={getAudioUrl(Number(state.surahId), currentAyahIndex, state.reciterId)}
+          src={currentAudioUrl}
           crossOrigin="anonymous"
           preload="auto"
           onEnded={handleAyahEnd}

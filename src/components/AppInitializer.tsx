@@ -56,6 +56,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const [globalAlert, setGlobalAlert] = useState<{ id: string; title: string; message: string } | null>(null);
   const [mandatoryAnnouncement, setMandatoryAnnouncement] = useState<string | null>(null);
+  const [mandatoryDuration, setMandatoryDuration] = useState<number>(60);
   const [announcementTimer, setAnnouncementTimer] = useState<number>(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   
@@ -71,8 +72,9 @@ export default function AppInitializer({ children }: { children: React.ReactNode
       setToast({ message, type: 'info' });
     };
 
-    // Override window.confirm (returns Promise<boolean>)
-    (window as any).confirm = (message: string) => {
+    // Keep native synchronous window.confirm intact so sync callers don't break;
+    // expose custom async confirm modal under __yaqeenConfirm instead.
+    (window as any).__yaqeenConfirm = (message: string) => {
       return new Promise<boolean>((resolve) => {
         setConfirmData({ message, resolve });
       });
@@ -327,12 +329,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
   };
 
   useEffect(() => {
-    // 1. Initialize Push Notifications
-    if (Capacitor.isNativePlatform()) {
-      initializePushNotifications();
-    }
-
-    // 2. Initial Prayer Scheduling (smart sync) - delayed to ensure Firebase is ready
+    // 1. Initial Prayer Scheduling (smart sync) - delayed to ensure Firebase is ready
     const syncPrayers = async () => {
       try {
         const settings = loadSettings();
@@ -361,6 +358,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
     setTimeout(() => initSmartNotifications(), 3000);
 
     let isMounted = true;
+    let pushInitialized = false;
     let unsubscribeSettings: (() => void) | null = null;
     let unsubscribeAuth: (() => void) | null = null;
     let unsubscribeVersion: (() => void) | null = null;
@@ -375,8 +373,10 @@ export default function AppInitializer({ children }: { children: React.ReactNode
           const data = snapshot.data();
           const message = data.mandatoryAnnouncement || data.announcement;
           if (message && message.trim() !== "") {
+            const duration = Math.max(1, Number(data.mandatoryDuration) || 60);
             setMandatoryAnnouncement(message);
-            setAnnouncementTimer(data.mandatoryDuration || 60);
+            setMandatoryDuration(duration);
+            setAnnouncementTimer(duration);
           } else {
             setMandatoryAnnouncement(null);
           }
@@ -418,8 +418,9 @@ export default function AppInitializer({ children }: { children: React.ReactNode
 
       if (auth) {
         unsubscribeAuth = onAuthStateChanged(auth, (user) => {
-          if (user && Capacitor.isNativePlatform()) {
-            console.log("[App] User detected, re-initializing push token...");
+          if (user && !pushInitialized && Capacitor.isNativePlatform()) {
+            pushInitialized = true;
+            console.log("[App] User ready, initializing push notifications once...");
             initializePushNotifications();
           }
         });
@@ -473,7 +474,7 @@ export default function AppInitializer({ children }: { children: React.ReactNode
               {/* Progress Bar (Background) */}
               <div 
                 className="absolute bottom-0 left-0 h-[2px] bg-[#d4af37] transition-all duration-1000 ease-linear shadow-[0_0_100px_#d4af37]"
-                style={{ width: `${(announcementTimer / 60) * 100}%` }}
+                style={{ width: `${Math.min(100, Math.max(0, (announcementTimer / Math.max(1, mandatoryDuration)) * 100))}%` }}
               />
 
               <div className="flex items-center gap-4 px-6 py-4">

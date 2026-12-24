@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Brain, Trophy, CheckCircle2, AlertCircle, ArrowLeft, RefreshCw, Loader2, Clock } from "lucide-react";
+import { Brain, Trophy, CheckCircle2, AlertCircle, ArrowLeft, Loader2, Clock } from "lucide-react";
 import { addPoints } from "@/lib/points";
-import { auth } from "@/lib/firebase";
 
 interface Question {
   question: string;
@@ -403,15 +402,13 @@ export function DailyQuiz() {
   useEffect(() => {
     const completed = localStorage.getItem(storageKey) === "true";
     const savedCount = parseInt(localStorage.getItem(countKey) || "0", 10);
-    setPlayedCount(savedCount);
+    const savedScore = parseInt(localStorage.getItem(scoreKey) || "0", 10);
+    setPlayedCount(Number.isNaN(savedCount) ? 0 : savedCount);
+    setScore(Number.isNaN(savedScore) ? 0 : savedScore);
 
     if (completed || savedCount >= 20) {
       setQuizCompletedToday(true);
       setMode("score");
-      const savedScore = localStorage.getItem(scoreKey);
-      if (savedScore) {
-        setScore(parseInt(savedScore, 10));
-      }
     }
   }, []);
 

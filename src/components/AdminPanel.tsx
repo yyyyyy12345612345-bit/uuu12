@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import { LayoutDashboard, BellRing, Activity, UserCircle, CreditCard, Swords, Settings, GalleryHorizontalEnd, BarChart3, History, HeadphonesIcon, Megaphone, AlertCircle, BookOpen, FlaskConical, Package, ShieldCheck, Loader2, X, MenuIcon, Users, UserCheck, Mail, TrendingUp, RefreshCw, Bell, Trophy, Ban, CheckCircle, Phone, AlertTriangle, Trash2, Copy, KeyRound, MessageSquare, Volume2, Play, Pause, Database, SkipForward, Image as ImageIcon, Video, Plus, Sun, Moon } from "lucide-react";
+import { LayoutDashboard, BellRing, Activity, UserCircle, CreditCard, Swords, Settings, BarChart3, History, HeadphonesIcon, Megaphone, AlertCircle, BookOpen, FlaskConical, Package, ShieldCheck, Loader2, X, MenuIcon, Users, UserCheck, Mail, TrendingUp, RefreshCw, Bell, Trophy, Ban, CheckCircle, Phone, AlertTriangle, Trash2, Copy, KeyRound, MessageSquare, Volume2, Play, Pause, Database, Image as ImageIcon, Video, Plus, Sun, Moon } from "lucide-react";
 import { gsap } from "gsap";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -14,15 +14,10 @@ import {
 import { signInWithEmailAndPassword, onAuthStateChanged } from "firebase/auth";
 import { checkAndAwardBadges } from "@/lib/badges";
 import { RECITERS } from "@/data/reciters";
-import TasksManagerPanel from "./admin/tasks/TasksManagerPanel";
-import { PushNotificationSender } from "./admin/tasks/PushNotificationSender";
 import { useTheme } from "@/components/ThemeProvider";
 import { BakhoorAtmosphere } from "@/components/BakhoorAtmosphere";
 
 const SocialManagerPanel = dynamic(() => import("./admin/social/SocialManagerPanel"), { ssr: false });
-
-
-const ADMIN_EMAIL = "youssefosama@gmail.com";
 
 const NAV_ITEMS = [
   { id: 'stats', label: 'الإحصائيات', icon: LayoutDashboard },
@@ -196,6 +191,7 @@ export function AdminPanel() {
   const [reciterFixResult, setReciterFixResult] = useState<string | null>(null);
   const [reciterCheckingAll, setReciterCheckingAll] = useState(false);
   const reciterAudioRef = useRef<HTMLAudioElement | null>(null);
+  const reciterCheckAbortRef = useRef(false);
 
   // Diagnostics States
   const [diagRunning, setDiagRunning] = useState(false);
@@ -321,6 +317,7 @@ export function AdminPanel() {
 
   useEffect(() => {
     return () => {
+      reciterCheckAbortRef.current = true;
       if (reciterAudioRef.current) {
         reciterAudioRef.current.pause();
       }
@@ -332,7 +329,15 @@ export function AdminPanel() {
     setReciterFixing(true);
     setReciterFixResult(null);
     try {
-      const res = await fetch("/api/admin/fix-reciters");
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) {
+        setReciterFixResult("❌ فشل التحقق من جلسة المشرف. يرجى تسجيل الدخول مجدداً.");
+        return;
+      }
+      const res = await fetch("/api/admin/fix-reciters", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await res.json();
       if (data.success) {
         if (data.readOnly) {
@@ -352,7 +357,7 @@ export function AdminPanel() {
     }
   };
 
-  const checkSingleReciter = async (reciter: any) => {
+  const checkSingleReciter = async (reciter: any, preFetchedToken?: string) => {
     let server = reciter.mp3quranServer;
     if (!server.startsWith("http://") && !server.startsWith("https://")) {
       server = `https://${server}`;
@@ -365,7 +370,14 @@ export function AdminPanel() {
     setReciterStatuses(prev => ({ ...prev, [reciter.id]: { status: 'checking' } }));
 
     try {
-      const res = await fetch(`/api/admin/check-audio?url=${encodeURIComponent(audioUrl)}`);
+      const token = preFetchedToken || (await auth?.currentUser?.getIdToken());
+      if (!token) {
+        setReciterStatuses(prev => ({ ...prev, [reciter.id]: { status: 'error', error: "فشل التحقق من الجلسة" } }));
+        return;
+      }
+      const res = await fetch(`/api/admin/check-audio?url=${encodeURIComponent(audioUrl)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       const data = await res.json();
       if (data.ok) {
         setReciterStatuses(prev => ({ ...prev, [reciter.id]: { status: 'success', code: data.status } }));
@@ -377,14 +389,30 @@ export function AdminPanel() {
     }
   };
 
+  const handleStopCheckAllReciters = () => {
+    reciterCheckAbortRef.current = true;
+  };
+
   const handleCheckAllReciters = async () => {
     if (reciterCheckingAll) return;
-    setReciterCheckingAll(true);
-    const list = RECITERS;
-    for (const r of list) {
-      await checkSingleReciter(r);
+    const token = await auth?.currentUser?.getIdToken();
+    if (!token) {
+      alert("فشل التحقق من جلسة المشرف. يرجى تسجيل الدخول مجدداً.");
+      return;
     }
-    setReciterCheckingAll(false);
+    reciterCheckAbortRef.current = false;
+    setReciterCheckingAll(true);
+    try {
+      const BATCH_SIZE = 5;
+      for (let i = 0; i < RECITERS.length; i += BATCH_SIZE) {
+        if (reciterCheckAbortRef.current) break;
+        const batch = RECITERS.slice(i, i + BATCH_SIZE);
+        await Promise.all(batch.map((r) => checkSingleReciter(r, token)));
+      }
+    } finally {
+      setReciterCheckingAll(false);
+      reciterCheckAbortRef.current = false;
+    }
   };
 
   const togglePlayReciterAudio = (reciter: any) => {
@@ -437,9 +465,17 @@ export function AdminPanel() {
     setIsAddingReciter(true);
     setAddReciterResult(null);
     try {
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) {
+        setAddReciterResult("❌ فشل التحقق من جلسة المشرف. يرجى تسجيل الدخول مجدداً.");
+        return;
+      }
       const res = await fetch("/api/admin/add-reciter", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           name: newReciterName.trim(),
           mp3quranServer: newReciterServer.trim(),
@@ -506,13 +542,18 @@ export function AdminPanel() {
   const [moderationFilter, setModerationFilter] = useState<'all' | 'reported' | 'blocked'>('all');
 
   // Lazy loading: track which tabs have been visited
-  const visitedTabsRef = useRef<Set<string>>(new Set(['stats']));
+  const visitedTabsRef = useRef<Set<string>>(new Set<string>());
   const [tabLoading, setTabLoading] = useState<string | null>(null);
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
     const init = async () => {
       await initFirebase();
+      if (cancelled) return;
+
       const params = new URLSearchParams(window.location.search);
       const tab = params.get('tab');
       if (tab && NAV_ITEMS.some(n => n.id === tab)) setActiveTab(tab);
@@ -524,13 +565,23 @@ export function AdminPanel() {
       }
 
       try {
-        const unsubscribe = onAuthStateChanged(auth, async (user) => {
-          const email = user?.email?.toLowerCase() || "";
-          // Strict verified admin email allowlist
-          if (user && (
-            email === "youssefosama@gmail.com" ||
-            email === "youssef@yaqeen.app"
-          )) {
+        unsubscribe = onAuthStateChanged(auth, async (user) => {
+          if (cancelled) return;
+          const userEmail = user?.email?.toLowerCase() || "";
+          const isAllowlisted =
+            userEmail === "youssefosama@gmail.com" ||
+            userEmail === "youssef@yaqeen.app";
+          let hasAdminClaim = false;
+          if (user) {
+            try {
+              const tokenResult = await user.getIdTokenResult();
+              hasAdminClaim = tokenResult.claims?.admin === true;
+            } catch (tokenErr) {
+              console.warn("[AdminPanel] Failed to read token claims:", tokenErr);
+            }
+          }
+          // Match firestore.rules: admin custom claim OR verified allowlisted admin email
+          if (user && (hasAdminClaim || (user.emailVerified && isAllowlisted))) {
             setIsAdmin(true);
             // Only fetch stats on mount (other tabs lazy-load when activated)
             try {
@@ -563,13 +614,16 @@ export function AdminPanel() {
           } else setIsAdmin(false);
           setLoading(false);
         });
-        return () => unsubscribe();
       } catch (error) {
         console.error("[AdminPanel] Auth error:", error);
         setLoading(false);
       }
     };
     init();
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
   }, []);
 
   // Lazy load tab data: fire when activeTab changes
@@ -1421,15 +1475,19 @@ export function AdminPanel() {
   };
 
   function calculateReports() {
-    const daily = subRequests.filter(r => new Date(r.createdAt?.toDate ? r.createdAt.toDate() : r.createdAt || 0).toDateString() === new Date().toDateString());
+    const approvedSubs = subRequests.filter(r => r.status === "approved");
+    const getCreatedMs = (r: any) => (r.createdAt?.toDate ? r.createdAt.toDate().getTime() : new Date(r.createdAt || 0).getTime());
+    const todayStr = new Date().toDateString();
+    const daily = approvedSubs.filter(r => new Date(getCreatedMs(r)).toDateString() === todayStr);
     const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const weekly = subRequests.filter(r => (r.createdAt?.toDate ? r.createdAt.toDate().getTime() : r.createdAt || 0) >= oneWeekAgo);
-    const monthly = subRequests.filter(r => (r.createdAt?.toDate ? r.createdAt.toDate().getTime() : r.createdAt || 0) >= Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const planCounts: any = {}; subRequests.forEach(r => { planCounts[r.plan] = (planCounts[r.plan] || 0) + 1; });
+    const weekly = approvedSubs.filter(r => getCreatedMs(r) >= oneWeekAgo);
+    const monthly = approvedSubs.filter(r => getCreatedMs(r) >= Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const planCounts: Record<string, number> = {};
+    approvedSubs.forEach(r => { if (r.plan) planCounts[r.plan] = (planCounts[r.plan] || 0) + 1; });
     setReports({
-      revenueToday: daily.reduce((sum, r) => sum + (r.amount || 0), 0),
-      revenueWeek: weekly.reduce((sum, r) => sum + (r.amount || 0), 0),
-      revenueMonth: monthly.reduce((sum, r) => sum + (r.amount || 0), 0),
+      revenueToday: daily.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+      revenueWeek: weekly.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+      revenueMonth: monthly.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
       topPlan: Object.keys(planCounts).sort((a, b) => (planCounts[b] || 0) - (planCounts[a] || 0))[0] || "لا يوجد"
     });
   }
@@ -1486,13 +1544,21 @@ export function AdminPanel() {
   const handleAdminDismissReports = async (postId: string) => {
     if (!db || !window.confirm("تأكيد رفض البلاغات والإبقاء على المنشور؟")) return;
     try {
-      const { deleteField } = await import("firebase/firestore");
+      const reportsSnap = await getDocs(collection(db, "posts", postId, "reports"));
+      const BATCH_SIZE = 400;
+      for (let i = 0; i < reportsSnap.docs.length; i += BATCH_SIZE) {
+        const batch = writeBatch(db);
+        reportsSnap.docs.slice(i, i + BATCH_SIZE).forEach((reportDoc) => batch.delete(reportDoc.ref));
+        await batch.commit();
+      }
       await updateDoc(doc(db, "posts", postId), {
         reportsCount: 0,
-        reports: deleteField(),
-        isBlocked: false
+        isBlocked: false,
+        autoFlagged: false,
       });
-      setReportedPosts(prev => prev.filter(p => p.id !== postId));
+      setReportedPosts(prev =>
+        prev.map(p => (p.id === postId ? { ...p, reportsCount: 0, isBlocked: false, autoFlagged: false } : p))
+      );
       alert("✅ تم رفض البلاغات وتثبيت المنشور.");
     } catch (e) {
       console.error(e);
@@ -1615,11 +1681,6 @@ export function AdminPanel() {
       const sortedUsers = usersData.sort((a: any, b: any) => (b.totalPoints || 0) - (a.totalPoints || 0));
       setUsers(sortedUsers.slice(0, 200));
       setBlockedUsers(sortedUsers.filter((u: any) => u.isBanned).slice(0, 200));
-      const top3 = sortedUsers.slice(0, 3);
-      for (const topUser of top3) {
-        const plan = (topUser as { uid: string; plan?: string }).plan;
-        if (plan === "free" || !plan) await updateDoc(doc(db, "users", (topUser as { uid: string }).uid), { plan: "starter", rewardedPlan: true, updatedAt: serverTimestamp() });
-      }
     } catch (e) { console.error("Error fetching admin stats:", e); }
   }, []);
 
@@ -1673,12 +1734,34 @@ export function AdminPanel() {
   };
 
   const handleResetLeaderboard = async () => {
-    if (!db || !window.confirm("تصفير جميع نقاط المستخدمين؟")) return; setIsResetting(true);
+    if (!db || !window.confirm("تصفير جميع نقاط المستخدمين؟")) return;
+    setIsResetting(true);
     try {
-      const snapshot = await getDocs(collection(db, "users")); const batch = writeBatch(db);
-      snapshot.docs.forEach(userDoc => batch.update(userDoc.ref, { totalPoints: 0, quranPoints: 0, athkarPoints: 0, listenPoints: 0, streakDays: 0 }));
-      await batch.commit(); alert("✅ تم التصفير!"); fetchStats();
-    } catch (e) { console.error(e); } finally { setIsResetting(false); }
+      const snapshot = await getDocs(collection(db, "users"));
+      const BATCH_SIZE = 400;
+      for (let i = 0; i < snapshot.docs.length; i += BATCH_SIZE) {
+        const chunk = snapshot.docs.slice(i, i + BATCH_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach(userDoc =>
+          batch.update(userDoc.ref, {
+            totalPoints: 0,
+            quranPoints: 0,
+            athkarPoints: 0,
+            listenPoints: 0,
+            istighfarPoints: 0,
+            salawatPoints: 0,
+            streak: 0,
+          })
+        );
+        await batch.commit();
+      }
+      alert("✅ تم التصفير!");
+      fetchStats();
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   const handleAdminLogin = async (e: React.FormEvent) => {
@@ -4173,7 +4256,7 @@ export function AdminPanel() {
                                           const planColor = job.userPlan === "premium" ? "text-purple-400 border-purple-500/20 bg-purple-500/5" : job.userPlan === "supporter" ? "text-[#fbbf24] border-[#fbbf24]/20 bg-[#fbbf24]/5" : job.userPlan === "starter" ? "text-sky-400 border-sky-500/20 bg-sky-500/5" : "text-white/40 border-white/5 bg-white/[0.01]";
 
                                           return (
-                                            <tr key={job.jobId} className="hover:bg-white/[0.01] transition-colors">
+                                            <tr key={job.jobId || job.id} className="hover:bg-white/[0.01] transition-colors">
                                               <td className="py-4 pl-4">
                                                 <span className="font-bold text-white block truncate max-w-[150px]" title={job.userEmail}>{job.userEmail}</span>
                                                 <span className={`inline-block px-2 py-0.5 rounded-full border text-[8px] font-black mt-1 ${planColor}`}>
@@ -4220,7 +4303,7 @@ export function AdminPanel() {
                                               </td>
                                               <td className="py-4 text-center">
                                                 <button
-                                                  onClick={() => handleDeleteRenderLog(job.jobId)}
+                                                  onClick={() => handleDeleteRenderLog(job.jobId || job.id)}
                                                   className="p-2 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl hover:bg-red-500/20 hover:text-white transition"
                                                   title="حذف السجل نهائياً"
                                                 >
@@ -4867,23 +4950,23 @@ export function AdminPanel() {
                     <p className="text-xs text-white/40 mt-1">تأكد من سلامة روابط سيرفرات mp3quran لجميع القراء وتشغيل عينة صوتية لكل قارئ</p>
                   </div>
                   <div className="flex flex-wrap gap-2.5">
-                    <button
-                      onClick={handleCheckAllReciters}
-                      disabled={reciterCheckingAll}
-                      className="flex items-center gap-2 px-5 py-3 bg-[#fbbf24] text-black font-black rounded-xl hover:brightness-110 active:scale-95 transition disabled:opacity-50 text-xs"
-                    >
-                      {reciterCheckingAll ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          جاري فحص الجميع...
-                        </>
-                      ) : (
-                        <>
-                          <Activity className="w-4 h-4" />
-                          فحص جميع القراء تلقائياً ⚡
-                        </>
-                      )}
-                    </button>
+                    {reciterCheckingAll ? (
+                      <button
+                        onClick={handleStopCheckAllReciters}
+                        className="flex items-center gap-2 px-5 py-3 bg-red-600 hover:bg-red-500 text-white font-black rounded-xl active:scale-95 transition text-xs"
+                      >
+                        <X className="w-4 h-4" />
+                        إيقاف الفحص
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleCheckAllReciters}
+                        className="flex items-center gap-2 px-5 py-3 bg-[#fbbf24] text-black font-black rounded-xl hover:brightness-110 active:scale-95 transition text-xs"
+                      >
+                        <Activity className="w-4 h-4" />
+                        فحص جميع القراء تلقائياً ⚡
+                      </button>
+                    )}
                     <button
                       onClick={handleFixReciters}
                       disabled={reciterFixing}

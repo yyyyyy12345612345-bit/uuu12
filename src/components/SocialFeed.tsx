@@ -325,6 +325,7 @@ export function SocialFeed() {
 
   // Daily Challenge Interactive state
   const [dailyChallengeCompleted, setDailyChallengeCompleted] = useState(false);
+  const [hasPostedToday, setHasPostedToday] = useState(false);
   const [claimingChallenge, setClaimingChallenge] = useState(false);
 
   // Clean Sanctuary confirmation modals for Delete & Report
@@ -424,10 +425,18 @@ export function SocialFeed() {
       console.warn("[SocialFeed] following snapshot error:", err.message);
     });
 
-    // User's own posts count query
+    // User's own posts count query & check whether user actually submitted a post today
     const qPosts = query(collection(db, "posts"), where("userId", "==", user.uid));
     const unsubPosts = onSnapshot(qPosts, (snap) => {
       setUserPostsCount(snap.size);
+      const todayStr = new Date().toDateString();
+      const postedToday = snap.docs.some((d) => {
+        const created = d.data()?.createdAt;
+        if (!created) return false;
+        const dt = created?.toDate ? created.toDate() : new Date(created);
+        return dt.toDateString() === todayStr;
+      });
+      setHasPostedToday(postedToday);
     }, (err) => {
       console.warn("[SocialFeed] posts snapshot error:", err.message);
     });
@@ -439,9 +448,8 @@ export function SocialFeed() {
     };
   }, [user]);
 
-  // Fetch active people ordered by points dynamically
+  // Fetch active people ordered by points dynamically (once on mount)
   useEffect(() => {
-    if (!db) return;
     const fetchActivePeople = async () => {
       try {
         const res = await fetch("/api/leaderboard?limit=5");
@@ -449,22 +457,14 @@ export function SocialFeed() {
           const json = await res.json();
           if (Array.isArray(json.users)) {
             setDbActivePeople(json.users);
-            return;
           }
         }
-      } catch {}
-      if (!db) return;
-      try {
-        const q = query(collection(db, "users"), orderBy("totalPoints", "desc"), limit(5));
-        const snap = await getDocs(q);
-        const usersList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setDbActivePeople(usersList);
       } catch (e) {
-        console.error("Error loading active people:", e);
+        console.warn("Error loading active people:", e);
       }
     };
     fetchActivePeople();
-  }, [posts]);
+  }, []);
 
   // Load Posts from Firestore
   const loadPosts = useCallback(async (isLoadMore = false) => {
@@ -494,19 +494,29 @@ export function SocialFeed() {
       setLastDoc(snap.docs[snap.docs.length - 1] || null);
       setHasMore(snap.docs.length === POSTS_PER_PAGE);
 
-      // Fetch authors data dynamically
-      const userIds = newPosts.map(p => p.userId);
-      const userDetailsMap: Record<string, any> = {};
-      await Promise.all(
-        Array.from(new Set(userIds)).map(async (uid) => {
-          if (!uid) return;
-          const uSnap = await getDoc(doc(db, "users", uid));
-          if (uSnap.exists()) {
-            userDetailsMap[uid] = uSnap.data();
+      // Batch-fetch authors data via safe public profile API (avoids N+1 and PERMISSION_DENIED)
+      const uniqueUids = Array.from(new Set(newPosts.map(p => p.userId).filter(Boolean)));
+      if (uniqueUids.length > 0) {
+        try {
+          const headers: Record<string, string> = { "Content-Type": "application/json" };
+          const token = await auth?.currentUser?.getIdToken().catch(() => null);
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+
+          const res = await fetch("/api/users/public", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action: "get", uids: uniqueUids }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.users && typeof data.users === "object") {
+              setAuthorsData(prev => ({ ...prev, ...data.users }));
+            }
           }
-        })
-      );
-      setAuthorsData(prev => ({ ...prev, ...userDetailsMap }));
+        } catch (authorErr) {
+          console.warn("[SocialFeed] Failed to batch-fetch authors:", authorErr);
+        }
+      }
 
       // Check user active reactions
       if (user) {
@@ -663,10 +673,11 @@ export function SocialFeed() {
 
       const docRef = await addDoc(collection(db, "posts"), postData);
       setPosts(prev => [{ id: docRef.id, ...postData, createdAt: new Date() } as Post, ...prev]);
+      setHasPostedToday(true);
 
-      // Complete Daily Challenge automatically if post is created!
+      // Complete Daily Challenge automatically after a verified post submission
       if (!dailyChallengeCompleted) {
-        completeDailyChallenge();
+        completeDailyChallenge(true);
       }
 
       // Reset composer states
@@ -693,9 +704,14 @@ export function SocialFeed() {
     }
   };
 
-  // Complete Daily Challenge Interactive Action
-  const completeDailyChallenge = async () => {
+  // Complete Daily Challenge Interactive Action (requires actually posting today)
+  const completeDailyChallenge = async (verifiedPostedToday = false) => {
     if (!user || claimingChallenge || dailyChallengeCompleted) return;
+    if (!verifiedPostedToday && !hasPostedToday) {
+      alert("يرجى نشر مشاركة (آية، حديث، أو كلمة طيبة) اليوم أولاً لإتمام التحدي اليومي والحصول على +50 نقطة.");
+      setActiveMobileTab("feed");
+      return;
+    }
     setClaimingChallenge(true);
     try {
       const userRef = doc(db, "users", user.uid);
@@ -996,11 +1012,12 @@ export function SocialFeed() {
     }
     const isAutoBlocked = modStatus === "flag";
 
-    const anon = isAnonymous[postId] ?? false;
-    if (!anon && !user) {
-      alert("يجب تسجيل الدخول أولاً أو التعليق كمجهول");
+    if (!user) {
+      alert("يجب تسجيل الدخول أولاً لإضافة تعليق (ويمكنك اختيار إخفاء هويتك بعد تسجيل الدخول).");
+      window.dispatchEvent(new CustomEvent("show_auth_gate"));
       return;
     }
+    const anon = isAnonymous[postId] ?? false;
 
     const activeReply = replyingTo && replyingTo.postId === postId ? replyingTo : null;
     const parentId = activeReply ? activeReply.commentId : null;
@@ -1040,7 +1057,8 @@ export function SocialFeed() {
       }
 
       const commentData = {
-        userId: anon ? null : user?.uid || null,
+        userId: anon ? null : user.uid,
+        commenterId: user.uid,
         userName: anon ? "مجهول" : (userData?.displayName || user?.displayName || "مستخدم"),
         userAvatar: anon ? "" : (userData?.photoURL || user?.photoURL || ""),
         content: text,
@@ -2718,13 +2736,9 @@ export function SocialFeed() {
                 طالب علم
               </p>
 
-              <button
-                type="button"
-                onClick={completeDailyChallenge}
-                className="mt-3.5 px-4 py-1.5 bg-accent/15 border border-accent/35 rounded-full text-xs font-black text-accent hover:bg-accent/20 active:scale-95 transition-all"
-              >
+              <div className="mt-3.5 px-4 py-1.5 bg-accent/15 border border-accent/35 rounded-full text-xs font-black text-accent">
                 {(userData?.totalPoints || 0).toLocaleString()} نقطة
-              </button>
+              </div>
 
               <div className="sanctuary-gold-hairline w-full mt-5 mb-4" />
 
@@ -2808,7 +2822,7 @@ export function SocialFeed() {
 
             <button
               type="button"
-              onClick={completeDailyChallenge}
+              onClick={() => completeDailyChallenge(false)}
               disabled={claimingChallenge || dailyChallengeCompleted}
               className={`w-full py-3 rounded-xl text-xs font-black transition-all mt-4 flex items-center justify-center gap-1.5 active:scale-95 ${
                 dailyChallengeCompleted
@@ -2816,7 +2830,13 @@ export function SocialFeed() {
                   : "sanctuary-btn-primary"
               }`}
             >
-              <span>{dailyChallengeCompleted ? "تم إنجاز التحدي بنجاح" : "تأكيد إتمام التحدي"}</span>
+              <span>
+                {dailyChallengeCompleted
+                  ? "تم إنجاز التحدي بنجاح"
+                  : hasPostedToday
+                    ? "استلام مكافأة التحدي (+50)"
+                    : "شارك منشوراً اليوم لإتمام التحدي"}
+              </span>
             </button>
             <p className="text-center text-[10px] text-muted-foreground font-bold mt-2">
               يحصل منجز التحدي على +50 نقطة

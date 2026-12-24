@@ -45,7 +45,6 @@ const STATIC_CORE: BackgroundItem[] = [
   { type: "image", src: "https://images.pexels.com/photos/247599/pexels-photo-247599.jpeg", poster: "", tags: ["نهر", "غابة", "طبيعة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/624015/pexels-photo-624015.jpeg", poster: "", tags: ["قطب", "ثلج", "شتاء", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/2365457/pexels-photo-2365457.jpeg", poster: "", tags: ["بطريق", "قطب", "حيوان", "طولي"] },
-  { type: "image", src: "https://images.pexels.com/photos/355241/pexels-photo-355241.jpeg", poster: "", tags: ["تزلج", "ثلج", "رياضة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/547115/pexels-photo-547115.jpeg", poster: "", tags: ["ثلج", "أبيض", "شتاء", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/3639540/pexels-photo-3639540.jpeg", poster: "", tags: ["برد", "ثلج", "قطب", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg", poster: "", tags: ["مكة", "كعبة", "إسلامي", "طولي"] },
@@ -69,11 +68,9 @@ const STATIC_CORE: BackgroundItem[] = [
   // تكرار للأقسام لزيادة العدد لخدمة البحث الذكي
   { type: "image", src: "https://images.pexels.com/photos/1103970/pexels-photo-1103970.jpeg", poster: "", tags: ["ريف", "هدوء", "طبيعة", "سلام", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/911738/pexels-photo-911738.jpeg", poster: "", tags: ["طريق", "سفر", "مغامرة", "أفق", "طولي"] },
-  { type: "image", src: "https://images.pexels.com/photos/459225/pexels-photo-459225.jpeg", poster: "", tags: ["حيوان", "برية", "نمر", "قوة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/355242/pexels-photo-355242.jpeg", poster: "", tags: ["شمس", "أفق", "بحر", "غروب", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/147411/italy-mountains-dawn-daybreak-147411.jpeg", poster: "", tags: ["جبال_الألب", "إيطاليا", "شروق", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/1433052/pexels-photo-1433052.jpeg", poster: "", tags: ["شلال", "منظر_خلاب", "ماء", "نقاء", "طولي"] },
-  { type: "image", src: "https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg", poster: "", tags: ["كلب", "أليف", "لطيف", "طبيعة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/1619317/pexels-photo-1619317.jpeg", poster: "", tags: ["جبال_صخرية", "عظمة", "طبيعة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/247502/pexels-photo-247502.jpeg", poster: "", tags: ["شاطئ_منعزل", "استجمام", "بحر", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/326055/pexels-photo-326055.jpeg", poster: "", tags: ["فراشة", "طبيعة", "ألوان", "حياة", "طولي"] },
@@ -90,23 +87,37 @@ const STATIC_CORE: BackgroundItem[] = [
   { type: "image", src: "https://images.pexels.com/photos/358457/pexels-photo-358457.jpeg", poster: "", tags: ["بحيرة", "جبل", "انعكاس", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/248159/pexels-photo-248159.jpeg", poster: "", tags: ["طبيعة", "أخضر", "حديقة", "طولي"] },
   { type: "image", src: "https://images.pexels.com/photos/1563355/pexels-photo-1563355.jpeg", poster: "", tags: ["غابة", "أشجار", "شروق", "طولي"] },
-  { type: "image", src: "https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg", poster: "", tags: ["كلب", "أليف", "لطيف", "طبيعة"] },
-  { type: "image", src: "https://images.pexels.com/photos/1619317/pexels-photo-1619317.jpeg", poster: "", tags: ["جبال_صخرية", "عظمة", "طبيعة"] },
-  { type: "image", src: "https://images.pexels.com/photos/247502/pexels-photo-247502.jpeg", poster: "", tags: ["شاطئ_منعزل", "استجمام", "بحر"] },
-  { type: "image", src: "https://images.pexels.com/photos/326055/pexels-photo-326055.jpeg", poster: "", tags: ["فراشة", "طبيعة", "ألوان", "حياة"] },
-  { type: "image", src: "https://images.pexels.com/photos/1133957/pexels-photo-1133957.jpeg", poster: "", tags: ["بحر", "أزرق", "عمق", "محيط"] },
-  { type: "image", src: "https://images.pexels.com/photos/1563356/pexels-photo-1563356.jpeg", poster: "", tags: ["غابة_صنوبر", "رائحة_المنظر", "أخضر"] },
-  { type: "image", src: "https://images.pexels.com/photos/302804/pexels-photo-302804.jpeg", poster: "", tags: ["رمل", "بحر", "أقدام", "ذكرى"] },
-  { type: "image", src: "https://images.pexels.com/photos/459203/pexels-photo-459203.jpeg", poster: "", tags: ["جبال_ثلجية", "برد", "شتاء"] },
-  { type: "image", src: "https://images.pexels.com/photos/440731/pexels-photo-440731.jpeg", poster: "", tags: ["ماء", "نقاء", "طبيعة", "هدوء"] },
 ];
 
+const BLOCKED_BACKGROUND_URLS = new Set<string>([
+  "https://images.pexels.com/photos/1108099/pexels-photo-1108099.jpeg",
+  "https://images.pexels.com/photos/459225/pexels-photo-459225.jpeg",
+  "https://images.pexels.com/photos/355241/pexels-photo-355241.jpeg",
+]);
+
+function dedupeBackgrounds(items: BackgroundItem[]): BackgroundItem[] {
+  const bySrc = new Map<string, BackgroundItem>();
+  for (const item of items) {
+    if (!item.src || BLOCKED_BACKGROUND_URLS.has(item.src)) continue;
+    const existing = bySrc.get(item.src);
+    if (!existing) {
+      bySrc.set(item.src, {
+        ...item,
+        tags: item.tags ? Array.from(new Set(item.tags)) : undefined,
+      });
+    } else if (item.tags && item.tags.length > 0) {
+      existing.tags = Array.from(new Set([...(existing.tags || []), ...item.tags]));
+    }
+  }
+  return Array.from(bySrc.values());
+}
+
 /** مكتبة ثابتة: التحرير اليدوي + ~2950 صورة طبيعية طولية من Pexels (ملف مُولَّد) */
-export const STATIC_BACKGROUNDS: BackgroundItem[] = [
+export const STATIC_BACKGROUNDS: BackgroundItem[] = dedupeBackgrounds([
   ...STATIC_CORE,
   ...PEXELS_PORTRAIT_NATURE_BACKGROUNDS,
   ...VARIED_CATEGORIES_BACKGROUNDS,
-];
+]);
 
 export const STATIC_VIDEOS: BackgroundItem[] = [
   {

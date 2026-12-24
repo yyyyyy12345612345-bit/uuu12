@@ -1,25 +1,40 @@
 import crypto from "crypto";
 
-const SECRET = process.env.OTP_SECRET || "quran-app-otp-secret-key-2026";
 const OTP_EXPIRY_MS = 5 * 60 * 1000;
 const WINDOW_MS = OTP_EXPIRY_MS;
+const RESET_TOKEN_EXPIRY_MS = 15 * 60 * 1000;
+
+function getOtpSecret(): string {
+  const secret = process.env.OTP_SECRET?.trim();
+  if (!secret) {
+    throw new Error("Server configuration error: OTP_SECRET environment variable is not set.");
+  }
+  return secret;
+}
 
 function safeEqual(a: string, b: string): boolean {
   if (typeof a !== "string" || typeof b !== "string") return false;
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+  const hashA = crypto.createHash("sha256").update(a, "utf8").digest();
+  const hashB = crypto.createHash("sha256").update(b, "utf8").digest();
+  return crypto.timingSafeEqual(hashA, hashB);
 }
 
-function getTimeSlot(): number {
+export function getTimeSlot(): number {
   return Math.floor(Date.now() / WINDOW_MS);
 }
 
-function generateCode(email: string, slot: number): string {
-  const hash = crypto.createHmac("sha256", SECRET).update(`${email.toLowerCase()}:${slot}`).digest("hex");
+export function generateCode(email: string, slot: number = getTimeSlot()): string {
+  const secret = getOtpSecret();
+  const hash = crypto
+    .createHmac("sha256", secret)
+    .update(`${email.toLowerCase().trim()}:${slot}`)
+    .digest("hex");
   const num = parseInt(hash.slice(0, 8), 16) % 1000000;
   return num.toString().padStart(6, "0");
+}
+
+export function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token, "utf8").digest("hex");
 }
 
 export function setOtp(_key: string, _code: string) {
@@ -29,6 +44,7 @@ export function setOtp(_key: string, _code: string) {
 export function verifyOtp(email: string, code: string): boolean {
   const emailLower = email.toLowerCase().trim();
   const cleanCode = String(code || "").trim();
+  if (!cleanCode) return false;
   const current = getTimeSlot();
   // Constant-time comparison across current and previous 5-min window
   for (const slot of [current, current - 1]) {
@@ -38,8 +54,9 @@ export function verifyOtp(email: string, code: string): boolean {
 }
 
 export function createSignedToken(email: string, code: string): string {
-  const payload = `${email.toLowerCase()}:${code}:${Date.now() + OTP_EXPIRY_MS}`;
-  const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+  const secret = getOtpSecret();
+  const payload = `${email.toLowerCase().trim()}:${code}:${Date.now() + OTP_EXPIRY_MS}`;
+  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
   const encoded = Buffer.from(payload).toString("base64url");
   return `${encoded}.${sig}`;
 }
@@ -47,12 +64,14 @@ export function createSignedToken(email: string, code: string): string {
 export function verifySignedToken(token: string): { email: string; code: string } | null {
   try {
     if (!token || typeof token !== "string") return null;
+    const secret = getOtpSecret();
     const parts = token.split(".");
     if (parts.length !== 2) return null;
     const payload = Buffer.from(parts[0], "base64url").toString("utf-8");
-    const expectedSig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+    const expectedSig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
     if (!safeEqual(parts[1], expectedSig)) return null;
     const [email, code, expiryStr] = payload.split(":");
+    if (!email || !code || !expiryStr) return null;
     if (Date.now() > parseInt(expiryStr, 10)) return null;
     return { email, code };
   } catch {
@@ -60,12 +79,12 @@ export function verifySignedToken(token: string): { email: string; code: string 
   }
 }
 
-const RESET_TOKEN_EXPIRY_MS = 15 * 60 * 1000;
-
 export function createResetToken(uid: string): string {
+  const secret = getOtpSecret();
   const expiry = Date.now() + RESET_TOKEN_EXPIRY_MS;
-  const payload = `reset:${uid}:${expiry}`;
-  const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+  const nonce = crypto.randomBytes(8).toString("hex");
+  const payload = `reset:${uid}:${expiry}:${nonce}`;
+  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
   const encoded = Buffer.from(payload).toString("base64url");
   return `${encoded}.${sig}`;
 }
@@ -73,10 +92,11 @@ export function createResetToken(uid: string): string {
 export function verifyResetToken(token: string): string | null {
   try {
     if (!token || typeof token !== "string") return null;
+    const secret = getOtpSecret();
     const parts = token.split(".");
     if (parts.length !== 2) return null;
     const payload = Buffer.from(parts[0], "base64url").toString("utf-8");
-    const expectedSig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
+    const expectedSig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
     if (!safeEqual(parts[1], expectedSig)) return null;
     const [prefix, uid, expiryStr] = payload.split(":");
     if (prefix !== "reset" || !uid || !expiryStr) return null;

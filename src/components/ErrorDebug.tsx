@@ -1,11 +1,19 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 
 export function ErrorDebug() {
+  const [enabled, setEnabled] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
+    const isDebugActive =
+      process.env.NODE_ENV === "development" ||
+      (typeof window !== "undefined" && window.location.search.includes("debug=1"));
+
+    if (!isDebugActive) return;
+    setEnabled(true);
+
     const orig = console.error;
     console.error = (...args: any[]) => {
       setErrors(prev => {
@@ -33,13 +41,26 @@ export function ErrorDebug() {
       });
       orig.apply(console, args);
     };
-    window.addEventListener("error", (e) => {
+
+    const handleError = (e: ErrorEvent) => {
       setErrors(prev => [`[Error] ${e.message}`, ...prev].slice(0, 20));
-    });
-    window.addEventListener("unhandledrejection", (e) => {
+    };
+
+    const handleUnhandledRejection = (e: PromiseRejectionEvent) => {
       setErrors(prev => [`[Unhandled] ${e.reason?.message || e.reason}`, ...prev].slice(0, 20));
-    });
+    };
+
+    window.addEventListener("error", handleError);
+    window.addEventListener("unhandledrejection", handleUnhandledRejection);
+
+    return () => {
+      console.error = orig;
+      window.removeEventListener("error", handleError);
+      window.removeEventListener("unhandledrejection", handleUnhandledRejection);
+    };
   }, []);
+
+  if (!enabled) return null;
 
   if (!show) return <button onClick={() => setShow(true)} className="fixed bottom-2 left-2 z-[9999] bg-red-600/70 text-white text-xs px-2 py-0.5 rounded">!</button>;
   return <div className="fixed bottom-0 left-0 right-0 z-[9999] bg-black/90 text-white text-xs p-2 max-h-40 overflow-y-auto font-mono" dir="ltr">

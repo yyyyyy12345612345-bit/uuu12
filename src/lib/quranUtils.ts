@@ -9,7 +9,11 @@ export const getAudioUrl = (surahId: number, ayahId: number, reciterId: string, 
   
   // Primary: Try EveryAyah if available
   if (reciter?.everyAyahFolder) {
-    return `https://everyayah.com/data/${reciter.everyAyahFolder}/${ayahSlug}.mp3`;
+    const encodedFolder = reciter.everyAyahFolder
+      .split("/")
+      .map((segment) => encodeURIComponent(segment))
+      .join("/");
+    return `https://everyayah.com/data/${encodedFolder}/${ayahSlug}.mp3`;
   }
 
   // Support Direct Server / Archive.org / MP3Quran surah audio
@@ -18,7 +22,10 @@ export const getAudioUrl = (surahId: number, ayahId: number, reciterId: string, 
   }
 
   if (reciter?.mp3quranServer) {
-    const srv = reciter.mp3quranServer.replace(/^https?:\/\//, "");
+    const srv = reciter.mp3quranServer
+      .replace(/^https?:\/\//, "")
+      .replace(/\/+/g, "/")
+      .replace(/\/$/, "");
     return `https://${srv}/${pad(surahId)}.mp3`;
   }
 
@@ -28,6 +35,7 @@ export const getAudioUrl = (surahId: number, ayahId: number, reciterId: string, 
 
 // Global in-memory cache for verse durations by reciter
 const durationCache = new Map<string, number>();
+const durationExactCache = new Map<string, boolean>();
 
 export function getReciterSpeedFactor(reciterId: string): { isMujawwad: boolean; secPerWord: number; pauseSec: number } {
   const reciter = RECITERS.find(r => r.id === reciterId);
@@ -66,10 +74,14 @@ export async function fetchBatchVerseDurations(
   // Check if all are cached
   const allCached: Record<number, number> = {};
   let allHit = true;
+  let allCachedExact = true;
   for (let i = startAyah; i <= endAyah; i++) {
     const k = `${reciterId}:${surahId}:${i}`;
     if (durationCache.has(k)) {
       allCached[i] = durationCache.get(k)!;
+      if (durationExactCache.get(k) === false) {
+        allCachedExact = false;
+      }
     } else {
       allHit = false;
       break;
@@ -78,7 +90,7 @@ export async function fetchBatchVerseDurations(
 
   if (allHit) {
     const total = Object.values(allCached).reduce((s, d) => s + d, 0);
-    return { durations: allCached, totalDuration: Math.round(total * 100) / 100, exact: true };
+    return { durations: allCached, totalDuration: Math.round(total * 100) / 100, exact: allCachedExact };
   }
 
   // Call batch API
@@ -93,17 +105,20 @@ export async function fetchBatchVerseDurations(
       if (res.ok) {
         const data = await res.json();
         if (data?.durations && data?.totalDuration != null) {
+          const isExact = Boolean(data.exact);
           // Cache all results
           for (const [ayahIdStr, dur] of Object.entries(data.durations)) {
             const ayahId = parseInt(ayahIdStr, 10);
             if (typeof dur === "number" && dur > 0) {
-              durationCache.set(`${reciterId}:${surahId}:${ayahId}`, dur as number);
+              const cacheKey = `${reciterId}:${surahId}:${ayahId}`;
+              durationCache.set(cacheKey, dur as number);
+              durationExactCache.set(cacheKey, isExact);
             }
           }
           return {
             durations: data.durations,
             totalDuration: data.totalDuration,
-            exact: data.exact,
+            exact: isExact,
           };
         }
       }
@@ -115,19 +130,29 @@ export async function fetchBatchVerseDurations(
   // Fallback: fetch one by one
   const durations: Record<number, number> = {};
   let totalDuration = 0;
+  let allExact = true;
   for (let i = startAyah; i <= endAyah; i++) {
-    const dur = await fetchExactVerseDuration(surahId, i, reciterId);
+    const { duration: dur, exact } = await fetchExactVerseDurationInternal(surahId, i, reciterId);
     durations[i] = dur;
     totalDuration += dur;
+    if (!exact) allExact = false;
   }
 
-  return { durations, totalDuration: Math.round(totalDuration * 100) / 100, exact: true };
+  return { durations, totalDuration: Math.round(totalDuration * 100) / 100, exact: allExact };
 }
 
-export async function fetchExactVerseDuration(surahId: number, ayahId: number, reciterId: string, verseText?: string): Promise<number> {
+async function fetchExactVerseDurationInternal(
+  surahId: number,
+  ayahId: number,
+  reciterId: string,
+  verseText?: string
+): Promise<{ duration: number; exact: boolean }> {
   const cacheKey = `${reciterId}:${surahId}:${ayahId}`;
   if (durationCache.has(cacheKey)) {
-    return durationCache.get(cacheKey)!;
+    return {
+      duration: durationCache.get(cacheKey)!,
+      exact: durationExactCache.get(cacheKey) ?? true,
+    };
   }
 
   const reciter = RECITERS.find(r => r.id === reciterId);
@@ -135,7 +160,8 @@ export async function fetchExactVerseDuration(surahId: number, ayahId: number, r
   if (isSurahLevel) {
     const dur = estimateVerseDurationFallback(verseText || "", reciterId);
     durationCache.set(cacheKey, dur);
-    return dur;
+    durationExactCache.set(cacheKey, false);
+    return { duration: dur, exact: false };
   }
 
   // 1. PRIMARY: Server-side MP3 parser API (highest precision — downloads actual file)
@@ -147,7 +173,8 @@ export async function fetchExactVerseDuration(surahId: number, ayahId: number, r
         const data = await res.json();
         if (data?.duration && typeof data.duration === "number" && data.exact) {
           durationCache.set(cacheKey, data.duration);
-          return data.duration;
+          durationExactCache.set(cacheKey, true);
+          return { duration: data.duration, exact: true };
         }
       }
     } catch {}
@@ -182,7 +209,8 @@ export async function fetchExactVerseDuration(surahId: number, ayahId: number, r
 
       if (dur > 0) {
         durationCache.set(cacheKey, dur);
-        return dur;
+        durationExactCache.set(cacheKey, true);
+        return { duration: dur, exact: true };
       }
     } catch {}
   }
@@ -190,7 +218,13 @@ export async function fetchExactVerseDuration(surahId: number, ayahId: number, r
   // 3. LAST RESORT: word-count estimation
   const fallback = estimateVerseDurationFallback(verseText || "", reciterId);
   durationCache.set(cacheKey, fallback);
-  return fallback;
+  durationExactCache.set(cacheKey, false);
+  return { duration: fallback, exact: false };
+}
+
+export async function fetchExactVerseDuration(surahId: number, ayahId: number, reciterId: string, verseText?: string): Promise<number> {
+  const result = await fetchExactVerseDurationInternal(surahId, ayahId, reciterId, verseText);
+  return result.duration;
 }
 
 /**
@@ -230,15 +264,74 @@ export function findShortsOptimalEndAyah(
   startAyah: number,
   reciterId: string,
   durationsCache: Record<string, number> = {},
-  maxTargetSec = 179
+  maxTargetSec = 179,
+  surahId?: number | string
 ): { optimalEndAyah: number; calculatedDuration: number } {
+  let effectiveSurahId = surahId != null ? String(surahId) : undefined;
+
+  // Backwards compatibility for callers that pass durationsCache keyed as
+  // `${reciterId}:${surahId}:${ayahId}` or `${reciterId}_${surahId}_${ayahId}` without surahId arg
+  if (!effectiveSurahId) {
+    const colonPrefix = `${reciterId}:`;
+    const underscorePrefix = `${reciterId}_`;
+    const cacheKeys = Object.keys(durationsCache);
+    for (let i = cacheKeys.length - 1; i >= 0; i--) {
+      const key = cacheKeys[i];
+      let rest: string | null = null;
+      if (key.startsWith(colonPrefix)) {
+        rest = key.slice(colonPrefix.length);
+        const match = /^(\d+):(\d+)$/.exec(rest);
+        if (match && Number(match[2]) === startAyah) {
+          effectiveSurahId = match[1];
+          break;
+        }
+      } else if (key.startsWith(underscorePrefix)) {
+        rest = key.slice(underscorePrefix.length);
+        const match = /^(\d+)_(\d+)$/.exec(rest);
+        if (match && Number(match[2]) === startAyah) {
+          effectiveSurahId = match[1];
+          break;
+        }
+      }
+    }
+    if (!effectiveSurahId) {
+      for (let i = cacheKeys.length - 1; i >= 0; i--) {
+        const key = cacheKeys[i];
+        if (key.startsWith(colonPrefix)) {
+          const match = /^(\d+):(\d+)$/.exec(key.slice(colonPrefix.length));
+          if (match) {
+            effectiveSurahId = match[1];
+            break;
+          }
+        } else if (key.startsWith(underscorePrefix)) {
+          const match = /^(\d+)_(\d+)$/.exec(key.slice(underscorePrefix.length));
+          if (match) {
+            effectiveSurahId = match[1];
+            break;
+          }
+        }
+      }
+    }
+  }
+
   let runningSec = 0;
   let optimalEndAyah = startAyah;
 
   for (const v of verses) {
     if (v.id < startAyah) continue;
-    const cacheKey = `${reciterId}_${v.id}`;
-    const dur = durationsCache[cacheKey] || estimateVerseDurationFallback(v.text || "", reciterId);
+    let cachedDur: number | undefined;
+    if (effectiveSurahId !== undefined) {
+      const colonKey = `${reciterId}:${effectiveSurahId}:${v.id}`;
+      const underscoreKey = `${reciterId}_${effectiveSurahId}_${v.id}`;
+      cachedDur =
+        durationsCache[colonKey] ??
+        durationsCache[underscoreKey] ??
+        durationCache.get(colonKey);
+    }
+    if (cachedDur === undefined) {
+      cachedDur = durationsCache[`${reciterId}_${v.id}`];
+    }
+    const dur = cachedDur || estimateVerseDurationFallback(v.text || "", reciterId);
     if (runningSec + dur <= maxTargetSec) {
       runningSec += dur;
       optimalEndAyah = v.id;
@@ -325,12 +418,14 @@ export async function fetchVerseDetails(verseKey: string) {
 
   try {
     const response = await fetch(`${API_ROOT}/verses/by_key/${verseKey}?fields=text_uthmani`);
-    const data = await response.json();
-    return data.verse;
+    if (response.ok) {
+      const data = await response.json();
+      return data.verse ?? null;
+    }
   } catch (error) {
     console.error("Error fetching verse text:", error);
-    return null;
   }
+  return null;
 }
 
 /**

@@ -38,13 +38,23 @@ export const FFMPEG_THREADS = process.env.FFMPEG_THREADS || ""; // فاضي = ا
 export const OUTPUT_FPS = parseInt(process.env.OUTPUT_FPS || "0", 10);
 
 // مسارات /debug/* مقفولة افتراضياً. فعّلها بـ ENABLE_DEBUG=1 (وتتطلب API key لو متحدد).
-// أقصى حجم فيديو بنحاول نرفعه لتليجرام (بوت تليجرام حده 50MB). فوق كده بنتخطى الرفع بدل ما نضيّع وقت.
-export const TELEGRAM_MAX_MB = parseInt(process.env.TELEGRAM_MAX_MB || "49", 10);
+// أقصى حجم فيديو بنحاول نرفعه لتليجرام: Bot API getFile بيفشل فوق 20MB (فـ /telegram-proxy بيرجع 404).
+export const TELEGRAM_MAX_MB = parseInt(process.env.TELEGRAM_MAX_MB || "19", 10);
 
 export const ENABLE_DEBUG = process.env.ENABLE_DEBUG === "1";
 
 // أقصى حجم تحميل لأي ملف (ميجابايت) — يحمي الديسك من روابط ضخمة
 export const MAX_DOWNLOAD_MB = parseInt(process.env.MAX_DOWNLOAD_MB || "400", 10);
+
+// أقصى مساحة لكاش الخلفيات بالبايت (الافتراضي 1.5GB)
+export const BG_CACHE_MAX_BYTES = parseInt(
+  process.env.BG_CACHE_MAX_BYTES || String(Math.round(1.5 * 1024 * 1024 * 1024)),
+  10
+);
+
+// نطاقات CORS إضافية مسموحة عبر متغير البيئة (مفصولة بفاصلة)
+export const EXTRA_CORS_ORIGINS = (process.env.EXTRA_CORS_ORIGINS || "")
+  .split(",").map(s => s.trim()).filter(Boolean);
 
 // نطاقات إضافية مسموحة بدون تعديل الكود (مفصولة بفاصلة) — مفيد للاختبار المحلي
 export const EXTRA_ALLOWED_DOMAINS = (process.env.EXTRA_ALLOWED_DOMAINS || "")
@@ -71,9 +81,13 @@ export const LIMITS = {
   MAX_VERSE_TEXT_LEN: 2000,
   MAX_TRANSLATION_LEN: 2000,
   MAX_HANDLE_LEN: 60,
+  MAX_SURAH_NAME_LEN: 120,
+  MAX_RECITER_NAME_LEN: 150,
+  MAX_DETOX_TITLE_LEN: 200,
   JOB_TTL_MS: 2 * 60 * 60 * 1000, // مدة بقاء الـ job في الذاكرة بعد اكتماله
   OUTPUT_TTL_MS: 2 * 60 * 60 * 1000, // مدة بقاء ملف الفيديو الناتج على الديسك
   BG_CACHE_MAX_FILES: 40, // أقصى عدد فيديوهات خلفية مخزّنة (LRU بسيط)
+  BG_CACHE_MAX_BYTES,
   MAX_BACKGROUND_URLS: 30,
 };
 
@@ -136,7 +150,7 @@ export const SHEIKH_ASSETS = {
     nameAr: "الشيخ محمد صديق المنشاوي",
     nameEn: "Mohammad Siddiq Al-Minshawi",
     photoUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782848606/%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_filgf2.jpg",
-    calligraphyUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782885918/%D8%AA%D9%88%D9%82%D9%8A%D8%B9_%D8%A7%D9%84%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8Side_u3ytsf.png"
+    calligraphyUrl: "https://res.cloudinary.com/dtuyo4gqm/image/upload/v1782885918/%D8%AA%D9%88%D9%82%D9%8A%D8%B9_%D8%A7%D9%84%D9%85%D9%86%D8%B4%D8%A7%D9%88%D9%8A_u3ytsf.png"
   },
   yasser: {
     id: "yasser",

@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { getAdminApp } from "@/lib/firebaseAdmin";
 import admin from "firebase-admin";
-import { validateVideoUrl } from "@/lib/publishLogger";
+import {
+  validateVideoUrl,
+  validateSafeExternalUrl,
+  fetchWithSafeRedirects,
+} from "@/lib/publishLogger";
 import { verifyAdminRequest } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +70,7 @@ export async function GET(request: Request) {
 /**
  * 🛠️ POST /api/publish/diagnostics
  * أدوات تشخيص فورية:
- * 1. action: "test_url" -> يفحص رابط الفيديو (HEAD + Content-Type + Size + Speed)
+ * 1. action: "test_url" -> يفحص رابط الفيديو (SSRF + HEAD + Content-Type + Size + Speed)
  * 2. action: "test_webhook" -> يرسل payload تجريبي لـ Make.com ويقيس زمن الاستجابة والنتيجة
  */
 export async function POST(request: Request) {
@@ -80,7 +84,7 @@ export async function POST(request: Request) {
     const { action, videoUrl } = body;
 
     if (action === "test_url") {
-      if (!videoUrl) {
+      if (!videoUrl || typeof videoUrl !== "string") {
         return NextResponse.json({ error: "videoUrl مطلوب للفحص" }, { status: 400 });
       }
 
@@ -101,12 +105,20 @@ export async function POST(request: Request) {
     }
 
     if (action === "test_webhook") {
-      // 🔒 Only test server-configured Make webhook URL (prevents SSRF via arbitrary webhookUrl)
+      // Only test server-configured Make webhook URL (prevents SSRF via arbitrary webhookUrl)
       const targetUrl =
-        process.env.MAKE_WEBHOOK_URL ||
-        process.env.MAKE_YOUTUBE_WEBHOOK_URL;
+        process.env.MAKE_WEBHOOK_URL?.trim() ||
+        process.env.MAKE_YOUTUBE_WEBHOOK_URL?.trim();
       if (!targetUrl) {
-        return NextResponse.json({ error: "MAKE_WEBHOOK_URL غير مضبوط في متغيرات البيئة" }, { status: 400 });
+        return NextResponse.json(
+          { error: "MAKE_WEBHOOK_URL غير مضبوط في متغيرات البيئة" },
+          { status: 400 }
+        );
+      }
+
+      const safeCheck = validateSafeExternalUrl(targetUrl);
+      if (!safeCheck.ok) {
+        return NextResponse.json({ error: safeCheck.error }, { status: 400 });
       }
 
       const startTime = Date.now();
@@ -118,7 +130,7 @@ export async function POST(request: Request) {
           message: "فحص اتصال تجريبي لنظام الويب هوك",
         };
 
-        const res = await fetch(targetUrl, {
+        const { response: res } = await fetchWithSafeRedirects(safeCheck.url.toString(), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(testPayload),
@@ -130,7 +142,6 @@ export async function POST(request: Request) {
         return NextResponse.json({
           success: true,
           action: "test_webhook",
-          webhookUrl: targetUrl,
           statusCode: res.status,
           statusText: res.statusText,
           responseTimeMs,
@@ -143,7 +154,6 @@ export async function POST(request: Request) {
         return NextResponse.json({
           success: false,
           action: "test_webhook",
-          webhookUrl: targetUrl,
           responseTimeMs: Date.now() - startTime,
           error: err.message,
           analysis: `❌ فشل الاتصال برابط الويب هوك: ${err.message}`,

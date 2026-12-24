@@ -12,6 +12,27 @@ interface VerseDetailsModalProps {
   surahName: string;
 }
 
+const ALLOWED_TAFSIR_TAGS = new Set(["em", "b", "strong", "p", "br", "span", "mark"]);
+
+function sanitizeSafeHtml(rawHtml: string): string {
+  if (!rawHtml) return "";
+  let clean = rawHtml.replace(
+    /<(script|iframe|style|object|embed|svg|math|form|input|button|textarea|select|link|meta|base)[^>]*>[\s\S]*?<\/\1>/gi,
+    ""
+  );
+  clean = clean.replace(
+    /<\/?(script|iframe|style|object|embed|svg|math|form|input|button|textarea|select|link|meta|base)[^>]*>/gi,
+    ""
+  );
+  clean = clean.replace(/<\/?([a-zA-Z0-9-]+)(?:\s+[^>]*)?\/?>/g, (match, tagName: string) => {
+    const tag = tagName.toLowerCase();
+    if (!ALLOWED_TAFSIR_TAGS.has(tag)) return "";
+    if (tag === "br") return "<br />";
+    return match.startsWith("</") ? `</${tag}>` : `<${tag}>`;
+  });
+  return clean.replace(/javascript\s*:/gi, "");
+}
+
 function renderVerseWithLafzAlJalalah(text: string) {
   if (!text) return null;
   return text.split(/(\s+)/).map((part, idx) => {
@@ -307,7 +328,7 @@ export function VerseDetailsModal({ verseKey, onClose, surahName }: VerseDetails
                     ) : (
                       <div
                         className="text-base md:text-lg leading-[2.15] text-foreground/90 font-arabic font-normal text-justify"
-                        dangerouslySetInnerHTML={{ __html: tafsirText }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeSafeHtml(tafsirText) }}
                       />
                     )}
                   </div>
