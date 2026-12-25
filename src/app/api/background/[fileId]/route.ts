@@ -4,6 +4,7 @@ export const runtime = "edge";
 
 interface CacheEntry {
   url: string;
+  fileSize: number;
   expiresAt: number;
 }
 
@@ -11,7 +12,7 @@ const urlCache = new Map<string, CacheEntry>();
 const CACHE_DURATION_MS = 50 * 60 * 1000; // 50 minutes (Telegram links expire in 60 min)
 const MAX_CACHE_ENTRIES = 500;
 
-function setCachedUrl(fileId: string, url: string, now: number) {
+function setCachedUrl(fileId: string, url: string, fileSize: number, now: number) {
   if (urlCache.has(fileId)) {
     urlCache.delete(fileId);
   } else if (urlCache.size >= MAX_CACHE_ENTRIES) {
@@ -24,18 +25,18 @@ function setCachedUrl(fileId: string, url: string, now: number) {
       if (oldestKey !== undefined) urlCache.delete(oldestKey);
     }
   }
-  urlCache.set(fileId, { url, expiresAt: now + CACHE_DURATION_MS });
+  urlCache.set(fileId, { url, fileSize, expiresAt: now + CACHE_DURATION_MS });
 }
 
 async function resolveTelegramDownloadUrl(
   cleanFileId: string,
   token: string,
   forceRefresh = false
-): Promise<{ ok: true; url: string } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; url: string; fileSize: number } | { ok: false; status: number; error: string }> {
   const now = Date.now();
   const cached = !forceRefresh ? urlCache.get(cleanFileId) : undefined;
   if (cached && cached.expiresAt > now) {
-    return { ok: true, url: cached.url };
+    return { ok: true, url: cached.url, fileSize: cached.fileSize };
   }
 
   const getFileUrl = `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(cleanFileId)}`;
@@ -52,10 +53,11 @@ async function resolveTelegramDownloadUrl(
   }
 
   const filePath = String(fileData.result.file_path);
+  const fileSize = Number(fileData.result.file_size || 0);
   const directDownloadUrl = `https://api.telegram.org/file/bot${token}/${filePath}`;
-  setCachedUrl(cleanFileId, directDownloadUrl, now);
+  setCachedUrl(cleanFileId, directDownloadUrl, fileSize, now);
 
-  return { ok: true, url: directDownloadUrl };
+  return { ok: true, url: directDownloadUrl, fileSize };
 }
 
 export async function GET(
@@ -95,6 +97,7 @@ export async function GET(
     if (!resolved.ok) {
       return NextResponse.json({ error: resolved.error }, { status: resolved.status });
     }
+    let resolvedFileSize = resolved.fileSize;
 
     const upstreamHeaders: Record<string, string> = {};
     const rangeHeader = request.headers.get("range");
@@ -107,9 +110,11 @@ export async function GET(
     // If a cached Telegram path expired early, refresh once and retry
     if ((videoRes.status === 404 || videoRes.status === 410) && urlCache.has(cleanFileId)) {
       urlCache.delete(cleanFileId);
-      resolved = await resolveTelegramDownloadUrl(cleanFileId, token, true);
-      if (resolved.ok) {
-        videoRes = await fetch(resolved.url, { headers: upstreamHeaders });
+      const refreshed = await resolveTelegramDownloadUrl(cleanFileId, token, true);
+      if (refreshed.ok) {
+        resolved = refreshed;
+        resolvedFileSize = refreshed.fileSize;
+        videoRes = await fetch(refreshed.url, { headers: upstreamHeaders });
       }
     }
 
@@ -121,14 +126,24 @@ export async function GET(
     }
 
     const responseHeaders = new Headers();
-    responseHeaders.set("Content-Type", videoRes.headers.get("content-type") || "video/mp4");
-    responseHeaders.set("Accept-Ranges", videoRes.headers.get("accept-ranges") || "bytes");
-    responseHeaders.set("Cache-Control", "public, max-age=86400");
+    responseHeaders.set("Content-Type", "video/mp4");
+    responseHeaders.set("Accept-Ranges", "bytes");
+    // CRITICAL: Never allow Vercel Edge CDN to cache 206 Partial Content or Range probes (e.g. bytes=0-1)
+    // under the full-file URL, which previously poisoned full MP4 downloads and caused "moov atom not found"!
+    responseHeaders.set("Cache-Control", "private, no-store, no-transform");
+    responseHeaders.set("CDN-Cache-Control", "no-store");
+    responseHeaders.set("Vercel-CDN-Cache-Control", "no-store");
+    responseHeaders.set("Vary", "Range");
     responseHeaders.set("Access-Control-Allow-Origin", "*");
+    if (resolvedFileSize > 0) {
+      responseHeaders.set("X-File-Size", String(resolvedFileSize));
+    }
 
     const contentLength = videoRes.headers.get("content-length");
     if (contentLength && contentLength.trim() !== "") {
       responseHeaders.set("Content-Length", contentLength);
+    } else if (!rangeHeader && resolvedFileSize > 0) {
+      responseHeaders.set("Content-Length", String(resolvedFileSize));
     }
 
     const contentRange = videoRes.headers.get("content-range");

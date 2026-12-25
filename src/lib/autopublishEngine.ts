@@ -538,9 +538,13 @@ async function fetchSurahVerses(
 
 async function isVideoUrlLive(url: string): Promise<boolean> {
   try {
-    const res = await fetch(url, {
+    // Use isolated query param on /api/background/ probes so Range: bytes=0-1 never collides with full-file CDN cache
+    const probeUrl = url.includes("/api/background/")
+      ? `${url}${url.includes("?") ? "&" : "?"}_probe=1`
+      : url;
+    const res = await fetch(probeUrl, {
       method: "GET",
-      headers: { Range: "bytes=0-1" },
+      headers: { Range: "bytes=0-1", "Cache-Control": "no-cache" },
       signal: AbortSignal.timeout(8000),
     });
     if (res.body) {
