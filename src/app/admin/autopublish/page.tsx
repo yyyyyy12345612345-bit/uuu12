@@ -257,6 +257,7 @@ export default function AutoPublishAdminPage() {
         workerUrl: res.config.workerUrl,
         enabledReciterIds: res.config.enabledReciterIds,
         portraitTemplate: res.config.portraitTemplate,
+        thumbnailStyle: res.config.thumbnailStyle || "auto",
         landscapeMultiBgCount: res.config.landscapeMultiBgCount,
         landscapeBackgroundOnly: res.config.landscapeBackgroundOnly,
       });
@@ -1116,6 +1117,66 @@ export default function AutoPublishAdminPage() {
                     </span>
                   </div>
                 )}
+
+                {/* Viral Nostalgic Thumbnail Scene Picker */}
+                <div className="space-y-2.5 pt-2 border-t border-border">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-black text-foreground block">
+                        ستايل مشهد البداية والصورة المصغّرة (Thumbnail)
+                      </label>
+                      <p className="text-[11px] text-muted-foreground">
+                        تايبوجرافي عربي ضخم بدون صناديق فوق 8 مشاهد نوستالجيا سينمائية — «تلقائي» يبدّل بين كل الستايلات يومياً.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDraftConfig((p) => ({ ...p, thumbnailStyle: "auto" }))}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition ${
+                        (draftConfig.thumbnailStyle || "auto") === "auto"
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "bg-secondary text-foreground border-border hover:border-primary/50"
+                      }`}
+                    >
+                      تبديل تلقائي (الكل)
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { id: "living-room", label: "صالة بيت العيلة", img: "/thumbnails/living-room.jpg" },
+                      { id: "balcony-sunset", label: "شيش البلكونة والغروب", img: "/thumbnails/balcony-sunset.jpg" },
+                      { id: "cassette-boombox", label: "راديو الكاسيت 3D", img: "/thumbnails/cassette-boombox.jpg" },
+                      { id: "knight-meadow", label: "مرج الأزهار", img: "/thumbnails/knight-meadow.jpg" },
+                      { id: "rainy-window", label: "شباك المطر والشاي", img: "/thumbnails/rainy-window.jpg" },
+                      { id: "mosque-dawn", label: "فناء المسجد فجراً", img: "/thumbnails/mosque-dawn.jpg" },
+                      { id: "dawn-radio", label: "الراديو والصباح", img: "/thumbnails/dawn-radio.jpg" },
+                      { id: "twilight-terrace", label: "السطح والهلال ليلاً", img: "/thumbnails/twilight-terrace.jpg" },
+                    ].map((preset) => {
+                      const active = (draftConfig.thumbnailStyle || "auto") === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => setDraftConfig((p) => ({ ...p, thumbnailStyle: preset.id }))}
+                          className={`group relative rounded-xl overflow-hidden border text-right transition ${
+                            active
+                              ? "border-primary ring-2 ring-primary/35"
+                              : "border-border hover:border-primary/50"
+                          }`}
+                        >
+                          <img
+                            src={preset.img}
+                            alt={preset.label}
+                            className="w-full h-16 object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="px-2 py-1 bg-card text-[10px] font-black text-foreground truncate">
+                            {preset.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 {/* Connection IDs */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border">

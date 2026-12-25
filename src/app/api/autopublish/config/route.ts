@@ -100,6 +100,9 @@ export async function POST(request: Request) {
     if (body.portraitTemplate === "default" || body.portraitTemplate === "brainrot_detox") {
       patch.portraitTemplate = body.portraitTemplate;
     }
+    if (typeof body.thumbnailStyle === "string" && body.thumbnailStyle.trim().length <= 60) {
+      patch.thumbnailStyle = body.thumbnailStyle.trim();
+    }
     if (body.landscapeMultiBgCount !== undefined) {
       patch.landscapeMultiBgCount = Number(body.landscapeMultiBgCount);
     }

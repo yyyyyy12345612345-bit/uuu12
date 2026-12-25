@@ -42,6 +42,7 @@ export interface AutoPublishConfig {
   enabledReciterIds: string[];
   customReciters: SafeReciter[];
   portraitTemplate: "default" | "brainrot_detox";
+  thumbnailStyle?: string;
   landscapeMultiBgCount: number;
   landscapeBackgroundOnly: boolean;
   lastPortraitDate: string | null;
@@ -191,21 +192,17 @@ const PRIORITY_SHORT_SURAHS = [
   1, 2, 3, 12, 13, 14, 18, 19, 20, 23, 25, 31, 36, 39, 41, 50, 55, 56, 59, 67, 73, 75, 76, 78, 80, 82, 85, 87, 89, 90, 91, 93, 94, 95, 97, 102, 103, 112,
 ];
 
-// Curated HTTP-verified scenic Islamic & nature photographs for Frame-0 Thumbnail Intro Cards
-const THUMBNAIL_SCENIC_PHOTOS = [
-  "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/2826415/pexels-photo-2826415.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/3214995/pexels-photo-3214995.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/1252869/pexels-photo-1252869.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/1624496/pexels-photo-1624496.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/1624438/pexels-photo-1624438.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/2088205/pexels-photo-2088205.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/2832034/pexels-photo-2832034.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/414612/pexels-photo-414612.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/358457/pexels-photo-358457.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/3680219/pexels-photo-3680219.jpeg?auto=compress&cs=tinysrgb&w=1920",
-  "https://images.pexels.com/photos/147411/italy-mountains-dawn-daybreak-147411.jpeg?auto=compress&cs=tinysrgb&w=1920",
-];
+// 8 custom nostalgic viral thumbnail presets bundled inside the Render Server (lib/thumb-assets/)
+export const VIRAL_THUMBNAIL_STYLE_IDS = [
+  "living-room",
+  "balcony-sunset",
+  "cassette-boombox",
+  "knight-meadow",
+  "rainy-window",
+  "mosque-dawn",
+  "dawn-radio",
+  "twilight-terrace",
+] as const;
 
 export function getDefaultAutoPublishConfig(): AutoPublishConfig {
   return {
@@ -229,6 +226,7 @@ export function getDefaultAutoPublishConfig(): AutoPublishConfig {
     enabledReciterIds: SAFE_AUTOPUBLISH_RECITERS.map((r) => r.id),
     customReciters: [],
     portraitTemplate: "default",
+    thumbnailStyle: "auto",
     landscapeMultiBgCount: 5,
     landscapeBackgroundOnly: false,
     lastPortraitDate: null,
@@ -588,15 +586,13 @@ export async function triggerAutoPublishJob(
       ? `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 88)} #Shorts`
       : `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 96)}`;
 
-  const thumbnailImageUrl =
-    THUMBNAIL_SCENIC_PHOTOS[
-      (surahMeta.id + (format === "landscape" ? 3 : 0) + Math.floor(Math.random() * THUMBNAIL_SCENIC_PHOTOS.length)) %
-        THUMBNAIL_SCENIC_PHOTOS.length
-    ];
-  const verseRangeLabel =
-    startAyah === 1 && endAyah >= surahMeta.total_verses
-      ? "سورة كاملة"
-      : `الآيات ${startAyah} - ${endAyah}`;
+  const chosenThumbnailStyle =
+    config.thumbnailStyle && config.thumbnailStyle !== "auto"
+      ? config.thumbnailStyle
+      : VIRAL_THUMBNAIL_STYLE_IDS[
+          (surahMeta.id + (format === "landscape" ? 3 : 0) + Math.floor(Math.random() * VIRAL_THUMBNAIL_STYLE_IDS.length)) %
+            VIRAL_THUMBNAIL_STYLE_IDS.length
+        ];
 
   const renderPayload: Record<string, unknown> = {
     verses: renderVerses,
@@ -622,9 +618,7 @@ export async function triggerAutoPublishJob(
     showVerseText: !(format === "landscape" && config.landscapeBackgroundOnly),
     introThumbnail: true,
     introDurationSec: format === "landscape" ? 1.8 : 1.0,
-    thumbnailImageUrl,
-    thumbnailBadge: format === "landscape" ? "تلاوة خاشعة كاملة" : "تلاوة قرآنية خاشعة",
-    verseRangeLabel,
+    thumbnailStyle: chosenThumbnailStyle,
   };
 
   const renderHeaders: Record<string, string> = {
