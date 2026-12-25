@@ -9,11 +9,13 @@ import type {
   AutoPublishConfig,
   AutoPublishJob,
   BestTimeReport,
+  TelegramBackgroundEntry,
   TimeSlotExperiment,
   VideoFormat,
 } from "@/lib/autopublishEngine";
 import type { SafeReciter } from "@/data/safeReciters";
 import { buildSafeReciterAudioUrl } from "@/data/safeReciters";
+import surahsData from "@/data/surahs.json";
 import {
   ArrowRight,
   BarChart3,
@@ -22,10 +24,12 @@ import {
   Clock,
   Cloud,
   Copy,
+  Download,
   Eye,
   Film,
   FlaskConical,
   Heart,
+  Layers,
   Loader2,
   Lock,
   MessageSquare,
@@ -38,19 +42,34 @@ import {
   RefreshCw,
   Save,
   Search,
+  Send,
   Server,
   ShieldCheck,
+  Sliders,
   Smartphone,
   Sun,
   Trash2,
   TrendingUp,
   Trophy,
+  Video,
   Volume2,
   AlertTriangle,
   ExternalLink,
   Activity,
+  X,
   Zap,
 } from "lucide-react";
+
+const VIRAL_THUMB_PRESETS = [
+  { id: "living-room", label: "صالة بيت العيلة", img: "/thumbnails/living-room.jpg" },
+  { id: "balcony-sunset", label: "شيش البلكونة والغروب", img: "/thumbnails/balcony-sunset.jpg" },
+  { id: "cassette-boombox", label: "راديو الكاسيت 3D", img: "/thumbnails/cassette-boombox.jpg" },
+  { id: "knight-meadow", label: "مرج الأزهار", img: "/thumbnails/knight-meadow.jpg" },
+  { id: "rainy-window", label: "شباك المطر والشاي", img: "/thumbnails/rainy-window.jpg" },
+  { id: "mosque-dawn", label: "فناء المسجد فجراً", img: "/thumbnails/mosque-dawn.jpg" },
+  { id: "dawn-radio", label: "الراديو والصباح", img: "/thumbnails/dawn-radio.jpg" },
+  { id: "twilight-terrace", label: "السطح والهلال ليلاً", img: "/thumbnails/twilight-terrace.jpg" },
+];
 
 const VERIFIED_ADMIN_EMAILS = new Set([
   "youssefosama@gmail.com",
@@ -80,6 +99,18 @@ interface DashboardPayload {
   }>;
   report: BestTimeReport;
   safeReciters: SafeReciter[];
+  telegramBackgrounds?: {
+    totalDocs: number;
+    liveCount: number;
+    expiredCount: number;
+    liveVideos: TelegramBackgroundEntry[];
+  };
+  renderServerHealth?: {
+    ok: boolean;
+    queuePending?: number;
+    queueSize?: number;
+    uptimeSec?: number;
+  };
   envStatus: {
     zernioConfigured: boolean;
     cronSecretConfigured: boolean;
@@ -129,10 +160,22 @@ export default function AutoPublishAdminPage() {
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<
-    "overview" | "best_time" | "experiments" | "videos" | "reciters"
-  >("overview");
+    "studio" | "overview" | "best_time" | "experiments" | "videos" | "reciters"
+  >("studio");
   const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  // Full Production Studio Composer state (100% manual control + preview before publish)
+  const [composerFormat, setComposerFormat] = useState<VideoFormat>("landscape");
+  const [composerNoText, setComposerNoText] = useState<boolean>(true);
+  const [composerSurahId, setComposerSurahId] = useState<number>(0); // 0 = auto smart pick
+  const [composerStartAyah, setComposerStartAyah] = useState<string>("");
+  const [composerEndAyah, setComposerEndAyah] = useState<string>("");
+  const [composerReciterId, setComposerReciterId] = useState<string>(""); // "" = smart rotation
+  const [composerThumbStyle, setComposerThumbStyle] = useState<string>("auto");
+  const [composerMultiBgCount, setComposerMultiBgCount] = useState<number>(6);
+  const [composerSelectedBgs, setComposerSelectedBgs] = useState<string[]>([]);
+  const [previewJob, setPreviewJob] = useState<AutoPublishJob | null>(null);
 
   // Editable config draft
   const [draftConfig, setDraftConfig] = useState<Partial<AutoPublishConfig>>({});
@@ -257,9 +300,12 @@ export default function AutoPublishAdminPage() {
         workerUrl: res.config.workerUrl,
         enabledReciterIds: res.config.enabledReciterIds,
         portraitTemplate: res.config.portraitTemplate,
+        portraitBackgroundOnly: Boolean(res.config.portraitBackgroundOnly),
         thumbnailStyle: res.config.thumbnailStyle || "auto",
         landscapeMultiBgCount: res.config.landscapeMultiBgCount,
-        landscapeBackgroundOnly: res.config.landscapeBackgroundOnly,
+        landscapeBackgroundOnly: res.config.landscapeBackgroundOnly !== false,
+        selectedLandscapeBgUrls: res.config.selectedLandscapeBgUrls || [],
+        selectedPortraitBgUrls: res.config.selectedPortraitBgUrls || [],
       });
     } catch (err: any) {
       showToast("err", err?.message || "فشل تحميل لوحة النشر التلقائي");
@@ -273,6 +319,100 @@ export default function AutoPublishAdminPage() {
       void loadDashboard();
     }
   }, [isAdmin, user, loadDashboard]);
+
+  // Live auto-polling every 8s while any job is rendering or publishing
+  const hasActiveRender = useMemo(
+    () => (data?.jobs || []).some((j) => j.status === "rendering" || j.status === "publishing"),
+    [data?.jobs]
+  );
+
+  useEffect(() => {
+    if (!isAdmin || !user || !hasActiveRender) return;
+    const timer = setInterval(async () => {
+      try {
+        await authFetch("/api/autopublish/trigger", {
+          method: "POST",
+          body: JSON.stringify({ action: "poll_renders" }),
+        });
+        await loadDashboard();
+      } catch {
+        // silent poll retry
+      }
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [isAdmin, user, hasActiveRender, authFetch, loadDashboard]);
+
+  const handleCustomProduce = async (publishToYouTube: boolean) => {
+    const key = publishToYouTube ? "produce_publish" : "produce_draft";
+    setBusyAction(key);
+    try {
+      const startNum = composerStartAyah ? Number(composerStartAyah) : undefined;
+      const endNum = composerEndAyah ? Number(composerEndAyah) : undefined;
+      const res = await authFetch("/api/autopublish/trigger", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "trigger",
+          format: composerFormat,
+          surahId: composerSurahId > 0 ? composerSurahId : undefined,
+          startAyah: startNum && startNum >= 1 ? startNum : undefined,
+          endAyah: endNum && endNum >= 1 ? endNum : undefined,
+          reciterId: composerReciterId || undefined,
+          backgroundOnly: composerNoText,
+          thumbnailStyle: composerThumbStyle,
+          multiBgCount: composerMultiBgCount,
+          backgroundUrls: composerSelectedBgs.length > 0 ? composerSelectedBgs : undefined,
+          publishToYouTube,
+        }),
+      });
+      showToast(
+        "ok",
+        publishToYouTube
+          ? `بدأ إنتاج ونشر ${composerFormat === "landscape" ? "فيديو عرضي 16:9" : "شورتس 9:16"} — ${res.job?.surahName || ""} (${res.job?.reciterName || ""})`
+          : `بدأ إنتاج مسودة للمعاينة (${res.job?.surahName || ""} — ${res.job?.reciterName || ""})، هيتحدث لايف كل 8 ثواني`
+      );
+      await loadDashboard();
+    } catch (err: any) {
+      showToast("err", err?.message || "فشل بدء الإنتاج");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePublishDraft = async (jobId: string) => {
+    setBusyAction(`pub_${jobId}`);
+    try {
+      const res = await authFetch("/api/autopublish/trigger", {
+        method: "POST",
+        body: JSON.stringify({ action: "publish_draft", jobId }),
+      });
+      showToast("ok", `تم نشر الفيديو على يوتيوب بنجاح عبر Zernio${res.youtubeUrl ? "!" : ""}`);
+      setPreviewJob(null);
+      await loadDashboard();
+    } catch (err: any) {
+      showToast("err", err?.message || "فشل النشر على يوتيوب");
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCleanupExpiredBgs = async () => {
+    if (!confirm("حذف جميع فيديوهات تليجرام القديمة التالفة (ما قبل تحديث التوكن) والإبقاء فقط على الـ 45 فيديو العريض الشغال؟")) {
+      return;
+    }
+    setBusyAction("cleanup_bgs");
+    try {
+      const res = await authFetch("/api/autopublish/trigger", {
+        method: "POST",
+        body: JSON.stringify({ action: "cleanup_expired_backgrounds" }),
+      });
+      showToast("ok", `تم تنظيف ${res.deletedCount} رابط تالف — المتبقي ${res.remainingCount} فيديو تليجرام 16:9 شغال 100%`);
+      await loadDashboard();
+    } catch (err: any) {
+      showToast("err", err?.message || "فشل تنظيف الخلفيات التالفة");
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -771,6 +911,55 @@ export default function AutoPublishAdminPage() {
       </header>
 
       <main className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 pb-16 space-y-5">
+        {/* ── 0. LIVE INFRASTRUCTURE & SITE HEALTH DIAGNOSTIC BAR ── */}
+        <section className="bg-card border border-border rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-bold">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                data?.renderServerHealth?.ok
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+              }`}
+            >
+              <Server className="w-3.5 h-3.5" />
+              سيرفر الرندر HF: {data?.renderServerHealth?.ok ? `متصل (طابور ${data.renderServerHealth.queueSize ?? 0})` : "جاري الفحص..."}
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 border border-primary/25 text-primary">
+              <Video className="w-3.5 h-3.5" />
+              تليجرام 16:9 شغال: {data?.telegramBackgrounds?.liveCount ?? 0} فيديو Full-HD
+            </span>
+
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary border border-border text-foreground">
+              <Cloud className="w-3.5 h-3.5 text-accent" />
+              وضع العرضي 16:9: {data?.config.landscapeBackgroundOnly !== false ? "بدون نص (سينما نقي)" : "مع آيات"}
+            </span>
+
+            {hasActiveRender && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/35 text-accent font-black">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                رندر شغّال الآن (تحديث لايف كل 8ث)
+              </span>
+            )}
+          </div>
+
+          {(data?.telegramBackgrounds?.expiredCount ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={handleCleanupExpiredBgs}
+              disabled={busyAction !== null}
+              className="px-3 py-1.5 rounded-xl bg-destructive/12 hover:bg-destructive/20 border border-destructive/30 text-destructive text-[11px] font-black flex items-center gap-1.5 transition active:scale-95"
+            >
+              {busyAction === "cleanup_bgs" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5" />
+              )}
+              <span>تنظيف {data?.telegramBackgrounds?.expiredCount} خلفية تليجرام قديمة تالفة (400)</span>
+            </button>
+          )}
+        </section>
+
         {/* ── 1. LIVE KPI STRIP (6 Cards) ── */}
         <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <div className="bg-card border border-border rounded-2xl p-4 space-y-1">
@@ -878,6 +1067,7 @@ export default function AutoPublishAdminPage() {
         {/* ── 2. NAVIGATION TABS ── */}
         <nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-card border border-border p-1.5 rounded-2xl">
           {[
+            { id: "studio", label: "غرفة الإنتاج والتحكم الكامل", Icon: Sliders },
             { id: "overview", label: "الجدول اليومي والـ Worker", Icon: Server },
             { id: "best_time", label: "تحليل أفضل وقت نشر (24س)", Icon: TrendingUp },
             { id: "experiments", label: "مختبر تجربة الأوقات (A/B)", Icon: FlaskConical },
@@ -906,6 +1096,497 @@ export default function AutoPublishAdminPage() {
             );
           })}
         </nav>
+
+        {/* ════════════════════════════════════════════════════════════════
+            TAB 0: LIVE PRODUCTION STUDIO & FULL CONTROL ROOM
+           ════════════════════════════════════════════════════════════════ */}
+        {activeTab === "studio" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Left 7 Cols: Full Custom Production Composer */}
+            <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                <div>
+                  <h2 className="text-sm font-black text-foreground flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-primary" />
+                    غرفة الإنتاج المخصص — تحكم كامل 100%
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    اختر المقاس، بدون أي قرآن مكتوب، خلفيات تليجرام العريضة 1920×1080 الحقيقية، مشهد البداية (Thumbnail)، وعاين الفيديو قبل النشر.
+                  </p>
+                </div>
+
+                {/* Format Switcher */}
+                <div className="flex items-center bg-secondary p-1 rounded-xl border border-border gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComposerFormat("landscape");
+                      setComposerNoText(true);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition ${
+                      composerFormat === "landscape"
+                        ? "bg-card text-accent border border-border shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                    <span>عرضي طويل 16:9</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setComposerFormat("portrait");
+                      setComposerNoText(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 transition ${
+                      composerFormat === "portrait"
+                        ? "bg-card text-primary border border-border shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                    <span>طولي Shorts 9:16</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Zero-Text Cinema Mode Toggle */}
+              <div className="rounded-xl bg-secondary/45 border border-border p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-black text-foreground">
+                    بدون أي كلام أو قرآن مكتوب على الفيديو (مشاهد سينمائية نقية + مشهد البداية Thumbnail فقط)
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                    يظهر غلاف السورة والشيخ في أول ثانية ونص فقط ثم تستمر مشاهد تليجرام العريضة صافية 100% بدون أي نصوص.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setComposerNoText((v) => !v)}
+                  className={`w-12 h-6.5 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                    composerNoText
+                      ? "bg-primary justify-end"
+                      : "bg-card border border-border justify-start"
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow-xs" />
+                </button>
+              </div>
+
+              {/* Surah + Ayah Range + Reciter */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-muted-foreground block">
+                    السورة
+                  </label>
+                  <select
+                    value={composerSurahId}
+                    onChange={(e) => {
+                      setComposerSurahId(Number(e.target.value));
+                      setComposerStartAyah("");
+                      setComposerEndAyah("");
+                    }}
+                    className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
+                  >
+                    <option value={0}>اختيار ذكي تلقائي (بدون تكرار)</option>
+                    {surahsData.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id}. سورة {s.name} ({s.total_verses} آية)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-muted-foreground block">
+                    القارئ (46+ قارئ آمن بدون حقوق)
+                  </label>
+                  <select
+                    value={composerReciterId}
+                    onChange={(e) => setComposerReciterId(e.target.value)}
+                    className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-xs font-bold text-foreground outline-none focus:border-primary"
+                  >
+                    <option value="">تدوير ذكي تلقائي (بدون تكرار)</option>
+                    {(data?.safeReciters || []).map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} · {r.country} {r.supportsFullSurah ? "(سورة كاملة)" : "(آية بآية)"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-muted-foreground block">
+                      من آية (اختياري)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="1 (تلقائي)"
+                      value={composerStartAyah}
+                      onChange={(e) => setComposerStartAyah(e.target.value)}
+                      className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-muted-foreground block">
+                      إلى آية (اختياري)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      placeholder="كاملة"
+                      value={composerEndAyah}
+                      onChange={(e) => setComposerEndAyah(e.target.value)}
+                      className="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs font-mono text-foreground outline-none focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-muted-foreground block">
+                    عدد مشاهد تليجرام المتبدلة في الفيديو ({composerMultiBgCount} مشاهد)
+                  </label>
+                  <input
+                    type="range"
+                    min={1}
+                    max={10}
+                    value={composerMultiBgCount}
+                    onChange={(e) => setComposerMultiBgCount(Number(e.target.value))}
+                    className="w-full accent-primary mt-2"
+                  />
+                </div>
+              </div>
+
+              {/* Viral Nostalgic Thumbnail Scene Picker */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-black text-foreground">
+                    مشهد البداية والغلاف (Viral Thumbnail)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setComposerThumbStyle("auto")}
+                    className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
+                      composerThumbStyle === "auto"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-secondary text-foreground border-border"
+                    }`}
+                  >
+                    تبديل تلقائي (الكل)
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {VIRAL_THUMB_PRESETS.map((preset) => {
+                    const active = composerThumbStyle === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setComposerThumbStyle(preset.id)}
+                        className={`group rounded-xl overflow-hidden border text-right transition ${
+                          active
+                            ? "border-primary ring-2 ring-primary/35"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        <img
+                          src={preset.img}
+                          alt={preset.label}
+                          className="w-full h-14 object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="px-2 py-1 bg-card text-[10px] font-black text-foreground truncate">
+                          {preset.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Real Live 1920x1080 Telegram Widescreen Backgrounds Selector */}
+              <div className="space-y-2 pt-2 border-t border-border">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <label className="text-xs font-black text-foreground flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-primary" />
+                      مكتبة فيديوهات تليجرام العريضة 16:9 ({data?.telegramBackgrounds?.liveCount ?? 0} فيديو Full-HD شغال)
+                    </label>
+                    <p className="text-[10.5px] text-muted-foreground">
+                      {composerSelectedBgs.length === 0
+                        ? "اتركه بدون تحديد للخلط التلقائي العشوائي من الـ 45 فيديو العريض، أو حدد فيديوهات معينة بالضبط:"
+                        : `تم تحديد ${composerSelectedBgs.length} فيديو تليجرام عريض لهذا الإنتاج`}
+                    </p>
+                  </div>
+                  {composerSelectedBgs.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setComposerSelectedBgs([])}
+                      className="text-[10.5px] font-black text-destructive hover:underline"
+                    >
+                      مسح التحديد (تلقائي)
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-44 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2 p-2 rounded-xl bg-secondary/35 border border-border">
+                  {(data?.telegramBackgrounds?.liveVideos || []).slice(0, 24).map((bg, idx) => {
+                    const selected = composerSelectedBgs.includes(bg.fullUrl);
+                    return (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        onClick={() =>
+                          setComposerSelectedBgs((prev) =>
+                            prev.includes(bg.fullUrl)
+                              ? prev.filter((u) => u !== bg.fullUrl)
+                              : [...prev, bg.fullUrl].slice(0, 10)
+                          )
+                        }
+                        className={`px-2.5 py-2 rounded-lg border text-right transition flex items-center justify-between gap-1.5 ${
+                          selected
+                            ? "bg-primary/15 border-primary text-primary"
+                            : "bg-card border-border text-foreground hover:border-primary/40"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[10.5px] font-black truncate">
+                            مشهد تليجرام #{idx + 1}
+                          </div>
+                          <div className="text-[9.5px] text-muted-foreground font-mono truncate">
+                            16:9 HD · {bg.category}
+                          </div>
+                        </div>
+                        {selected ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
+                        ) : (
+                          <Video className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Dual Production Launch Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => handleCustomProduce(false)}
+                  disabled={busyAction !== null}
+                  className="py-3 px-4 rounded-xl bg-primary hover:brightness-110 text-primary-foreground text-xs font-black flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50 shadow-xs"
+                >
+                  {busyAction === "produce_draft" ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                  <span>إنتاج للمعاينة أولاً (قبل النشر)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleCustomProduce(true)}
+                  disabled={busyAction !== null}
+                  className="py-3 px-4 rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent text-xs font-black flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50"
+                >
+                  {busyAction === "produce_publish" ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>إنتاج + نشر فوري على يوتيوب</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right 5 Cols: Live Production Monitor & Ready Drafts */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-primary" />
+                    مراقبة الإنتاج والمعاينة المباشرة
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setBusyAction("poll_now");
+                      try {
+                        await authFetch("/api/autopublish/trigger", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "poll_renders" }),
+                        });
+                        await loadDashboard();
+                      } finally {
+                        setBusyAction(null);
+                      }
+                    }}
+                    disabled={busyAction !== null}
+                    className="px-2.5 py-1 rounded-lg bg-secondary border border-border text-[10.5px] font-black text-foreground hover:border-primary/50 flex items-center gap-1"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${busyAction === "poll_now" ? "animate-spin" : ""}`} />
+                    <span>تحديث الرندر</span>
+                  </button>
+                </div>
+
+                {(data?.jobs || []).length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-10">
+                    اضغط «إنتاج للمعاينة أولاً» على اليمين لإنتاج أول فيديو عرضي 16:9 بدون كلام ومشاهدته هنا فوراً.
+                  </p>
+                ) : (
+                  <div className="space-y-3 max-h-[640px] overflow-y-auto pr-0.5">
+                    {(data?.jobs || []).slice(0, 12).map((job) => (
+                      <div
+                        key={job.id}
+                        className={`rounded-xl border p-3 space-y-2.5 transition ${
+                          job.status === "draft_ready"
+                            ? "bg-primary/6 border-primary/40"
+                            : job.status === "rendering" || job.status === "publishing"
+                            ? "bg-accent/8 border-accent/35"
+                            : "bg-secondary/35 border-border"
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          {job.thumbnailUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewJob(job)}
+                              className="shrink-0 relative group rounded-lg overflow-hidden border border-border bg-black"
+                              title="معاينة الفيديو والغلاف"
+                            >
+                              <img
+                                src={job.thumbnailUrl}
+                                alt={job.surahName}
+                                className={
+                                  job.format === "portrait"
+                                    ? "w-11 h-16 object-cover"
+                                    : "w-20 h-12 object-cover"
+                                }
+                              />
+                              <span className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                                <Play className="w-4 h-4 text-white fill-white" />
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="w-16 h-11 rounded-lg bg-secondary border border-border flex items-center justify-center shrink-0">
+                              {job.status === "rendering" ? (
+                                <Loader2 className="w-4 h-4 text-accent animate-spin" />
+                              ) : (
+                                <Film className="w-4 h-4 text-muted-foreground" />
+                              )}
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-foreground truncate">
+                                سورة {job.surahName} · {job.reciterName}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded text-[9.5px] font-black shrink-0 ${
+                                  job.status === "published"
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                    : job.status === "draft_ready"
+                                    ? "bg-primary/15 text-primary"
+                                    : job.status === "failed"
+                                    ? "bg-destructive/15 text-destructive"
+                                    : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                }`}
+                              >
+                                {job.status === "published"
+                                  ? "منشور"
+                                  : job.status === "draft_ready"
+                                  ? "جاهز للمعاينة"
+                                  : job.status === "failed"
+                                  ? "فشل"
+                                  : `${job.renderProgress || 5}%`}
+                              </span>
+                            </div>
+
+                            <div className="text-[10.5px] text-muted-foreground font-bold mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <span>{job.format === "landscape" ? "16:9 عرضي" : "9:16 طولي"}</span>
+                              <span>·</span>
+                              <span>{job.backgroundOnly ? "بدون نص" : "مع آيات"}</span>
+                              <span>·</span>
+                              <span>{job.backgroundUrls?.length || 1} خلفية</span>
+                              {job.thumbnailStyle && (
+                                <>
+                                  <span>·</span>
+                                  <span>{job.thumbnailStyle}</span>
+                                </>
+                              )}
+                            </div>
+
+                            {(job.status === "rendering" || job.status === "publishing") && (
+                              <div className="mt-2 space-y-1">
+                                <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-accent transition-all duration-500"
+                                    style={{ width: `${Math.max(8, job.renderProgress || 10)}%` }}
+                                  />
+                                </div>
+                                <div className="text-[10px] text-muted-foreground font-bold">
+                                  {job.renderPhase || "جاري المعالجة على سيرفر HF..."}
+                                </div>
+                              </div>
+                            )}
+
+                            {job.error && (
+                              <div className="text-[10px] text-destructive font-bold mt-1 line-clamp-2">
+                                {job.error}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border/60">
+                          {job.videoUrl && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewJob(job)}
+                              className="px-2.5 py-1.5 rounded-lg bg-card hover:bg-secondary border border-border text-[10.5px] font-black text-foreground flex items-center gap-1"
+                            >
+                              <Play className="w-3 h-3 text-primary" />
+                              <span>شاهد الفيديو والغلاف</span>
+                            </button>
+                          )}
+                          {(job.status === "draft_ready" || (job.status === "failed" && job.videoUrl)) && (
+                            <button
+                              type="button"
+                              onClick={() => handlePublishDraft(job.id)}
+                              disabled={busyAction !== null}
+                              className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10.5px] font-black flex items-center gap-1 hover:brightness-110"
+                            >
+                              {busyAction === `pub_${job.id}` ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <Send className="w-3 h-3" />
+                              )}
+                              <span>اعتماد ونشر على يوتيوب</span>
+                            </button>
+                          )}
+                          {job.youtubeUrl && (
+                            <a
+                              href={job.youtubeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1.5 rounded-lg bg-secondary border border-border text-[10.5px] font-black text-foreground flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>يوتيوب</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ════════════════════════════════════════════════════════════════
             TAB 1: OVERVIEW — DAILY DUAL SCHEDULE & CLOUDFLARE WORKER
@@ -1001,6 +1682,21 @@ export default function AutoPublishAdminPage() {
                         <option value="brainrot_detox">علاج التعفن الدماغي (عدّاد تنازلي)</option>
                       </select>
                     </div>
+
+                    <label className="flex items-center justify-between text-[11px] font-bold text-foreground cursor-pointer">
+                      <span>بدون كلام أو قرآن مكتوب (صوت + خلفية فقط)</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draftConfig.portraitBackgroundOnly)}
+                        onChange={(e) =>
+                          setDraftConfig((p) => ({
+                            ...p,
+                            portraitBackgroundOnly: e.target.checked,
+                          }))
+                        }
+                        className="accent-primary w-4 h-4"
+                      />
+                    </label>
 
                     <button
                       type="button"
@@ -2120,6 +2816,8 @@ export default function AutoPublishAdminPage() {
                             className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
                               job.status === "published"
                                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : job.status === "draft_ready"
+                                ? "bg-primary/15 text-primary"
                                 : job.status === "failed"
                                 ? "bg-destructive/15 text-destructive"
                                 : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
@@ -2127,6 +2825,8 @@ export default function AutoPublishAdminPage() {
                           >
                             {job.status === "published"
                               ? "منشور"
+                              : job.status === "draft_ready"
+                              ? "جاهز للمعاينة"
                               : job.status === "failed"
                               ? "فشل"
                               : `${job.renderProgress || 0}% · رندر`}
@@ -2164,15 +2864,26 @@ export default function AutoPublishAdminPage() {
                               </a>
                             )}
                             {job.videoUrl && (
-                              <a
-                                href={job.videoUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => setPreviewJob(job)}
                                 className="p-1.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-primary"
-                                title="معاينة ملف MP4"
+                                title="مشاهدة الفيديو والغلاف"
                               >
                                 <Play className="w-3.5 h-3.5" />
-                              </a>
+                              </button>
+                            )}
+                            {(job.status === "draft_ready" || (job.status === "failed" && job.videoUrl)) && (
+                              <button
+                                type="button"
+                                onClick={() => handlePublishDraft(job.id)}
+                                disabled={busyAction !== null}
+                                className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-[10px] font-black flex items-center gap-1"
+                                title="اعتماد ونشر على يوتيوب"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>نشر</span>
+                              </button>
                             )}
                             <button
                               type="button"
@@ -2415,6 +3126,144 @@ export default function AutoPublishAdminPage() {
           </div>
         )}
       </main>
+
+      {/* ── INLINE CINEMA VIDEO & VIRAL THUMBNAIL PREVIEW MODAL ── */}
+      {previewJob && (
+        <div
+          className="fixed inset-0 z-[2000] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setPreviewJob(null)}
+        >
+          <div
+            className="w-full max-w-4xl bg-card border border-border rounded-3xl overflow-hidden shadow-2xl max-h-[92dvh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border bg-secondary/40">
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-foreground truncate">
+                  {previewJob.title}
+                </h3>
+                <p className="text-[11px] text-muted-foreground font-bold mt-0.5">
+                  سورة {previewJob.surahName} ({previewJob.startAyah}–{previewJob.endAyah}) · {previewJob.reciterName} ·{" "}
+                  {previewJob.format === "landscape" ? "عرضي 16:9" : "طولي 9:16"} ·{" "}
+                  {previewJob.backgroundOnly ? "بدون كلام (سينما صافي)" : "مع نص الآيات"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewJob(null)}
+                className="p-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground"
+                aria-label="إغلاق المعاينة"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-12 gap-5">
+              {/* Video Player */}
+              <div className="md:col-span-7 space-y-2.5">
+                <div className="text-xs font-black text-foreground flex items-center justify-between">
+                  <span>الفيديو النهائي (MP4)</span>
+                  {previewJob.videoUrl && (
+                    <a
+                      href={previewJob.videoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>فتح / تحميل MP4</span>
+                    </a>
+                  )}
+                </div>
+                {previewJob.videoUrl ? (
+                  <video
+                    key={previewJob.videoUrl}
+                    src={previewJob.videoUrl}
+                    poster={previewJob.thumbnailUrl || undefined}
+                    controls
+                    playsInline
+                    className={`w-full rounded-2xl bg-black border border-border ${
+                      previewJob.format === "portrait" ? "max-h-[58dvh] mx-auto" : "aspect-video"
+                    }`}
+                  />
+                ) : (
+                  <div className="aspect-video rounded-2xl bg-secondary border border-border flex items-center justify-center text-xs text-muted-foreground font-bold">
+                    الفيديو لا يزال قيد الرندر...
+                  </div>
+                )}
+              </div>
+
+              {/* Thumbnail + Production Details + Actions */}
+              <div className="md:col-span-5 space-y-4">
+                {previewJob.thumbnailUrl && (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-black text-foreground flex items-center justify-between">
+                      <span>الصورة المصغّرة (Thumbnail)</span>
+                      <a
+                        href={previewJob.thumbnailUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-bold text-accent hover:underline"
+                      >
+                        فتح بالحجم الكامل
+                      </a>
+                    </div>
+                    <img
+                      src={previewJob.thumbnailUrl}
+                      alt={previewJob.surahName}
+                      className="w-full rounded-xl border border-border object-cover max-h-56 bg-black"
+                    />
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-secondary/40 border border-border p-3.5 space-y-1.5 text-[11px] font-bold">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">الحالة:</span>
+                    <span className="text-foreground">{previewJob.renderPhase || previewJob.status}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">عدد مشاهد الخلفية:</span>
+                    <span className="font-mono text-foreground">{previewJob.backgroundUrls?.length || 1}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">ستايل الغلاف:</span>
+                    <span className="font-mono text-foreground">{previewJob.thumbnailStyle || "auto"}</span>
+                  </div>
+                  {previewJob.youtubeUrl && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">رابط يوتيوب:</span>
+                      <a
+                        href={previewJob.youtubeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline truncate max-w-[180px]"
+                      >
+                        فتح على يوتيوب
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {(previewJob.status === "draft_ready" || (previewJob.status === "failed" && previewJob.videoUrl)) && (
+                  <button
+                    type="button"
+                    onClick={() => handlePublishDraft(previewJob.id)}
+                    disabled={busyAction !== null}
+                    className="w-full py-3 rounded-xl bg-primary hover:brightness-110 text-primary-foreground text-xs font-black flex items-center justify-center gap-2 transition active:scale-95 disabled:opacity-50"
+                  >
+                    {busyAction === `pub_${previewJob.id}` ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    <span>اعتماد ونشر هذا الفيديو على يوتيوب الآن</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

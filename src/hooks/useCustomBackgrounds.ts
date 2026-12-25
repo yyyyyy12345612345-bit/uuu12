@@ -24,12 +24,19 @@ export function useCustomBackgrounds() {
         const q = query(collection(db, "backgrounds"), orderBy("createdAt", "desc"));
         const snap = await getDocs(q);
         
+        // Telegram bot token was rotated on 2026-10-09 (~1791500000s); older Telegram fileIds return HTTP 400
+        const TELEGRAM_ROTATION_CUTOFF_SEC = 1791500000;
         const fetchedItems: BackgroundItem[] = [];
         snap.forEach((docSnap) => {
           const data = docSnap.data();
+          const src = String(data.src || "");
+          const createdSec = Number(data.createdAt?.seconds || data.createdAt?._seconds || 0);
+          if (src.startsWith("/api/background/") && createdSec > 0 && createdSec < TELEGRAM_ROTATION_CUTOFF_SEC) {
+            return;
+          }
           fetchedItems.push({
             type: data.type || "video",
-            src: data.src,
+            src,
             poster: data.poster || "",
             tags: data.tags || [],
             fit: data.fit || "cover",

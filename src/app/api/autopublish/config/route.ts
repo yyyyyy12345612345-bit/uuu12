@@ -100,14 +100,27 @@ export async function POST(request: Request) {
     if (body.portraitTemplate === "default" || body.portraitTemplate === "brainrot_detox") {
       patch.portraitTemplate = body.portraitTemplate;
     }
+    if (typeof body.portraitBackgroundOnly === "boolean") {
+      patch.portraitBackgroundOnly = body.portraitBackgroundOnly;
+    }
     if (typeof body.thumbnailStyle === "string" && body.thumbnailStyle.trim().length <= 60) {
       patch.thumbnailStyle = body.thumbnailStyle.trim();
     }
     if (body.landscapeMultiBgCount !== undefined) {
-      patch.landscapeMultiBgCount = Number(body.landscapeMultiBgCount);
+      patch.landscapeMultiBgCount = Math.max(1, Math.min(10, Number(body.landscapeMultiBgCount) || 6));
     }
     if (typeof body.landscapeBackgroundOnly === "boolean") {
       patch.landscapeBackgroundOnly = body.landscapeBackgroundOnly;
+    }
+    if (Array.isArray(body.selectedLandscapeBgUrls)) {
+      patch.selectedLandscapeBgUrls = body.selectedLandscapeBgUrls
+        .filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0)
+        .slice(0, 30);
+    }
+    if (Array.isArray(body.selectedPortraitBgUrls)) {
+      patch.selectedPortraitBgUrls = body.selectedPortraitBgUrls
+        .filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0)
+        .slice(0, 30);
     }
 
     const config = await updateAutoPublishConfig(db, patch);

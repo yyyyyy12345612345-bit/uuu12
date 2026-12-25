@@ -9,6 +9,7 @@ import {
   getAllSafeReciters,
   getAutoPublishConfig,
   getCairoNow,
+  listTelegramBackgrounds,
 } from "@/lib/autopublishEngine";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
     const adminApp = getAdminApp();
     const db = admin.firestore(adminApp);
 
-    const [config, jobsSnap, expSnap, logsSnap] = await Promise.all([
+    const [config, jobsSnap, expSnap, logsSnap, telegramBackgrounds] = await Promise.all([
       getAutoPublishConfig(db),
       db
         .collection("autopublish_jobs")
@@ -43,7 +44,31 @@ export async function GET(request: Request) {
         .orderBy("createdAt", "desc")
         .limit(25)
         .get(),
+      listTelegramBackgrounds(db).catch(() => ({
+        totalDocs: 0,
+        liveCount: 0,
+        expiredCount: 0,
+        liveVideos: [],
+      })),
     ]);
+
+    let renderServerHealth: { ok: boolean; queuePending?: number; queueSize?: number; uptimeSec?: number } = {
+      ok: false,
+    };
+    try {
+      const hRes = await fetch(`${config.renderServerUrl}/health`, {
+        signal: AbortSignal.timeout(4500),
+      });
+      if (hRes.ok) {
+        const hJson = await hRes.json().catch(() => ({}));
+        renderServerHealth = {
+          ok: true,
+          queuePending: Number(hJson?.queue?.pending || 0),
+          queueSize: Number(hJson?.queue?.size || 0),
+          uptimeSec: Number(hJson?.uptimeSec || 0),
+        };
+      }
+    } catch {}
 
     const jobs: AutoPublishJob[] = jobsSnap.docs.map((d) => ({
       ...(d.data() as AutoPublishJob),
@@ -68,6 +93,8 @@ export async function GET(request: Request) {
       workerLogs,
       report,
       safeReciters,
+      telegramBackgrounds,
+      renderServerHealth,
       envStatus: {
         zernioConfigured: Boolean(process.env.ZERNIO_API_KEY?.trim()),
         cronSecretConfigured: Boolean(process.env.CRON_SECRET?.trim()),

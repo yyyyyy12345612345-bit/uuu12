@@ -116,6 +116,15 @@ export async function POST(request: Request) {
 
     const querySnap = await backgroundsCol.where("fileId", "==", fileId).limit(1).get();
 
+    const videoWidth = Number(video.width || 0) || null;
+    const videoHeight = Number(video.height || 0) || null;
+    const orientation =
+      videoWidth && videoHeight
+        ? videoWidth >= videoHeight
+          ? "landscape"
+          : "portrait"
+        : "landscape";
+
     const itemData = {
       title,
       type: "video",
@@ -123,6 +132,9 @@ export async function POST(request: Request) {
       fileId,
       category,
       tags,
+      ...(videoWidth ? { width: videoWidth } : {}),
+      ...(videoHeight ? { height: videoHeight } : {}),
+      orientation,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     };
 

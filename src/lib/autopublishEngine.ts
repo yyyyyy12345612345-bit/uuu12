@@ -42,9 +42,12 @@ export interface AutoPublishConfig {
   enabledReciterIds: string[];
   customReciters: SafeReciter[];
   portraitTemplate: "default" | "brainrot_detox";
+  portraitBackgroundOnly?: boolean;
   thumbnailStyle?: string;
   landscapeMultiBgCount: number;
   landscapeBackgroundOnly: boolean;
+  selectedLandscapeBgUrls?: string[];
+  selectedPortraitBgUrls?: string[];
   lastPortraitDate: string | null;
   lastLandscapeDate: string | null;
   lastReciterId: string | null;
@@ -64,7 +67,10 @@ export interface AutoPublishJob {
   id: string;
   dateCairo: string;
   format: VideoFormat;
-  status: "rendering" | "publishing" | "published" | "failed";
+  status: "rendering" | "draft_ready" | "publishing" | "published" | "failed";
+  publishToYouTube?: boolean;
+  backgroundOnly?: boolean;
+  thumbnailStyle?: string | null;
   scheduledHourCairo: number;
   actualPublishHourCairo: number | null;
   experimentId: string | null;
@@ -204,6 +210,100 @@ export const VIRAL_THUMBNAIL_STYLE_IDS = [
   "twilight-terrace",
 ] as const;
 
+// Verified zero-black-bars true 16:9 widescreen backup videos (NEVER pillarboxed 1122_* clips!)
+const TRUE_WIDESCREEN_FALLBACK_VIDEOS = [
+  "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881189/5920292944983629707_g77wkb.mp4",
+  "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881185/1_zvcyor.mp4",
+  "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881182/2_lceeb7.mp4",
+  "https://res.cloudinary.com/dtuyo4gqm/video/upload/v1782881177/5_nxtzqz.mp4",
+];
+
+// Telegram bot token was rotated on 2026-10-09 (~1791500000s); older fileIds return HTTP 400
+const TELEGRAM_LIVE_CUTOFF_SEC = 1791500000;
+
+export interface TelegramBackgroundEntry {
+  id: string;
+  title: string;
+  src: string;
+  fullUrl: string;
+  category: string;
+  orientation: "landscape" | "portrait";
+  createdAtSec: number;
+  createdAtIso: string;
+}
+
+export async function listTelegramBackgrounds(
+  db: admin.firestore.Firestore
+): Promise<{
+  totalDocs: number;
+  liveCount: number;
+  expiredCount: number;
+  liveVideos: TelegramBackgroundEntry[];
+}> {
+  const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || "https://yaqeenalquran.online").replace(/\/+$/, "");
+  const snap = await db.collection("backgrounds").get();
+  const liveVideos: TelegramBackgroundEntry[] = [];
+  let expiredCount = 0;
+
+  for (const d of snap.docs) {
+    const x = d.data();
+    if (x?.type && x.type !== "video") continue;
+    const rawSrc = String(x?.src || "").trim();
+    if (!rawSrc) continue;
+    const ts = Number(x?.createdAt?._seconds || x?.createdAt?.seconds || 0);
+    const isRelativeTg = rawSrc.startsWith("/api/background/");
+    if (isRelativeTg && ts > 0 && ts < TELEGRAM_LIVE_CUTOFF_SEC) {
+      expiredCount++;
+      continue;
+    }
+    const fullUrl = isRelativeTg ? `${appOrigin}${rawSrc}` : rawSrc;
+    if (!fullUrl.startsWith("https://")) continue;
+    liveVideos.push({
+      id: d.id,
+      title: String(x?.title || "فيديو تليجرام 16:9"),
+      src: rawSrc,
+      fullUrl,
+      category: String(x?.category || "طبيعة"),
+      orientation: x?.orientation === "portrait" ? "portrait" : "landscape",
+      createdAtSec: ts,
+      createdAtIso: ts > 0 ? new Date(ts * 1000).toISOString() : "",
+    });
+  }
+
+  liveVideos.sort((a, b) => b.createdAtSec - a.createdAtSec);
+  return {
+    totalDocs: snap.size,
+    liveCount: liveVideos.length,
+    expiredCount,
+    liveVideos,
+  };
+}
+
+export async function cleanupExpiredTelegramBackgrounds(
+  db: admin.firestore.Firestore
+): Promise<{ deletedCount: number; remainingCount: number }> {
+  const snap = await db.collection("backgrounds").get();
+  const toDelete: admin.firestore.DocumentReference[] = [];
+  for (const d of snap.docs) {
+    const x = d.data();
+    const rawSrc = String(x?.src || "").trim();
+    const ts = Number(x?.createdAt?._seconds || x?.createdAt?.seconds || 0);
+    if (rawSrc.startsWith("/api/background/") && ts > 0 && ts < TELEGRAM_LIVE_CUTOFF_SEC) {
+      toDelete.push(d.ref);
+    }
+  }
+  const BATCH_SIZE = 400;
+  for (let i = 0; i < toDelete.length; i += BATCH_SIZE) {
+    const batch = db.batch();
+    for (const ref of toDelete.slice(i, i + BATCH_SIZE)) batch.delete(ref);
+    await batch.commit();
+  }
+  return {
+    deletedCount: toDelete.length,
+    remainingCount: Math.max(0, snap.size - toDelete.length),
+  };
+}
+
 export function getDefaultAutoPublishConfig(): AutoPublishConfig {
   return {
     enabled: true,
@@ -226,9 +326,12 @@ export function getDefaultAutoPublishConfig(): AutoPublishConfig {
     enabledReciterIds: SAFE_AUTOPUBLISH_RECITERS.map((r) => r.id),
     customReciters: [],
     portraitTemplate: "default",
+    portraitBackgroundOnly: false,
     thumbnailStyle: "auto",
-    landscapeMultiBgCount: 5,
-    landscapeBackgroundOnly: false,
+    landscapeMultiBgCount: 6,
+    landscapeBackgroundOnly: true, // ZERO Quran text overlay on 16:9 long videos — pure cinema + Viral Thumbnail Opening Scene!
+    selectedLandscapeBgUrls: [],
+    selectedPortraitBgUrls: [],
     lastPortraitDate: null,
     lastLandscapeDate: null,
     lastReciterId: null,
@@ -392,39 +495,99 @@ async function fetchSurahVerses(
   }));
 }
 
+async function isVideoUrlLive(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Range: "bytes=0-1" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.body) {
+      try { await res.body.cancel(); } catch {}
+    }
+    return res.status === 200 || res.status === 206;
+  } catch {
+    return false;
+  }
+}
+
 async function pickBackgroundVideos(
   db: admin.firestore.Firestore,
-  count: number
+  count: number,
+  format: VideoFormat,
+  preferredUrls?: string[]
 ): Promise<string[]> {
-  const pool: string[] = [];
-  try {
-    const snap = await db.collection("backgrounds").limit(60).get();
-    for (const d of snap.docs) {
-      const data = d.data();
-      const src = String(data?.src || "");
-      if (
-        src.startsWith("https://") &&
-        /\.(mp4|webm|mov)(\?|$)/i.test(src)
-      ) {
-        pool.push(src);
+  const targetCount = Math.max(1, Math.min(10, count));
+  const verified: string[] = [];
+  const seen = new Set<string>();
+
+  const tryAddCandidates = async (candidates: string[]) => {
+    // Shuffle candidate list for organic variety
+    const pool = [...candidates].filter((u) => u && !seen.has(u));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+
+    // Probe in small batches of 3 so we never trigger timeouts
+    for (let i = 0; i < pool.length && verified.length < targetCount; i += 3) {
+      const slice = pool.slice(i, i + 3);
+      const checks = await Promise.all(
+        slice.map(async (url) => ({ url, ok: await isVideoUrlLive(url) }))
+      );
+      for (const c of checks) {
+        if (c.ok && !seen.has(c.url) && verified.length < targetCount) {
+          seen.add(c.url);
+          verified.push(c.url);
+        }
+      }
+      if (i >= 15) break; // cap network probes per tick
+    }
+  };
+
+  // 1. Admin hand-picked URLs first (if provided)
+  if (Array.isArray(preferredUrls) && preferredUrls.length > 0) {
+    const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || "https://yaqeenalquran.online").replace(/\/+$/, "");
+    const normalized = preferredUrls
+      .map((u) => (u.startsWith("/") ? `${appOrigin}${u}` : u))
+      .filter((u) => u.startsWith("https://"));
+    await tryAddCandidates(normalized);
+  }
+
+  // 2. Real Live Full-HD 1920x1080 Widescreen Telegram Videos from Firestore `backgrounds`
+  if (verified.length < targetCount) {
+    try {
+      const tg = await listTelegramBackgrounds(db);
+      const tgUrls = tg.liveVideos.map((v) => v.fullUrl);
+      if (tgUrls.length > 0) {
+        await tryAddCandidates(tgUrls);
+      }
+    } catch (err) {
+      console.warn("[AutoPublish] Failed to load Telegram backgrounds:", err);
+    }
+  }
+
+  // 3. True zero-black-bars 16:9 widescreen fallback (NEVER pillarboxed 1122_* clips!)
+  if (verified.length < targetCount) {
+    for (const u of TRUE_WIDESCREEN_FALLBACK_VIDEOS) {
+      if (!seen.has(u) && verified.length < targetCount) {
+        seen.add(u);
+        verified.push(u);
       }
     }
-  } catch {
-    // Fallback to static verified Cloudinary video pool
   }
 
-  for (const v of STATIC_VIDEOS) {
-    if (v.src && !pool.includes(v.src)) pool.push(v.src);
+  // 4. Only for Portrait 9:16 if still short (never used for Landscape 16:9)
+  if (format === "portrait" && verified.length < targetCount) {
+    for (const v of STATIC_VIDEOS) {
+      if (v.src && !seen.has(v.src) && verified.length < targetCount) {
+        seen.add(v.src);
+        verified.push(v.src);
+      }
+    }
   }
 
-  // Fisher-Yates shuffle
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-
-  return shuffled.slice(0, Math.max(1, Math.min(count, shuffled.length)));
+  return verified.slice(0, targetCount);
 }
 
 function selectSafeReciter(
@@ -485,6 +648,13 @@ export async function triggerAutoPublishJob(
     experimentSlotHour?: number | null;
     forcedReciterId?: string;
     forcedSurahId?: number;
+    forcedStartAyah?: number;
+    forcedEndAyah?: number;
+    forcedBackgroundOnly?: boolean;
+    forcedThumbnailStyle?: string;
+    forcedBackgroundUrls?: string[];
+    forcedMultiBgCount?: number;
+    publishToYouTube?: boolean;
   }
 ): Promise<AutoPublishJob> {
   const config = await getAutoPublishConfig(db);
@@ -500,46 +670,72 @@ export async function triggerAutoPublishJob(
   const surahMeta = selectSurahForFormat(format, config, options.forcedSurahId);
   const allVerses = await fetchSurahVerses(surahMeta.id);
 
+  // Landscape 16:9 defaults to pure cinema NO-TEXT (backgroundOnly: true); user can override per job or in config
+  const effectiveBackgroundOnly =
+    typeof options.forcedBackgroundOnly === "boolean"
+      ? options.forcedBackgroundOnly
+      : format === "landscape"
+      ? config.landscapeBackgroundOnly !== false
+      : Boolean(config.portraitBackgroundOnly);
+  const shouldPublishToYouTube = options.publishToYouTube !== false;
+
   let startAyah = 1;
   let endAyah = surahMeta.total_verses;
   let estimatedDurationSec = 120;
   let renderVerses: Array<{ id: number; text: string; translation?: string; audio: string }> = [];
 
+  const hasCustomRange =
+    typeof options.forcedStartAyah === "number" &&
+    typeof options.forcedEndAyah === "number" &&
+    options.forcedStartAyah >= 1 &&
+    options.forcedEndAyah >= options.forcedStartAyah;
+
   if (format === "portrait") {
-    // Pick a compelling slice between ~55s and ~145s (always strictly <= 175s for YouTube Shorts)
-    const maxStart = Math.max(1, surahMeta.total_verses - 5);
-    startAyah = surahMeta.total_verses <= 12 ? 1 : 1 + Math.floor(Math.random() * Math.min(maxStart, 20));
-    let runningSec = 0;
-    endAyah = startAyah;
-    for (const v of allVerses) {
-      if (v.id < startAyah) continue;
-      const words = v.text.trim().split(/\s+/).filter(Boolean).length;
-      const vSec = Math.max(4, Math.min(28, words * 0.95));
-      if (runningSec + vSec > 150 && endAyah > startAyah) break;
-      runningSec += vSec;
-      endAyah = v.id;
-      if (runningSec >= 75 && endAyah - startAyah >= 3) break;
+    if (hasCustomRange) {
+      startAyah = Math.min(surahMeta.total_verses, Math.max(1, Math.round(options.forcedStartAyah!)));
+      endAyah = Math.min(surahMeta.total_verses, Math.max(startAyah, Math.round(options.forcedEndAyah!)));
+    } else {
+      // Pick a compelling slice between ~55s and ~145s (always strictly <= 175s for YouTube Shorts)
+      const maxStart = Math.max(1, surahMeta.total_verses - 5);
+      startAyah = surahMeta.total_verses <= 12 ? 1 : 1 + Math.floor(Math.random() * Math.min(maxStart, 20));
+      let runningSec = 0;
+      endAyah = startAyah;
+      for (const v of allVerses) {
+        if (v.id < startAyah) continue;
+        const words = v.text.trim().split(/\s+/).filter(Boolean).length;
+        const vSec = Math.max(4, Math.min(28, words * 0.95));
+        if (runningSec + vSec > 140 && endAyah > startAyah) break;
+        runningSec += vSec;
+        endAyah = v.id;
+        if (runningSec >= 70 && endAyah - startAyah >= 3) break;
+      }
+      estimatedDurationSec = Math.round(runningSec);
     }
-    estimatedDurationSec = Math.round(runningSec);
-    renderVerses = allVerses
-      .filter((v) => v.id >= startAyah && v.id <= endAyah)
-      .map((v) => ({
-        id: v.id,
-        text: v.text,
-        translation: v.translation || "",
-        audio: buildSafeReciterAudioUrl(reciter, surahMeta.id, v.id),
-      }));
+    const picked = allVerses.filter((v) => v.id >= startAyah && v.id <= endAyah);
+    if (hasCustomRange) {
+      estimatedDurationSec = Math.round(
+        picked.reduce((s, v) => s + Math.max(4, v.text.trim().split(/\s+/).length * 0.95), 0)
+      );
+    }
+    renderVerses = picked.map((v) => ({
+      id: v.id,
+      text: effectiveBackgroundOnly ? "" : v.text,
+      translation: effectiveBackgroundOnly ? "" : v.translation || "",
+      audio: buildSafeReciterAudioUrl(reciter, surahMeta.id, v.id),
+    }));
   } else {
-    // Landscape 16:9: rich long recitation (full surah if <= 40 verses, or substantial 25-45 verse passage)
-    if (reciter.supportsFullSurah && reciter.mp3quranServer && config.landscapeBackgroundOnly) {
+    // Landscape 16:9: rich long recitation (ZERO Quran text when effectiveBackgroundOnly === true!)
+    if (reciter.supportsFullSurah && reciter.mp3quranServer && effectiveBackgroundOnly && !hasCustomRange) {
       startAyah = 1;
       endAyah = surahMeta.total_verses;
       const fullAudio = buildSafeReciterAudioUrl(reciter, surahMeta.id);
       estimatedDurationSec = Math.max(240, Math.min(900, surahMeta.total_verses * 12));
       renderVerses = [{ id: 1, text: "", audio: fullAudio }];
     } else if (reciter.supportsAyahByAyah && reciter.everyAyahFolder) {
-      startAyah = 1;
-      endAyah = Math.min(surahMeta.total_verses, 35);
+      startAyah = hasCustomRange ? Math.max(1, Math.round(options.forcedStartAyah!)) : 1;
+      endAyah = hasCustomRange
+        ? Math.min(surahMeta.total_verses, Math.round(options.forcedEndAyah!))
+        : Math.min(surahMeta.total_verses, 40);
       let runningSec = 0;
       const picked = allVerses.filter((v) => v.id >= startAyah && v.id <= endAyah);
       for (const v of picked) {
@@ -549,29 +745,43 @@ export async function triggerAutoPublishJob(
       estimatedDurationSec = Math.round(runningSec);
       renderVerses = picked.map((v) => ({
         id: v.id,
-        text: v.text,
-        translation: v.translation || "",
+        text: effectiveBackgroundOnly ? "" : v.text,
+        translation: effectiveBackgroundOnly ? "" : v.translation || "",
         audio: buildSafeReciterAudioUrl(reciter, surahMeta.id, v.id),
       }));
     } else {
-      // Full surah from verified cdn.mp3quran.net with verse text cards
-      startAyah = 1;
-      endAyah = Math.min(surahMeta.total_verses, 45);
+      startAyah = hasCustomRange ? Math.max(1, Math.round(options.forcedStartAyah!)) : 1;
+      endAyah = hasCustomRange
+        ? Math.min(surahMeta.total_verses, Math.round(options.forcedEndAyah!))
+        : surahMeta.total_verses;
       const fullAudio = buildSafeReciterAudioUrl(reciter, surahMeta.id);
-      estimatedDurationSec = Math.max(210, Math.min(720, endAyah * 11));
-      renderVerses = allVerses
-        .filter((v) => v.id >= startAyah && v.id <= endAyah)
-        .map((v) => ({
-          id: v.id,
-          text: v.text,
-          translation: v.translation || "",
-          audio: fullAudio,
-        }));
+      estimatedDurationSec = Math.max(210, Math.min(840, (endAyah - startAyah + 1) * 11));
+      renderVerses = effectiveBackgroundOnly
+        ? [{ id: 1, text: "", audio: fullAudio }]
+        : allVerses
+            .filter((v) => v.id >= startAyah && v.id <= Math.min(endAyah, 45))
+            .map((v) => ({
+              id: v.id,
+              text: v.text,
+              translation: v.translation || "",
+              audio: fullAudio,
+            }));
     }
   }
 
-  const bgCount = format === "landscape" ? config.landscapeMultiBgCount : 2;
-  const backgroundUrls = await pickBackgroundVideos(db, bgCount);
+  const bgCount =
+    typeof options.forcedMultiBgCount === "number" && options.forcedMultiBgCount >= 1
+      ? Math.min(10, Math.round(options.forcedMultiBgCount))
+      : format === "landscape"
+      ? Math.max(4, config.landscapeMultiBgCount || 6)
+      : 3;
+  const preferredBgs =
+    options.forcedBackgroundUrls && options.forcedBackgroundUrls.length > 0
+      ? options.forcedBackgroundUrls
+      : format === "landscape"
+      ? config.selectedLandscapeBgUrls
+      : config.selectedPortraitBgUrls;
+  const backgroundUrls = await pickBackgroundVideos(db, bgCount, format, preferredBgs);
 
   const seo = generateIslamicSEO({
     surahName: surahMeta.name,
@@ -586,9 +796,10 @@ export async function triggerAutoPublishJob(
       ? `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 88)} #Shorts`
       : `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 96)}`;
 
+  const requestedStyle = options.forcedThumbnailStyle || config.thumbnailStyle || "auto";
   const chosenThumbnailStyle =
-    config.thumbnailStyle && config.thumbnailStyle !== "auto"
-      ? config.thumbnailStyle
+    requestedStyle && requestedStyle !== "auto"
+      ? requestedStyle
       : VIRAL_THUMBNAIL_STYLE_IDS[
           (surahMeta.id + (format === "landscape" ? 3 : 0) + Math.floor(Math.random() * VIRAL_THUMBNAIL_STYLE_IDS.length)) %
             VIRAL_THUMBNAIL_STYLE_IDS.length
@@ -598,6 +809,7 @@ export async function triggerAutoPublishJob(
     verses: renderVerses,
     surahName: surahMeta.name,
     reciterName: reciter.name,
+    reciterNameAr: reciter.name,
     backgroundUrl: backgroundUrls[0],
     ...(backgroundUrls.length > 1 ? { backgroundUrls } : {}),
     backgroundFit: "cover",
@@ -606,16 +818,16 @@ export async function triggerAutoPublishJob(
     width: format === "landscape" ? 1920 : 720,
     height: format === "landscape" ? 1080 : 1280,
     videoTemplate: format === "portrait" ? config.portraitTemplate : "default",
-    backgroundOnly: format === "landscape" ? Boolean(config.landscapeBackgroundOnly) : false,
+    backgroundOnly: effectiveBackgroundOnly,
     fontFamily: "Amiri",
-    fontSize: format === "landscape" ? 64 : 52,
+    fontSize: format === "landscape" ? 64 : 46,
     textColor: "#ffffff",
     filter: "cinematic",
     overlay: "rays",
     animation: "fade",
     ayahDecoration: "bracket1",
     antiCopyright: true,
-    showVerseText: !(format === "landscape" && config.landscapeBackgroundOnly),
+    showVerseText: !effectiveBackgroundOnly,
     introThumbnail: true,
     introDurationSec: format === "landscape" ? 1.8 : 1.0,
     thumbnailStyle: chosenThumbnailStyle,
@@ -657,6 +869,9 @@ export async function triggerAutoPublishJob(
     dateCairo: cairo.dateStr,
     format,
     status: initialStatus,
+    publishToYouTube: shouldPublishToYouTube,
+    backgroundOnly: effectiveBackgroundOnly,
+    thumbnailStyle: chosenThumbnailStyle,
     scheduledHourCairo,
     actualPublishHourCairo: null,
     experimentId: options.experimentId ?? null,
@@ -797,6 +1012,53 @@ async function publishJobToZernio(
   }
 }
 
+export async function publishDraftJobNow(
+  db: admin.firestore.Firestore,
+  jobId: string
+): Promise<{ ok: true; postId: string; youtubeUrl?: string } | { ok: false; error: string }> {
+  const docRef = db.collection(JOBS_COLLECTION).doc(jobId);
+  const snap = await docRef.get();
+  if (!snap.exists) return { ok: false, error: "المهمة غير موجودة" };
+  const job = { ...(snap.data() as AutoPublishJob), id: snap.id };
+  if (!job.videoUrl) return { ok: false, error: "الفيديو لم يكتمل رندرته بعد" };
+
+  const config = await getAutoPublishConfig(db);
+  await docRef.update({
+    status: "publishing",
+    renderPhase: "جاري النشر على يوتيوب عبر Zernio...",
+    updatedAt: new Date().toISOString(),
+  });
+
+  const pubRes = await publishJobToZernio(job, job.videoUrl, config, job.thumbnailUrl || null);
+  const cairo = getCairoNow();
+  if (pubRes.ok) {
+    const nowIso = new Date().toISOString();
+    await docRef.update({
+      status: "published",
+      publishToYouTube: true,
+      renderPhase: "تم النشر بنجاح على يوتيوب",
+      zernioPostId: pubRes.postId,
+      youtubeVideoId: pubRes.youtubeVideoId || null,
+      youtubeUrl: pubRes.youtubeUrl || null,
+      actualPublishHourCairo: cairo.hour,
+      publishedAt: nowIso,
+      updatedAt: nowIso,
+      error: null,
+    });
+    if (job.experimentId && typeof job.experimentSlotHour === "number") {
+      await recordExperimentTrial(db, job.experimentId, job.experimentSlotHour, docRef.id);
+    }
+    return { ok: true, postId: pubRes.postId, youtubeUrl: pubRes.youtubeUrl };
+  }
+
+  await docRef.update({
+    status: "failed",
+    error: pubRes.error,
+    updatedAt: new Date().toISOString(),
+  });
+  return { ok: false, error: pubRes.error };
+}
+
 export async function pollAndPublishRenderingJobs(
   db: admin.firestore.Firestore,
   config: AutoPublishConfig
@@ -882,6 +1144,20 @@ export async function pollAndPublishRenderingJobs(
             ? rawThumbUrl
             : `${config.renderServerUrl}${rawThumbUrl.startsWith("/") ? "" : "/"}${rawThumbUrl}`)
           : null;
+
+        // If admin requested Preview/Draft mode (publishToYouTube === false), save ready video without publishing yet
+        if (job.publishToYouTube === false) {
+          await docSnap.ref.update({
+            status: "draft_ready",
+            renderProgress: 100,
+            renderPhase: "جاهز للمعاينة — اضغط نشر لاعتماده على يوتيوب",
+            videoUrl: finalVideoUrl,
+            ...(finalThumbnailUrl ? { thumbnailUrl: finalThumbnailUrl } : {}),
+            updatedAt: new Date().toISOString(),
+            error: null,
+          });
+          continue;
+        }
 
         await docSnap.ref.update({
           status: "publishing",
