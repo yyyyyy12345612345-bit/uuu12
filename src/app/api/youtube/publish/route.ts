@@ -25,6 +25,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const {
       videoUrl,
+      thumbnailUrl,
       title,
       description,
       tags,
@@ -75,6 +76,14 @@ export async function POST(request: Request) {
       );
     }
     const safeVideoUrl = safeCheck.url.toString();
+
+    let safeThumbnailUrl: string | null = null;
+    if (thumbnailUrl && typeof thumbnailUrl === "string" && thumbnailUrl.trim()) {
+      const thumbCheck = validateSafeExternalUrl(thumbnailUrl.trim());
+      if (thumbCheck.ok) {
+        safeThumbnailUrl = thumbCheck.url.toString();
+      }
+    }
 
     const adminApp = getAdminApp();
     const adminDb = admin.firestore(adminApp);
@@ -184,11 +193,14 @@ export async function POST(request: Request) {
       try {
         console.log(`[YouTube Publish] Posting to Zernio API | Account: ${ZERNIO_YOUTUBE_ACCOUNT_ID}`);
 
+        const zernioMediaItem: Record<string, string> = { type: "video", url: safeVideoUrl };
+        if (safeThumbnailUrl) zernioMediaItem.thumbnail = safeThumbnailUrl;
+
         const zernioPayload: any = {
           title: finalTitle,
           content: finalDesc,
           tags: finalTags,
-          mediaItems: [{ type: "video", url: safeVideoUrl }],
+          mediaItems: [zernioMediaItem],
           platforms: [
             {
               platform: "youtube",

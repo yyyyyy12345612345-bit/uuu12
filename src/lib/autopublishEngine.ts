@@ -80,6 +80,7 @@ export interface AutoPublishJob {
   renderProgress: number;
   renderPhase: string | null;
   videoUrl: string | null;
+  thumbnailUrl?: string | null;
   backgroundUrls: string[];
   title: string;
   description: string;
@@ -190,12 +191,28 @@ const PRIORITY_SHORT_SURAHS = [
   1, 2, 3, 12, 13, 14, 18, 19, 20, 23, 25, 31, 36, 39, 41, 50, 55, 56, 59, 67, 73, 75, 76, 78, 80, 82, 85, 87, 89, 90, 91, 93, 94, 95, 97, 102, 103, 112,
 ];
 
+// Curated HTTP-verified scenic Islamic & nature photographs for Frame-0 Thumbnail Intro Cards
+const THUMBNAIL_SCENIC_PHOTOS = [
+  "https://images.pexels.com/photos/1537086/pexels-photo-1537086.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/2826415/pexels-photo-2826415.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/3214995/pexels-photo-3214995.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/1252869/pexels-photo-1252869.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/1624496/pexels-photo-1624496.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/1624438/pexels-photo-1624438.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/2088205/pexels-photo-2088205.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/2832034/pexels-photo-2832034.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/414612/pexels-photo-414612.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/358457/pexels-photo-358457.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/3680219/pexels-photo-3680219.jpeg?auto=compress&cs=tinysrgb&w=1920",
+  "https://images.pexels.com/photos/147411/italy-mountains-dawn-daybreak-147411.jpeg?auto=compress&cs=tinysrgb&w=1920",
+];
+
 export function getDefaultAutoPublishConfig(): AutoPublishConfig {
   return {
     enabled: true,
     timezone: "Africa/Cairo",
-    portraitHourCairo: 12, // 12:00 PM Cairo (YouTube Shorts 9:16)
-    landscapeHourCairo: 20, // 08:00 PM Cairo (YouTube Long 16:9 — distinct time!)
+    portraitHourCairo: 12, // 12:00 PM Cairo (#1 Shorts peak on @yaqeenalquran1 + MENA lunch peak)
+    landscapeHourCairo: 7, // 07:00 AM Cairo (1h before #1 Long peak at 8 AM + Friday Kahf surge — 5h gap!)
     minGapHours: 4,
     zernioYouTubeAccountId:
       process.env.ZERNIO_YOUTUBE_ACCOUNT_ID || "6a9cfafb77555aae01e37454",
@@ -571,6 +588,16 @@ export async function triggerAutoPublishJob(
       ? `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 88)} #Shorts`
       : `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 96)}`;
 
+  const thumbnailImageUrl =
+    THUMBNAIL_SCENIC_PHOTOS[
+      (surahMeta.id + (format === "landscape" ? 3 : 0) + Math.floor(Math.random() * THUMBNAIL_SCENIC_PHOTOS.length)) %
+        THUMBNAIL_SCENIC_PHOTOS.length
+    ];
+  const verseRangeLabel =
+    startAyah === 1 && endAyah >= surahMeta.total_verses
+      ? "سورة كاملة"
+      : `الآيات ${startAyah} - ${endAyah}`;
+
   const renderPayload: Record<string, unknown> = {
     verses: renderVerses,
     surahName: surahMeta.name,
@@ -593,6 +620,11 @@ export async function triggerAutoPublishJob(
     ayahDecoration: "bracket1",
     antiCopyright: true,
     showVerseText: !(format === "landscape" && config.landscapeBackgroundOnly),
+    introThumbnail: true,
+    introDurationSec: format === "landscape" ? 1.8 : 1.0,
+    thumbnailImageUrl,
+    thumbnailBadge: format === "landscape" ? "تلاوة خاشعة كاملة" : "تلاوة قرآنية خاشعة",
+    verseRangeLabel,
   };
 
   const renderHeaders: Record<string, string> = {
@@ -647,6 +679,7 @@ export async function triggerAutoPublishJob(
     renderProgress: initialStatus === "rendering" ? 5 : 0,
     renderPhase: initialStatus === "rendering" ? "في طابور الرندر" : null,
     videoUrl: null,
+    thumbnailUrl: null,
     backgroundUrls,
     title,
     description: seo.description,
@@ -696,18 +729,24 @@ export async function triggerAutoPublishJob(
 async function publishJobToZernio(
   job: AutoPublishJob,
   videoUrl: string,
-  config: AutoPublishConfig
+  config: AutoPublishConfig,
+  thumbnailUrl?: string | null
 ): Promise<{ ok: true; postId: string; youtubeVideoId?: string; youtubeUrl?: string } | { ok: false; error: string }> {
   const zernioApiKey = process.env.ZERNIO_API_KEY?.trim();
   if (!zernioApiKey) {
     return { ok: false, error: "ZERNIO_API_KEY غير مضبوط في متغيرات البيئة" };
   }
 
+  const mediaItem: Record<string, string> = { type: "video", url: videoUrl };
+  if (thumbnailUrl && thumbnailUrl.startsWith("http")) {
+    mediaItem.thumbnail = thumbnailUrl;
+  }
+
   const payload = {
     title: job.title,
     content: job.description,
     tags: job.tags,
-    mediaItems: [{ type: "video", url: videoUrl }],
+    mediaItems: [mediaItem],
     platforms: [
       {
         platform: "youtube",
@@ -843,16 +882,23 @@ export async function pollAndPublishRenderingJobs(
         const finalVideoUrl = rawUrl.startsWith("http")
           ? rawUrl
           : `${config.renderServerUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+        const rawThumbUrl = statusData.thumbnailUrl ? String(statusData.thumbnailUrl) : "";
+        const finalThumbnailUrl = rawThumbUrl
+          ? (rawThumbUrl.startsWith("http")
+            ? rawThumbUrl
+            : `${config.renderServerUrl}${rawThumbUrl.startsWith("/") ? "" : "/"}${rawThumbUrl}`)
+          : null;
 
         await docSnap.ref.update({
           status: "publishing",
           renderProgress: 100,
           renderPhase: "جاري النشر على يوتيوب عبر Zernio...",
           videoUrl: finalVideoUrl,
+          ...(finalThumbnailUrl ? { thumbnailUrl: finalThumbnailUrl } : {}),
           updatedAt: new Date().toISOString(),
         });
 
-        const pubRes = await publishJobToZernio(job, finalVideoUrl, config);
+        const pubRes = await publishJobToZernio(job, finalVideoUrl, config, finalThumbnailUrl);
         const cairo = getCairoNow();
 
         if (pubRes.ok) {
@@ -862,6 +908,7 @@ export async function pollAndPublishRenderingJobs(
             renderProgress: 100,
             renderPhase: "تم النشر بنجاح على يوتيوب",
             videoUrl: finalVideoUrl,
+            ...(finalThumbnailUrl ? { thumbnailUrl: finalThumbnailUrl } : {}),
             zernioPostId: pubRes.postId,
             youtubeVideoId: pubRes.youtubeVideoId || null,
             youtubeUrl: pubRes.youtubeUrl || null,

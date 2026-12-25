@@ -171,6 +171,7 @@ export async function POST(request: Request) {
       firstComment,
       publishToYouTube,
       youtubeAccountId,
+      thumbnailUrl,
       surahName,
       surahNumber,
       reciterName,
@@ -200,6 +201,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: `Invalid videoUrl: ${urlCheck.error}` }, { status: 400 });
     }
     const safeVideoUrl = urlCheck.url.toString();
+
+    let safeThumbnailUrl: string | null = null;
+    if (thumbnailUrl && typeof thumbnailUrl === "string" && thumbnailUrl.trim()) {
+      const thumbCheck = validateSafeExternalUrl(thumbnailUrl.trim());
+      if (thumbCheck.ok) safeThumbnailUrl = thumbCheck.url.toString();
+    }
 
     const adminApp = getAdminApp();
     const adminDb = admin.firestore(adminApp);
@@ -302,11 +309,14 @@ export async function POST(request: Request) {
             });
           }
 
+          const zernioMediaItem: Record<string, string> = { type: "video", url: safeVideoUrl };
+          if (safeThumbnailUrl) zernioMediaItem.thumbnail = safeThumbnailUrl;
+
           const zernioPayload = {
             title: finalTitle,
             content: caption,
             tags: finalTags,
-            mediaItems: [{ type: "video", url: safeVideoUrl }],
+            mediaItems: [zernioMediaItem],
             platforms: zernioPlatforms,
             scheduledFor: scheduledTime.toISOString(),
             publishNow: false,

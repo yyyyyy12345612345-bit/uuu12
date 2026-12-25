@@ -1441,7 +1441,7 @@ export default function AutoPublishAdminPage() {
                   onClick={() =>
                     handleSaveConfig({
                       portraitHourCairo: report?.recommendedPortraitHour ?? 12,
-                      landscapeHourCairo: report?.recommendedLandscapeHour ?? 20,
+                      landscapeHourCairo: report?.recommendedLandscapeHour ?? 7,
                     })
                   }
                   disabled={busyAction !== null}
@@ -1449,6 +1449,104 @@ export default function AutoPublishAdminPage() {
                 >
                   اعتماد أفضل وقتين تلقائياً للجدول اليومي
                 </button>
+              </div>
+            </div>
+
+            {/* Research-Backed MENA + Channel Data Publish Time Playbook */}
+            <div className="bg-card border border-border rounded-2xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-foreground">
+                    دليل أفضل أوقات النشر لكل نوع فيديو (دراسة 2026 + بيانات قناتك الفعلية)
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    مبني على تحليل سلوك جمهور القرآن في مصر والسعودية + بيانات الـ 28 فيديو المنشورة على قناتك (@yaqeenalquran1).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSaveConfig({
+                      portraitHourCairo: 12,
+                      landscapeHourCairo: 7,
+                      minGapHours: 4,
+                    })
+                  }
+                  disabled={busyAction !== null}
+                  className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-black hover:brightness-110 transition active:scale-95"
+                >
+                  تطبيق التوقيت المثالي (طولي 12 م + عرضي 7 ص)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Shorts 9:16 Research Card */}
+                <div className="rounded-xl bg-secondary/35 border border-border p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-primary flex items-center gap-1.5">
+                      <Smartphone className="w-4 h-4" />
+                      فيديو طولي Shorts (9:16 — آيات قصيرة مؤثرة)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-primary/15 text-primary">
+                      الذروة #1: 12:00 م
+                    </span>
+                  </div>
+                  <ul className="space-y-1.5 text-[11.5px] text-foreground/90 leading-relaxed">
+                    <li>• <strong>12:00 ظهراً القاهرة (1 م السعودية):</strong> أعلى معدل تفاعل على قناتك (تقييم 91، متوسط 674 مشاهدة و115 إعجاب) + يلحق استراحة الظهيرة وفهرسة الشورتس قبل ذروة العصر.</li>
+                    <li>• <strong>07:00 مساءً القاهرة (19:00):</strong> ثاني أقوى ساعة للشورتس على قناتك (1,081 مشاهدة و90 إعجاب بنسبة تفاعل 8.4%).</li>
+                    <li>• <strong>03:00–04:00 عصراً (15:00–16:00):</strong> مثالي للمواصلات والعودة من العمل/الجامعة.</li>
+                    <li className="text-muted-foreground">• تجنّب: 10 صباحاً و 12–2 منتصف الليل (أقل انتشار).</li>
+                  </ul>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpName("اختبار أفضل ساعة شورتس 9:16");
+                        setExpFormat("portrait");
+                        setExpHours([12, 15, 16, 19]);
+                        setExpTrials(2);
+                        setActiveTab("experiments");
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-primary/12 text-primary text-[11px] font-black hover:bg-primary/20 transition"
+                    >
+                      تجهيز تجربة A/B للشورتس [12م، 3ع، 4ع، 7م]
+                    </button>
+                  </div>
+                </div>
+
+                {/* Long 16:9 Research Card */}
+                <div className="rounded-xl bg-secondary/35 border border-border p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-accent flex items-center gap-1.5">
+                      <Monitor className="w-4 h-4" />
+                      فيديو عرضي طويل (16:9 — سور وتلاوات كاملة)
+                    </span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-accent/15 text-accent">
+                      الذروة #1: 07:00 ص
+                    </span>
+                  </div>
+                  <ul className="space-y-1.5 text-[11.5px] text-foreground/90 leading-relaxed">
+                    <li>• <strong>07:00 صباحاً القاهرة (8 ص السعودية):</strong> قبل ساعة من أقوى ذروة في تاريخ قناتك (5,033 مشاهدة لتلاوة سورة يوسف الساعة 8 ص) + يلتقط مستمعي الصباح وسورة الكهف يوم الجمعة.</li>
+                    <li>• <strong>04:00 عصراً (16:00):</strong> فترة سكينة ما قبل المغرب (حققت 533 مشاهدة).</li>
+                    <li>• <strong>10:00–11:00 مساءً (22:00–23:00):</strong> ذروة الاستماع للقرآن قبل النوم (حققت تلاوات البقرة والإسراء 486 و423 مشاهدة).</li>
+                    <li className="text-muted-foreground">• ملاحظة رمضان: تتحول الذروة إلى 9:00 م – 2:00 ص (السحور).</li>
+                  </ul>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpName("اختبار أفضل ساعة عرضي 16:9");
+                        setExpFormat("landscape");
+                        setExpHours([7, 8, 16, 23]);
+                        setExpTrials(2);
+                        setActiveTab("experiments");
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-accent/15 text-accent text-[11px] font-black hover:bg-accent/25 transition"
+                    >
+                      تجهيز تجربة A/B للعرضي [7ص، 8ص، 4ع، 11م]
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1890,18 +1988,41 @@ export default function AutoPublishAdminPage() {
                   <tbody className="divide-y divide-border">
                     {filteredJobs.map((job) => (
                       <tr key={job.id} className="hover:bg-secondary/30 align-top">
-                        <td className="py-3 px-3 max-w-[260px]">
-                          <div className="font-black text-foreground line-clamp-1">
-                            {job.title}
-                          </div>
-                          <div className="text-[10.5px] text-muted-foreground mt-0.5">
-                            {job.surahName} ({job.startAyah}–{job.endAyah}) · {job.dateCairo}
-                          </div>
-                          {job.error && (
-                            <div className="text-[10px] text-destructive font-bold mt-1 line-clamp-2">
-                              {job.error}
+                        <td className="py-3 px-3 max-w-[290px]">
+                          <div className="flex items-start gap-2.5">
+                            {job.thumbnailUrl && (
+                              <a
+                                href={job.thumbnailUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="shrink-0 block rounded-lg overflow-hidden border border-border bg-secondary"
+                                title="فتح الصورة المصغّرة"
+                              >
+                                <img
+                                  src={job.thumbnailUrl}
+                                  alt={job.surahName}
+                                  className={
+                                    job.format === "portrait"
+                                      ? "w-9 h-14 object-cover"
+                                      : "w-16 h-10 object-cover"
+                                  }
+                                />
+                              </a>
+                            )}
+                            <div className="min-w-0">
+                              <div className="font-black text-foreground line-clamp-1">
+                                {job.title}
+                              </div>
+                              <div className="text-[10.5px] text-muted-foreground mt-0.5">
+                                {job.surahName} ({job.startAyah}–{job.endAyah}) · {job.dateCairo}
+                              </div>
+                              {job.error && (
+                                <div className="text-[10px] text-destructive font-bold mt-1 line-clamp-2">
+                                  {job.error}
+                                </div>
+                              )}
                             </div>
-                          )}
+                          </div>
                         </td>
                         <td className="py-3 px-3 whitespace-nowrap">
                           <span

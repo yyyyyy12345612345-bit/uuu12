@@ -64,6 +64,7 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
   const [message, setMessage] = useState("");
   const [progressPct, setProgressPct] = useState(0);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [renderedThumbnailUrl, setRenderedThumbnailUrl] = useState<string | null>(null);
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
 
   // Admin check (exact verified admin allowlist or custom admin claim)
@@ -332,12 +333,13 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
           throw new Error("يرجى كتابة عنوان للفيديو");
         }
 
-        const res = await fetch("/api/youtube/publish", {
+        const res = await fetch("/api/youtube/publish/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             channelId: ytChannelId || ytAccounts[0]?.id || "6a9cfafb77555aae01e37454",
             videoUrl: downloadUrl,
+            thumbnailUrl: renderedThumbnailUrl || undefined,
             title: finalYtTitle,
             description: finalYtDesc,
             tags: finalYtTags,
@@ -360,12 +362,13 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
           throw new Error("يرجى كتابة وصف للفيديو");
         }
 
-        const res = await fetch("/api/tiktok/publish", {
+        const res = await fetch("/api/tiktok/publish/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             accountId: selectedAccountId || "6a4c75f09d9472faaea0b774",
             videoUrl: downloadUrl,
+            thumbnailUrl: renderedThumbnailUrl || undefined,
             caption: finalCaption,
             scheduledFor: isScheduled ? scheduledTime : null,
             adminToken,
@@ -391,12 +394,13 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
           throw new Error("يرجى كتابة وصف لفيديو تيك توك");
         }
 
-        const res = await fetch("/api/tiktok/publish", {
+        const res = await fetch("/api/tiktok/publish/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             accountId: selectedAccountId || "6a4c75f09d9472faaea0b774",
             videoUrl: downloadUrl,
+            thumbnailUrl: renderedThumbnailUrl || undefined,
             caption: finalCaption,
             scheduledFor: isScheduled ? scheduledTime : null,
             adminToken,
@@ -696,7 +700,11 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
            ayahDecoration: state.ayahDecoration || "bracket1",
           videoTemplate: state.videoTemplate || "default",
           reciterName: getReciterEnglishName(state.reciterId),
+          reciterNameAr: RECITERS.find(r => r.id === state.reciterId)?.name || "",
           reciterId: state.reciterId,
+          introThumbnail: true,
+          introDurationSec: state.aspectRatio === "16:9" ? 1.8 : 1.0,
+          verseRangeLabel: state.startAyah && state.endAyah ? `الآيات ${state.startAyah} - ${state.endAyah}` : "",
           showVerseText: state.showVerseText !== false,
           showDetoxTitle: state.showDetoxTitle !== false,
           detoxTitleText: state.detoxTitleText || "علاج التعفن الدماغي",
@@ -816,7 +824,13 @@ export function RenderModal({ isOpen, onClose, onOpenSubscription }: {
             const fullUrl = jobData.url.startsWith("http")
               ? jobData.url
               : `https://yousef891238-render-server.hf.space${jobData.url}`;
+            const fullThumbUrl = jobData.thumbnailUrl
+              ? (jobData.thumbnailUrl.startsWith("http")
+                ? jobData.thumbnailUrl
+                : `https://yousef891238-render-server.hf.space${jobData.thumbnailUrl}`)
+              : null;
             setDownloadUrl(fullUrl);
+            setRenderedThumbnailUrl(fullThumbUrl);
             setStatus("success");
             setProgressPct(100);
             setMessage("تم تجهيز الفيديو بنجاح! جاري فتح الفيديو في المتصفح...");

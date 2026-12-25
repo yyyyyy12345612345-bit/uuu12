@@ -90,8 +90,32 @@ const renderLimiter = rateLimit({
   message: { error: "طلبات كتير أوي، حاول تاني بعد شوية" },
 });
 
-// اسم الملف لازم يكون job-<رقم>-<6 hex>.mp4 بالظبط — أي حاجة تانية مرفوضة (path traversal)
+// اسم الملف لازم يكون job-<رقم>-<6 hex>.mp4 أو .jpg بالظبط — أي حاجة تانية مرفوضة (path traversal)
 const FILENAME_RE = /^job-\d{10,16}-[a-f0-9]{6}\.mp4$/;
+const THUMB_FILENAME_RE = /^job-\d{10,16}-[a-f0-9]{6}\.jpg$/;
+
+// تحميل/عرض الصورة المصغرة (Thumbnail JPEG) المولّدة لكل فيديو (لليوتيوب وZernio)
+app.get("/thumbnail/:filename", (req, res) => {
+  const { filename } = req.params;
+  if (!THUMB_FILENAME_RE.test(filename)) return res.status(400).json({ error: "اسم صورة غير صالح" });
+
+  const filePath = path.resolve(RENDERS_DIR, filename);
+  if (!fs.existsSync(filePath)) {
+    const job = getJob(filename.replace(/\.jpg$/, ""));
+    if (job?.thumbnailUrl && !job.thumbnailUrl.endsWith(`/thumbnail/${filename}`)) {
+      return res.redirect(302, job.thumbnailUrl);
+    }
+    return res.status(404).json({ error: "الصورة المصغرة غير موجودة أو انتهت صلاحيتها" });
+  }
+
+  res.setHeader("Content-Type", "image/jpeg");
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  res.sendFile(filePath, { maxAge: "1d", immutable: true, dotfiles: "deny" }, (err) => {
+    if (err && !res.headersSent) res.status(err.status || 500).end();
+  });
+});
 
 // تحميل/بث الفيديو. res.sendFile بيتولى Range / HEAD / ETag / If-Modified-Since صح
 // (تيك توك وإنستجرام وZernio بيعتمدوا على Range + HEAD).
@@ -118,10 +142,14 @@ app.get("/download/:filename", (req, res) => {
   });
 });
 
-// بث فيديو تليجرام بدون كشف التوكن للعميل
+// بث فيديو أو صورة تليجرام بدون كشف التوكن للعميل
 const TG_FILE_ID_RE = /^[A-Za-z0-9_-]{10,250}$/;
 app.get("/telegram-proxy/:fileId", async (req, res) => {
-  const fileId = req.params.fileId.replace(/\.mp4$/, "");
+  const rawParam = req.params.fileId || "";
+  const isJpg = /\.(jpe?g)$/i.test(rawParam);
+  const isPng = /\.png$/i.test(rawParam);
+  const fallbackMime = isJpg ? "image/jpeg" : isPng ? "image/png" : "video/mp4";
+  const fileId = rawParam.replace(/\.(mp4|jpe?g|png)$/i, "");
   if (!TG_FILE_ID_RE.test(fileId)) return res.status(400).json({ error: "fileId غير صالح" });
 
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -149,7 +177,7 @@ app.get("/telegram-proxy/:fileId", async (req, res) => {
 
     if (isHead && (videoRes.status === 405 || videoRes.status === 501)) {
       res.status(200);
-      res.setHeader("Content-Type", "video/mp4");
+      res.setHeader("Content-Type", fallbackMime);
       res.setHeader("Accept-Ranges", "bytes");
       if (getFileData.result.file_size) {
         res.setHeader("Content-Length", String(getFileData.result.file_size));
@@ -162,7 +190,11 @@ app.get("/telegram-proxy/:fileId", async (req, res) => {
     res.status(videoRes.status);
     for (const [key, value] of videoRes.headers.entries()) {
       if (["content-type", "content-length", "content-range", "accept-ranges"].includes(key.toLowerCase())) {
-        res.setHeader(key, value);
+        if (key.toLowerCase() === "content-type" && (isJpg || isPng)) {
+          res.setHeader("Content-Type", fallbackMime);
+        } else {
+          res.setHeader(key, value);
+        }
       }
     }
     res.setHeader("Cache-Control", "public, max-age=86400, immutable");
