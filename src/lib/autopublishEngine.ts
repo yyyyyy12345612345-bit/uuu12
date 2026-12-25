@@ -44,6 +44,7 @@ export interface AutoPublishConfig {
   portraitTemplate: "default" | "brainrot_detox";
   portraitBackgroundOnly?: boolean;
   thumbnailStyle?: string;
+  reciterThumbnailMap?: Record<string, string>;
   landscapeMultiBgCount: number;
   landscapeBackgroundOnly: boolean;
   selectedLandscapeBgUrls?: string[];
@@ -198,7 +199,7 @@ const PRIORITY_SHORT_SURAHS = [
   1, 2, 3, 12, 13, 14, 18, 19, 20, 23, 25, 31, 36, 39, 41, 50, 55, 56, 59, 67, 73, 75, 76, 78, 80, 82, 85, 87, 89, 90, 91, 93, 94, 95, 97, 102, 103, 112,
 ];
 
-// 8 custom nostalgic viral thumbnail presets bundled inside the Render Server (lib/thumb-assets/)
+// 12 custom nostalgic & sacred viral thumbnail presets (served via public/thumbnails/*.jpg & disk-cached on HF Space)
 export const VIRAL_THUMBNAIL_STYLE_IDS = [
   "living-room",
   "balcony-sunset",
@@ -208,7 +209,46 @@ export const VIRAL_THUMBNAIL_STYLE_IDS = [
   "mosque-dawn",
   "dawn-radio",
   "twilight-terrace",
+  "makkah-golden-dawn",
+  "medina-green-dome",
+  "old-cairo-window",
+  "desert-night-stars",
 ] as const;
+
+export function pickSheikhSmartThumbnailStyle(
+  reciter: SafeReciter,
+  surahId: number,
+  format: VideoFormat,
+  config: AutoPublishConfig,
+  requestedStyle?: string
+): string {
+  const req = (requestedStyle || "").trim();
+  if (req && req !== "auto" && req !== "smart_sheikh") return req;
+
+  // 1) Admin per-Sheikh pinned override in reciterThumbnailMap
+  const mapped = config.reciterThumbnailMap?.[reciter.id];
+  if (mapped && mapped !== "auto" && mapped !== "smart_sheikh") return mapped;
+
+  // 2) Smart Sheikh School / Country automatic scene pool matching
+  const hay = `${reciter.name} ${reciter.id} ${reciter.country || ""}`.toLowerCase();
+  const isMadinah = /البدير|budair|القاسم|qasim|الحذيفي|القرافي|qarafi/.test(hay);
+  const isMakkahSaudi = /السديس|الدوسري|المعيقلي|الشريم|القطامي|القحطاني|المحيسني|المطرود|سهل ياسين|الزامل|المهنا|العصيمي|الحارثي|برهجي|الدغريري|الشهري|البدر|الزبيدي|ابن عون|السعودية/.test(hay);
+  const isEgypt = /المنشاوي|الحصري|عبد\s*الباسط|الطبلاوي|البنا|العلاقمي|ياسر سلامة|السويسي|حسن صالح|اللاهوني|الواعر|أحمد عامر|مصر/.test(hay);
+
+  let pool: readonly string[];
+  if (isMadinah) {
+    pool = ["medina-green-dome", "makkah-golden-dawn", "mosque-dawn", "twilight-terrace"];
+  } else if (isMakkahSaudi) {
+    pool = ["makkah-golden-dawn", "medina-green-dome", "desert-night-stars", "mosque-dawn"];
+  } else if (isEgypt) {
+    pool = ["living-room", "old-cairo-window", "cassette-boombox", "balcony-sunset", "dawn-radio", "mosque-dawn"];
+  } else {
+    pool = ["desert-night-stars", "knight-meadow", "rainy-window", "twilight-terrace", "old-cairo-window", "balcony-sunset"];
+  }
+
+  const idx = (surahId + (format === "landscape" ? 1 : 0) + Math.floor(Math.random() * pool.length)) % pool.length;
+  return pool[idx];
+}
 
 // Verified zero-black-bars true 16:9 widescreen backup videos (NEVER pillarboxed 1122_* clips!)
 const TRUE_WIDESCREEN_FALLBACK_VIDEOS = [
@@ -327,7 +367,8 @@ export function getDefaultAutoPublishConfig(): AutoPublishConfig {
     customReciters: [],
     portraitTemplate: "default",
     portraitBackgroundOnly: false,
-    thumbnailStyle: "auto",
+    thumbnailStyle: "smart_sheikh",
+    reciterThumbnailMap: {},
     landscapeMultiBgCount: 6,
     landscapeBackgroundOnly: true, // ZERO Quran text overlay on 16:9 long videos — pure cinema + Viral Thumbnail Opening Scene!
     selectedLandscapeBgUrls: [],
@@ -796,20 +837,22 @@ export async function triggerAutoPublishJob(
       ? `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 88)} #Shorts`
       : `${seo.title.replace(/#Shorts/gi, "").trim().slice(0, 96)}`;
 
-  const requestedStyle = options.forcedThumbnailStyle || config.thumbnailStyle || "auto";
-  const chosenThumbnailStyle =
-    requestedStyle && requestedStyle !== "auto"
-      ? requestedStyle
-      : VIRAL_THUMBNAIL_STYLE_IDS[
-          (surahMeta.id + (format === "landscape" ? 3 : 0) + Math.floor(Math.random() * VIRAL_THUMBNAIL_STYLE_IDS.length)) %
-            VIRAL_THUMBNAIL_STYLE_IDS.length
-        ];
+  const requestedStyle = options.forcedThumbnailStyle || config.thumbnailStyle || "smart_sheikh";
+  const chosenThumbnailStyle = pickSheikhSmartThumbnailStyle(
+    reciter,
+    surahMeta.id,
+    format,
+    config,
+    requestedStyle
+  );
 
   const renderPayload: Record<string, unknown> = {
     verses: renderVerses,
     surahName: surahMeta.name,
+    reciterId: reciter.id,
     reciterName: reciter.name,
     reciterNameAr: reciter.name,
+    reciterCountry: reciter.country || "",
     backgroundUrl: backgroundUrls[0],
     ...(backgroundUrls.length > 1 ? { backgroundUrls } : {}),
     backgroundFit: "cover",

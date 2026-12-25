@@ -106,6 +106,15 @@ export async function POST(request: Request) {
     if (typeof body.thumbnailStyle === "string" && body.thumbnailStyle.trim().length <= 60) {
       patch.thumbnailStyle = body.thumbnailStyle.trim();
     }
+    if (body.reciterThumbnailMap && typeof body.reciterThumbnailMap === "object" && !Array.isArray(body.reciterThumbnailMap)) {
+      const cleanMap: Record<string, string> = {};
+      for (const [k, v] of Object.entries(body.reciterThumbnailMap)) {
+        if (typeof k === "string" && k.length > 0 && k.length <= 80 && typeof v === "string" && v.trim().length > 0 && v.trim() !== "auto" && v.trim() !== "smart_sheikh") {
+          cleanMap[k] = v.trim().slice(0, 60);
+        }
+      }
+      patch.reciterThumbnailMap = cleanMap;
+    }
     if (body.landscapeMultiBgCount !== undefined) {
       patch.landscapeMultiBgCount = Math.max(1, Math.min(10, Number(body.landscapeMultiBgCount) || 6));
     }

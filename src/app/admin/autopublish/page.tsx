@@ -69,6 +69,10 @@ const VIRAL_THUMB_PRESETS = [
   { id: "mosque-dawn", label: "فناء المسجد فجراً", img: "/thumbnails/mosque-dawn.jpg" },
   { id: "dawn-radio", label: "الراديو والصباح", img: "/thumbnails/dawn-radio.jpg" },
   { id: "twilight-terrace", label: "السطح والهلال ليلاً", img: "/thumbnails/twilight-terrace.jpg" },
+  { id: "makkah-golden-dawn", label: "الكعبة والمسجد الحرام", img: "/thumbnails/makkah-golden-dawn.jpg" },
+  { id: "medina-green-dome", label: "المسجد النبوي والقبة", img: "/thumbnails/medina-green-dome.jpg" },
+  { id: "old-cairo-window", label: "مشربية القاهرة 1970", img: "/thumbnails/old-cairo-window.jpg" },
+  { id: "desert-night-stars", label: "ليالي الصحراء والنجوم", img: "/thumbnails/desert-night-stars.jpg" },
 ];
 
 const VERIFIED_ADMIN_EMAILS = new Set([
@@ -172,7 +176,7 @@ export default function AutoPublishAdminPage() {
   const [composerStartAyah, setComposerStartAyah] = useState<string>("");
   const [composerEndAyah, setComposerEndAyah] = useState<string>("");
   const [composerReciterId, setComposerReciterId] = useState<string>(""); // "" = smart rotation
-  const [composerThumbStyle, setComposerThumbStyle] = useState<string>("auto");
+  const [composerThumbStyle, setComposerThumbStyle] = useState<string>("smart_sheikh");
   const [composerMultiBgCount, setComposerMultiBgCount] = useState<number>(6);
   const [composerSelectedBgs, setComposerSelectedBgs] = useState<string[]>([]);
   const [previewJob, setPreviewJob] = useState<AutoPublishJob | null>(null);
@@ -301,7 +305,8 @@ export default function AutoPublishAdminPage() {
         enabledReciterIds: res.config.enabledReciterIds,
         portraitTemplate: res.config.portraitTemplate,
         portraitBackgroundOnly: Boolean(res.config.portraitBackgroundOnly),
-        thumbnailStyle: res.config.thumbnailStyle || "auto",
+        thumbnailStyle: res.config.thumbnailStyle || "smart_sheikh",
+        reciterThumbnailMap: res.config.reciterThumbnailMap || {},
         landscapeMultiBgCount: res.config.landscapeMultiBgCount,
         landscapeBackgroundOnly: res.config.landscapeBackgroundOnly !== false,
         selectedLandscapeBgUrls: res.config.selectedLandscapeBgUrls || [],
@@ -611,6 +616,17 @@ export default function AutoPublishAdminPage() {
     const nextIds = exists ? current.filter((id) => id !== reciterId) : [...current, reciterId];
     setDraftConfig((prev) => ({ ...prev, enabledReciterIds: nextIds }));
     await handleSaveConfig({ enabledReciterIds: nextIds });
+  };
+
+  const handleSetReciterThumbnail = async (reciterId: string, sceneId: string) => {
+    const currentMap = { ...(draftConfig.reciterThumbnailMap || data?.config.reciterThumbnailMap || {}) };
+    if (!sceneId || sceneId === "smart_sheikh" || sceneId === "auto") {
+      delete currentMap[reciterId];
+    } else {
+      currentMap[reciterId] = sceneId;
+    }
+    setDraftConfig((prev) => ({ ...prev, reciterThumbnailMap: currentMap }));
+    await handleSaveConfig({ reciterThumbnailMap: currentMap });
   };
 
   const handleAddCustomReciter = async (e: React.FormEvent) => {
@@ -1263,18 +1279,18 @@ export default function AutoPublishAdminPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-black text-foreground">
-                    مشهد البداية والغلاف (Viral Thumbnail)
+                    مشهد البداية والغلاف (12 مشهد فايرال — تلقائي حسب الشيخ)
                   </label>
                   <button
                     type="button"
-                    onClick={() => setComposerThumbStyle("auto")}
+                    onClick={() => setComposerThumbStyle("smart_sheikh")}
                     className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black border transition ${
-                      composerThumbStyle === "auto"
+                      composerThumbStyle === "smart_sheikh" || composerThumbStyle === "auto"
                         ? "bg-primary text-primary-foreground border-primary"
                         : "bg-secondary text-foreground border-border"
                     }`}
                   >
-                    تبديل تلقائي (الكل)
+                    ذكي حسب الشيخ (تلقائي)
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1822,33 +1838,25 @@ export default function AutoPublishAdminPage() {
                         ستايل مشهد البداية والصورة المصغّرة (Thumbnail)
                       </label>
                       <p className="text-[11px] text-muted-foreground">
-                        تايبوجرافي عربي ضخم بدون صناديق فوق 8 مشاهد نوستالجيا سينمائية — «تلقائي» يبدّل بين كل الستايلات يومياً.
+                        تايبوجرافي عربي ضخم بدون صناديق فوق 12 مشهد نوستالجيا وحرمين — «ذكي حسب الشيخ» يطابق المشهد تلقائياً مع مدرسة القارئ.
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setDraftConfig((p) => ({ ...p, thumbnailStyle: "auto" }))}
+                      onClick={() => setDraftConfig((p) => ({ ...p, thumbnailStyle: "smart_sheikh" }))}
                       className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition ${
-                        (draftConfig.thumbnailStyle || "auto") === "auto"
+                        (draftConfig.thumbnailStyle || "smart_sheikh") === "smart_sheikh" ||
+                        draftConfig.thumbnailStyle === "auto"
                           ? "bg-primary text-primary-foreground border-primary"
                           : "bg-secondary text-foreground border-border hover:border-primary/50"
                       }`}
                     >
-                      تبديل تلقائي (الكل)
+                      ذكي حسب الشيخ (12 مشهد)
                     </button>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {[
-                      { id: "living-room", label: "صالة بيت العيلة", img: "/thumbnails/living-room.jpg" },
-                      { id: "balcony-sunset", label: "شيش البلكونة والغروب", img: "/thumbnails/balcony-sunset.jpg" },
-                      { id: "cassette-boombox", label: "راديو الكاسيت 3D", img: "/thumbnails/cassette-boombox.jpg" },
-                      { id: "knight-meadow", label: "مرج الأزهار", img: "/thumbnails/knight-meadow.jpg" },
-                      { id: "rainy-window", label: "شباك المطر والشاي", img: "/thumbnails/rainy-window.jpg" },
-                      { id: "mosque-dawn", label: "فناء المسجد فجراً", img: "/thumbnails/mosque-dawn.jpg" },
-                      { id: "dawn-radio", label: "الراديو والصباح", img: "/thumbnails/dawn-radio.jpg" },
-                      { id: "twilight-terrace", label: "السطح والهلال ليلاً", img: "/thumbnails/twilight-terrace.jpg" },
-                    ].map((preset) => {
-                      const active = (draftConfig.thumbnailStyle || "auto") === preset.id;
+                    {VIRAL_THUMB_PRESETS.map((preset) => {
+                      const active = (draftConfig.thumbnailStyle || "smart_sheikh") === preset.id;
                       return (
                         <button
                           key={preset.id}
@@ -2976,71 +2984,94 @@ export default function AutoPublishAdminPage() {
                   ).includes(r.id);
                   const stats = reciterStatsMap.get(r.id);
                   const isPlayingThis = playingReciterId === r.id;
+                  const pinnedThumb =
+                    (draftConfig.reciterThumbnailMap || data?.config.reciterThumbnailMap || {})[r.id] ||
+                    "smart_sheikh";
 
                   return (
                     <div
                       key={r.id}
-                      className={`p-3 rounded-xl border flex items-center justify-between gap-2.5 transition ${
+                      className={`p-3 rounded-xl border space-y-2 transition ${
                         enabled
                           ? "bg-secondary/45 border-border"
                           : "bg-background border-border/50 opacity-55"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleAudioPreview(r)}
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${
-                            isPlayingThis
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-card border border-border text-primary hover:bg-primary/10"
-                          }`}
-                          title="سماع عينة صوتية"
-                        >
-                          {isPlayingThis ? (
-                            <Pause className="w-4 h-4 fill-current" />
-                          ) : (
-                            <Play className="w-4 h-4 fill-current mr-0.5" />
-                          )}
-                        </button>
+                      <div className="flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => toggleAudioPreview(r)}
+                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${
+                              isPlayingThis
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-card border border-border text-primary hover:bg-primary/10"
+                            }`}
+                            title="سماع عينة صوتية"
+                          >
+                            {isPlayingThis ? (
+                              <Pause className="w-4 h-4 fill-current" />
+                            ) : (
+                              <Play className="w-4 h-4 fill-current mr-0.5" />
+                            )}
+                          </button>
 
-                        <div className="min-w-0">
-                          <div className="text-xs font-black text-foreground truncate">
-                            {r.name}
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold mt-0.5 flex-wrap">
-                            {r.country && <span>{r.country}</span>}
-                            {r.supportsAyahByAyah && (
-                              <span className="px-1.5 py-0.2 rounded bg-primary/12 text-primary">
-                                9:16
-                              </span>
-                            )}
-                            {r.supportsFullSurah && (
-                              <span className="px-1.5 py-0.2 rounded bg-accent/15 text-accent">
-                                16:9
-                              </span>
-                            )}
-                            {stats && (
-                              <span className="font-mono text-foreground">
-                                {stats.count} فيديو · {stats.views} مشاهدة
-                              </span>
-                            )}
+                          <div className="min-w-0">
+                            <div className="text-xs font-black text-foreground truncate">
+                              {r.name}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold mt-0.5 flex-wrap">
+                              {r.country && <span>{r.country}</span>}
+                              {r.supportsAyahByAyah && (
+                                <span className="px-1.5 py-0.2 rounded bg-primary/12 text-primary">
+                                  9:16
+                                </span>
+                              )}
+                              {r.supportsFullSurah && (
+                                <span className="px-1.5 py-0.2 rounded bg-accent/15 text-accent">
+                                  16:9
+                                </span>
+                              )}
+                              {stats && (
+                                <span className="font-mono text-foreground">
+                                  {stats.count} فيديو · {stats.views} مشاهدة
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleReciter(r.id)}
+                          className={`w-10 h-5.5 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
+                            enabled
+                              ? "bg-primary justify-end"
+                              : "bg-secondary border border-border justify-start"
+                          }`}
+                          title={enabled ? "إيقاف من الدوران" : "تفعيل في الدوران"}
+                        >
+                          <span className="w-4 h-4 rounded-full bg-white shadow-2xs" />
+                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleToggleReciter(r.id)}
-                        className={`w-10 h-5.5 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
-                          enabled
-                            ? "bg-primary justify-end"
-                            : "bg-secondary border border-border justify-start"
-                        }`}
-                        title={enabled ? "إيقاف من الدوران" : "تفعيل في الدوران"}
-                      >
-                        <span className="w-4 h-4 rounded-full bg-white shadow-2xs" />
-                      </button>
+                      <div className="flex items-center gap-2 pt-1.5 border-t border-border/60">
+                        <span className="text-[10px] font-bold text-muted-foreground shrink-0">
+                          غلاف الشيخ:
+                        </span>
+                        <select
+                          value={pinnedThumb}
+                          onChange={(e) => handleSetReciterThumbnail(r.id, e.target.value)}
+                          className="flex-1 bg-background border border-border rounded-lg px-2 py-1 text-[10.5px] font-bold text-foreground outline-none focus:border-primary"
+                        >
+                          <option value="smart_sheikh">ذكي تلقائي (حسب مدرسة الشيخ)</option>
+                          {VIRAL_THUMB_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   );
                 })}
