@@ -287,7 +287,7 @@ function CatchAllContent() {
       )}
 
       {/* Main Content Area: Adjusted for Desktop Top Nav & Mobile Bottom Dock */}
-      <main className="flex-1 relative overflow-hidden bg-transparent md:pt-16 pb-20 md:pb-4">
+      <main className="flex-1 min-h-0 relative overflow-hidden bg-transparent md:pt-16 pb-20 md:pb-4">
 
         {activeView === 'mushaf' && (
           <div key="mushaf" className="h-full w-full overflow-y-auto no-scrollbar bg-transparent view-transition gpu-layer">
@@ -462,7 +462,7 @@ function CatchAllContent() {
                     </div>
                 </div>
                 {/* Scrollable content */}
-                <div className="flex-1 overflow-y-auto no-scrollbar px-3.5 pb-8 pt-3.5">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar px-3.5 pb-8 pt-3.5">
                     {mobileStudioTab === "surah" ? (
                       <>
                         <SurahSelector />

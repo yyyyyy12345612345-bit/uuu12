@@ -752,9 +752,9 @@ export function TimelineVideoEditor({
       {/* ════════════════════════════════════════════════════════════════
           2. MAIN WORKSPACE: TOOL RAIL + ASSET DRAWER + STAGE/TIMELINE + INSPECTOR
          ════════════════════════════════════════════════════════════════ */}
-      <div className="flex-1 flex w-full overflow-hidden relative">
+      <div className="flex-1 min-h-0 flex w-full overflow-hidden relative">
         {/* 2A. PRECISION ICON RAIL */}
-        <aside className="w-[70px] shrink-0 bg-card border-l border-border flex flex-col items-center py-2.5 gap-1.5 z-40 overflow-y-auto no-scrollbar">
+        <aside className="w-[70px] shrink-0 bg-card border-l border-border flex flex-col items-center py-2.5 gap-1.5 z-40 min-h-0 overflow-y-auto overscroll-contain no-scrollbar">
           {leftTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeLeftTab === tab.id;
@@ -792,7 +792,7 @@ export function TimelineVideoEditor({
         </aside>
 
         {/* 2B. ASSETS & DESIGN DRAWER */}
-        <section className="w-[272px] xl:w-[308px] shrink-0 bg-card/85 border-l border-border flex flex-col overflow-hidden relative z-30">
+        <section className="w-[272px] xl:w-[308px] shrink-0 bg-card/85 border-l border-border flex flex-col min-h-0 overflow-hidden relative z-30">
           {/* Drawer Header */}
           <div className="h-12 shrink-0 px-4 border-b border-border flex items-center justify-between bg-card/90">
             <div className="flex items-center gap-2">
@@ -819,7 +819,7 @@ export function TimelineVideoEditor({
           </div>
 
           {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-3.5 space-y-4">
             {/* ── TAB: ADMIN STUDIO (Multi-Video Sequencer + Safe Reciters) ── */}
             {activeLeftTab === "admin_studio" && isAdmin && (
               <div className="flex flex-col gap-4">
@@ -2045,7 +2045,7 @@ export function TimelineVideoEditor({
         </div>
 
         {/* 2D. RIGHT PRECISION INSPECTOR PANEL */}
-        <aside className="w-[280px] xl:w-[310px] shrink-0 bg-card border-r border-border flex flex-col overflow-hidden relative z-40">
+        <aside className="w-[280px] xl:w-[310px] shrink-0 bg-card border-r border-border flex flex-col min-h-0 overflow-hidden relative z-40">
           {/* Inspector Segmented Header */}
           <div className="h-12 shrink-0 border-b border-border flex items-center px-3 bg-card">
             <div className="w-full grid grid-cols-2 bg-secondary p-1 rounded-xl border border-border gap-1">
@@ -2069,12 +2069,12 @@ export function TimelineVideoEditor({
             </div>
           </div>
 
-          {/* Inspector Scroll Body */}
-          <div className="flex-1 overflow-y-auto no-scrollbar p-3.5 flex flex-col gap-3">
+          {/* Inspector Scroll Body — block flow + min-h-0 prevents Flexbox from shrinking overflow-hidden cards */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-3.5 space-y-3">
             {activeRightTab === "settings" ? (
               <>
                 {/* 1. Content & Ayah Range Card */}
-                <div className="border border-border rounded-2xl overflow-hidden bg-secondary/25">
+                <div className="shrink-0 border border-border rounded-2xl overflow-hidden bg-secondary/25">
                   <button
                     type="button"
                     onClick={() => toggleSection("content")}
@@ -2289,7 +2289,7 @@ export function TimelineVideoEditor({
                 </div>
 
                 {/* 2. Quick Templates 2x3 Grid */}
-                <div className="border border-border rounded-2xl overflow-hidden bg-secondary/25">
+                <div className="shrink-0 border border-border rounded-2xl overflow-hidden bg-secondary/25">
                   <button
                     type="button"
                     onClick={() => toggleSection("templates")}
@@ -2446,7 +2446,7 @@ export function TimelineVideoEditor({
                 </div>
 
                 {/* 3. Audio Visualizer Section */}
-                <div className="border border-border rounded-2xl overflow-hidden bg-secondary/25">
+                <div className="shrink-0 border border-border rounded-2xl overflow-hidden bg-secondary/25">
                   <button
                     type="button"
                     onClick={() => toggleSection("visualizer")}
@@ -2537,7 +2537,7 @@ export function TimelineVideoEditor({
                 </div>
 
                 {/* 4. Quick Hyper-Render Fast Mode Toggle */}
-                <div className="border border-border rounded-2xl p-3.5 bg-secondary/25 flex items-center justify-between gap-2.5">
+                <div className="shrink-0 border border-border rounded-2xl p-3.5 bg-secondary/25 flex items-center justify-between gap-2.5">
                   <div className="text-right">
                     <span className="text-xs font-black text-foreground flex items-center gap-1.5">
                       <Zap className="w-3.5 h-3.5 text-accent" />
